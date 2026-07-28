@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/coming_soon_screen.dart';
 import '../../features/auth/models/otp_purpose_model.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
@@ -30,6 +31,8 @@ import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
 import '../../features/courses/screens/courses_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/news/models/news_model.dart';
+import '../../features/news/screens/news_detail_screen.dart';
 import '../../features/news/screens/news_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/shell/screens/main_shell_screen.dart';
@@ -126,6 +129,20 @@ final GoRouter appRouter = GoRouter(
               builder: (BuildContext context, GoRouterState state) {
                 return const NewsScreen();
               },
+              routes: <RouteBase>[
+                GoRoute(
+                  path: 'detail',
+                  builder: (BuildContext context, GoRouterState state) {
+                    final news = state.extra as News?;
+                    if (news == null) {
+                      return const Scaffold(
+                        body: Center(child: Text('News details not found')),
+                      );
+                    }
+                    return NewsDetailScreen(news: news);
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -183,6 +200,37 @@ final GoRouter appRouter = GoRouter(
       parentNavigatorKey: _rootNavigatorKey,
       builder: (BuildContext context, GoRouterState state) {
         return const ProfileScreen();
+      },
+    ),
+
+    // Top-level placeholder routes pending requirements finalization after client discussion.
+    // Do not build out real features for these until product decisions are locked in.
+    GoRoute(
+      path: '/live-calls',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Live Calls');
+      },
+    ),
+    GoRoute(
+      path: '/ipos',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'IPOs');
+      },
+    ),
+    GoRoute(
+      path: '/community-chat',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Community Chat');
+      },
+    ),
+    GoRoute(
+      path: '/certifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Certifications');
       },
     ),
   ],

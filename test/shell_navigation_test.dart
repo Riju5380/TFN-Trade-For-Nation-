@@ -19,7 +19,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Verify initial tab is Home Screen
-    expect(find.text('Home Screen'), findsOneWidget);
+    expect(find.text('Quick Actions'), findsOneWidget);
 
     // 2. Tap Forex tab destination
     await tester.tap(find.text('Forex'));
@@ -39,7 +39,10 @@ void main() {
     // 5. Tap News tab destination
     await tester.tap(find.text('News'));
     await tester.pumpAndSettle();
-    expect(find.text('News Screen'), findsOneWidget);
+    expect(
+      find.text('RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
+      findsOneWidget,
+    );
 
     // 6. Tap Wallet persistent icon in top bar
     await tester.tap(find.byTooltip('Wallet'));

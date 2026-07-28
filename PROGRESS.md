@@ -20,6 +20,45 @@
 
 ## Log
 
+### [News tab search & dynamic category filtering] — 2026-07-27
+- Created [news_filter_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/providers/news_filter_provider.dart) with `NewsFilterState`, `NewsFilterNotifier`, `newsFilterProvider`, `newsCategoriesProvider`, and `filteredNewsProvider`.
+- Dynamically extracted distinct news categories at runtime from `newsListProvider` (`mockNewsItems`), ensuring categories with no articles are never displayed as empty chips.
+- Refactored [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart) into a `ConsumerStatefulWidget` to embed a search input bar (filtering headlines & descriptions case-insensitively as the user types) and a horizontally scrollable row of dynamic category `FilterChip` widgets with an "All" option.
+- Configured composed search and category filtering so both filters apply simultaneously.
+- Preserved existing `NewsCard` design, topic badges, and video play-icon corner overlays without modification.
+- Updated [news_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/news_ui_test.dart) covering search text entry, category chip selection, composed filtering, filter clearing, empty states, and card detail navigation.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 6 test suites passed).
+
+### [Home quick-action launcher & Auth preview relocation] — 2026-07-27
+- Replaced temporary Phase 1 debug section on [home_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/screens/home_screen.dart) with real launcher grid layout containing 7 quick-action blocks.
+- Configured "Virtual Trading" as a featured full-width block spanning 2 columns at the top, maintaining standard block styling without extra highlighting, while placing the remaining 6 blocks (Courses, Live Calls, News, IPOs, Community Chat, Certifications) in a 2-column grid below.
+- Created reusable tile widget [quick_action_block.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/widgets/quick_action_block.dart).
+- Wired Home launcher tab switching for "Virtual Trading" (`context.go('/market')`), "Courses" (`context.go('/courses')`), and "News" (`context.go('/news')`).
+- Created reusable placeholder screen [coming_soon_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/widgets/coming_soon_screen.dart) and registered top-level placeholder routes (`/live-calls`, `/ipos`, `/community-chat`, `/certifications`) in [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart) for 4 new feature areas surfaced on Home as placeholders pending a requirements update after a client discussion.
+- Relocated the temporary Phase 1 Auth preview section (Login & Sign Up buttons) from Home screen to [profile_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/profile/screens/profile_screen.dart).
+- Created [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) and updated [auth_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/auth_ui_test.dart), [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart), and [news_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/news_ui_test.dart).
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 6 test suites passed).
+
+### [News card category badges refactored] — 2026-07-25
+- Added `category` (`String`) field to [news_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/models/news_model.dart) to represent topic tags (e.g., "RBI Policy", "Stock Market", "Forex").
+- Added realistic category tags to all 8 mock items in [news_items.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/news_items.dart).
+- Refactored [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart) to display topic categories as primary card badges instead of media format text labels.
+- Replaced large format badges with a subtle, small play-icon corner overlay on video thumbnails only. Image and description cards have no format indicators.
+- Updated [news_detail_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_detail_screen.dart) to display category topic tags.
+- Updated [news_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/news_ui_test.dart). Ran `flutter analyze` (0 issues) and `flutter test` (all 5 test suites passed).
+
+
+### [Phase 1 news tab UI built] — 2026-07-25
+- Created [news_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/models/news_model.dart) defining `NewsType` enum (`video`, `image`, `description`) and `News` data class without an `approved` field.
+- Created mock dataset [news_items.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/news_items.dart) with 8 dummy articles covering video, image, and text formats.
+- Created Riverpod provider [news_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/providers/news_provider.dart) exposing the mock news list.
+- Replaced placeholder [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart) with a news feed card list displaying media thumbnails, play icon overlay for video items, titles, description previews, and dates.
+- Built [news_detail_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_detail_screen.dart) supporting video player placeholder, full image viewer, and text body.
+- Registered `/news/detail` nested sub-route in [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart).
+- What's mocked vs real: Static mock articles and video container placeholder; no real news feed API or video player package (wired in Phase 4).
+- Verification: Created [news_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/news_ui_test.dart) and updated [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart). Ran `flutter analyze` (0 issues) and `flutter test` (all 5 test suites passed).
+- Suggested next step: Build Phase 1 Market tab sub-sections UI (Equity, Futures, Options, Commodity) or Courses tab UI.
+
 ### [Forgot Password flow completed & model naming fixed] — 2026-07-24
 - Renamed OTP model file to [otp_purpose_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/auth/models/otp_purpose_model.dart) adhering to `CONVENTIONS.md` (`*_model.dart` naming rule).
 - Updated [forgot_password_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/auth/screens/forgot_password_screen.dart) to navigate to `OtpScreen` with `OtpPurpose.passwordReset` upon tapping "Send Reset Request".

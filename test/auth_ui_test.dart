@@ -14,10 +14,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify Home screen preview section is present
+    // 1. Navigate to Profile screen via persistent top bar icon
+    await tester.tap(find.byTooltip('Profile'));
+    await tester.pumpAndSettle();
     expect(find.text('🛠️ Phase 1 Auth Preview'), findsOneWidget);
 
-    // 2. Open Login Screen
+    // 2. Open Login Screen from Profile screen preview section
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome Back'), findsOneWidget);

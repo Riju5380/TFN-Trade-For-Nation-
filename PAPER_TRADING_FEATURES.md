@@ -190,10 +190,39 @@ into distinct views — replicate this structure:
 - Needs its own instrument list (currency pairs, e.g., USD/INR, EUR/USD)
 - Confirm whether forex uses the same virtual wallet balance as other
   segments or a separate one (flagged in REQUIREMENTS.md open questions)
+- **Navigation note (app-side, not a backend concern):** Forex is now shown
+  inside the Market tab as a segment, not as its own bottom-nav tab — this
+  doesn't change any of the above backend requirements, just where the UI
+  surfaces it.
 
 ---
 
-## 11. Nice-to-have (backlog — not required for MVP, but part of Angel One's
+## 11. IPOs (new segment — inside Market tab)
+This is the least-defined segment so far — flagged for a client discussion
+before finalizing backend work. What's confirmed: IPOs live inside the
+Market tab in the app. Everything below is provisional.
+
+- An IPO listing needs: company/issuer name, price band (min-max), lot size,
+  open date, close date, listing date, status (upcoming/open/closed/listed)
+- **Open questions (do not build backend logic against these until confirmed):**
+  1. Does applying for an IPO deduct from the same virtual wallet balance as
+     other segments, or a separate allocation?
+  2. Should the app simulate real IPO allotment mechanics (oversubscription,
+     lottery allotment), or simplify to "apply → guaranteed virtual shares"?
+  3. Is IPO data sourced from the same market-data API as other instruments,
+     or a separate feed/admin-entered data?
+  4. Once listed, does an IPO become a normal tradeable Equity holding via
+     the standard order engine, or is it handled differently?
+
+**Needed endpoints (suggested, subject to the above being resolved):**
+- `GET /ipos` — list of IPOs with status filter (upcoming/open/closed/listed)
+- `GET /ipos/{id}` — IPO detail (price band, lot size, dates)
+- `POST /ipos/{id}/apply` — submit an application (payload/logic depends on
+  Q1/Q2 above)
+
+---
+
+## 12. Nice-to-have (backlog — not required for MVP, but part of Angel One's
 full feature set; discuss with team whether to include for TFN)
 - **Trade ideas / AI-based recommendations** — Angel One's ARQ advisory
   surfaces suggested trades; TFN could show simple "learning tips" or
@@ -232,6 +261,9 @@ full feature set; discuss with team whether to include for TFN)
 | /options/chain              | GET    | Option chain for underlying + expiry |
 | /alerts                     | GET/POST/DELETE | Manage price alerts       |
 | /instruments/{symbol}/price | GET    | Current price + OHLC data        |
+| /ipos                       | GET    | List IPOs (filter by status)     |
+| /ipos/{id}                  | GET    | IPO detail                       |
+| /ipos/{id}/apply            | POST   | Submit IPO application (provisional — see section 11) |
 
 > This list is a starting point — the backend dev should adjust naming and
 > structure to fit the Laravel project's existing API conventions.
