@@ -1,56 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../courses/providers/courses_provider.dart';
+import '../../trading/providers/market_tab_provider.dart';
 import '../widgets/quick_action_block.dart';
 
 /// Quick-action launcher screen for the Home tab (Bottom nav tab index 0).
 ///
-/// Serves as a pure launcher providing direct access grid tiles to key app features:
-/// - Virtual Trading (featured full-width block spanning 2 columns, navigates to Market tab)
-/// - Courses (navigates to Courses tab)
-/// - Live Calls (navigates to top-level placeholder route)
-/// - News (navigates to News tab)
-/// - IPOs (navigates to top-level placeholder route)
-/// - Community Chat (navigates to top-level placeholder route)
-/// - Certifications (navigates to top-level placeholder route)
-class HomeScreen extends StatelessWidget {
+/// Serves as a pure launcher providing direct access cards to key app
+/// features, laid out per the Stitch "home_launcher" mockup: a personal
+/// greeting, a featured Virtual Trading banner, a full-width Courses row,
+/// a two-column Live Calls/News row, a half-width IPOs card, a full-width
+/// Community Chat row, and a half-width Certifications card.
+class HomeScreen extends ConsumerWidget {
   /// Constructs a [HomeScreen] quick-action launcher widget.
   const HomeScreen({super.key});
 
+  /// Uniform gap used between every card/row on this screen (vertically
+  /// between rows and horizontally between the two cards in a row), so
+  /// spacing reads as one consistent grid rather than a mix of sizes. Cards
+  /// are sized to their own content (no fixed heights) so this gap is the
+  /// *only* space between cards — no leftover dead space inside a card can
+  /// make one gap look bigger than another.
+  static const double _gap = 10.0;
+
+  /// Returns a time-of-day greeting ("Good morning"/afternoon/evening/night)
+  /// for the given [hour] (0-23), per REQUIREMENTS.md's ask for a dynamic
+  /// Home greeting instead of a fixed one.
+  static String _greetingForHour(int hour) {
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    if (hour < 21) return 'Good evening';
+    return 'Good night';
+  }
+
   @override
-  Widget build(BuildContext context) {
-    // 6 standard quick-action grid launcher items positioned below the main Virtual Trading block
-    final List<Map<String, dynamic>> secondaryQuickActions = [
-      {
-        'label': 'Courses',
-        'icon': Icons.school_rounded,
-        'onTap': () => context.go('/courses'),
-      },
-      {
-        'label': 'Live Calls',
-        'icon': Icons.record_voice_over_rounded,
-        'onTap': () => context.push('/live-calls'),
-      },
-      {
-        'label': 'News',
-        'icon': Icons.newspaper_rounded,
-        'onTap': () => context.go('/news'),
-      },
-      {
-        'label': 'IPOs',
-        'icon': Icons.rocket_launch_rounded,
-        'onTap': () => context.push('/ipos'),
-      },
-      {
-        'label': 'Community Chat',
-        'icon': Icons.forum_rounded,
-        'onTap': () => context.push('/community-chat'),
-      },
-      {
-        'label': 'Certifications',
-        'icon': Icons.workspace_premium_rounded,
-        'onTap': () => context.push('/certifications'),
-      },
-    ];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    // Real course progress (if any course is in progress) drives the Courses
+    // card subtitle instead of a fabricated stat.
+    final purchasedCourses = ref.watch(purchasedCoursesProvider);
+    final inProgress = purchasedCourses.where((c) => !c.isCompleted).toList();
+    final coursesSubtitle = inProgress.isNotEmpty
+        ? '${inProgress.first.progressPercent.round()}% Complete'
+        : 'Step-by-step masterclasses';
+
+    // Name captured at Signup/Login (see auth_provider.dart); falls back to a
+    // generic greeting if neither has happened yet this session.
+    final displayName = ref.watch(authProvider).displayName ?? 'Trader';
+    final greeting = _greetingForHour(DateTime.now().hour);
 
     return Scaffold(
       body: SafeArea(
@@ -60,42 +60,119 @@ class HomeScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Quick Actions',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                '$greeting, $displayName 👋🏻',
+                style: theme.textTheme.headlineSmall,
               ),
-              const SizedBox(height: 16),
-              // Full-width (2 blocks size) Virtual Trading block at the top
+              const SizedBox(height: 4),
+              Text(
+                'Ready to sharpen your strategy today?',
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 50),
+
+              // Featured Virtual Trading banner
               SizedBox(
+                height: 100,
                 width: double.infinity,
-                height: 125,
                 child: QuickActionBlock(
                   label: 'Virtual Trading',
+                  subtitle: 'Master the markets with zero risk capital.',
                   icon: Icons.candlestick_chart_rounded,
+                  filled: true,
                   onTap: () => context.go('/market'),
                 ),
               ),
-              const SizedBox(height: 16),
-              // 2-column grid for the remaining 6 quick action blocks
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.15,
+              const SizedBox(height: _gap),
+
+              // Full-width Courses row
+              SizedBox(
+                height: 100,
+                width: double.infinity,
+                child: QuickActionBlock(
+                  label: 'Courses',
+                  subtitle: coursesSubtitle,
+                  icon: Icons.school_rounded,
+                  horizontal: true,
+                  onTap: () => context.go('/courses'),
                 ),
-                itemCount: secondaryQuickActions.length,
-                itemBuilder: (context, index) {
-                  final action = secondaryQuickActions[index];
-                  return QuickActionBlock(
-                    label: action['label'] as String,
-                    icon: action['icon'] as IconData,
-                    onTap: action['onTap'] as VoidCallback,
-                  );
-                },
+              ),
+              const SizedBox(height: _gap),
+
+              // Live Calls / News two-column row
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: QuickActionBlock(
+                        label: 'Live Calls',
+                        icon: Icons.record_voice_over_rounded,
+                        onTap: () => context.push('/live-calls'),
+                      ),
+                    ),
+                    const SizedBox(width: _gap),
+                    Expanded(
+                      child: QuickActionBlock(
+                        label: 'News',
+                        icon: Icons.newspaper_rounded,
+                        onTap: () => context.go('/news'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: _gap),
+
+              // IPOs half-width card
+              Row(
+                children: [
+                  Expanded(
+                    child: QuickActionBlock(
+                      label: 'IPOs',
+                      icon: Icons.rocket_launch_rounded,
+                      // Jumps straight to the Market tab's IPOs sub-tab
+                      // (REQUIREMENTS.md §2b) instead of a standalone screen.
+                      onTap: () {
+                        ref.read(marketTabRequestProvider.notifier).state = MarketTab.ipos;
+                        context.go('/market');
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: _gap),
+                  const Expanded(child: SizedBox()),
+                ],
+              ),
+              const SizedBox(height: _gap),
+
+              // Full-width Community Chat row
+              SizedBox(
+                height: 100,
+                width: double.infinity,
+                child: QuickActionBlock(
+                  label: 'Community Chat',
+                  subtitle: 'Join the conversation',
+                  icon: Icons.forum_rounded,
+                  horizontal: true,
+                  highlightSubtitle: true,
+                  trailingIcon: Icons.chevron_right_rounded,
+                  onTap: () => context.go('/community-chat'),
+                ),
+              ),
+              const SizedBox(height: _gap),
+
+              // Certifications half-width card
+              Row(
+                children: [
+                  Expanded(
+                    child: QuickActionBlock(
+                      label: 'Certifications',
+                      icon: Icons.workspace_premium_rounded,
+                      onTap: () => context.push('/certifications'),
+                    ),
+                  ),
+                  const SizedBox(width: _gap),
+                  const Expanded(child: SizedBox()),
+                ],
               ),
             ],
           ),

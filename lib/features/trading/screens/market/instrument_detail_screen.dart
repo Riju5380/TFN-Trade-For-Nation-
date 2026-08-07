@@ -1,22 +1,23 @@
 import 'package:flutter/material.dart';
 import '../../models/instrument_model.dart';
-import '../../widgets/forex_order_sheet.dart';
+import '../../widgets/order_sheet.dart';
 
-/// Detailed view screen for a selected Forex currency pair.
+/// Detailed view screen for a selected instrument (Futures, Options, or
+/// Commodity — shared across all 3 segments per REQUIREMENTS.md §2).
 ///
-/// Displays pair market metrics, a TradingView chart placeholder container,
-/// and action buttons to launch the [ForexOrderSheet] for Buy or Sell orders.
-class ForexDetailScreen extends StatelessWidget {
-  /// The currency pair instrument being detailed.
+/// Displays market metrics, a TradingView chart placeholder container, and
+/// action buttons to launch the [OrderSheet] for Buy or Sell orders.
+class InstrumentDetailScreen extends StatelessWidget {
+  /// The instrument being detailed.
   final Instrument instrument;
 
-  /// Constructs a [ForexDetailScreen] widget.
-  const ForexDetailScreen({
+  /// Constructs an [InstrumentDetailScreen] widget.
+  const InstrumentDetailScreen({
     super.key,
     required this.instrument,
   });
 
-  /// Opens the [ForexOrderSheet] bottom sheet for placing Buy or Sell orders.
+  /// Opens the [OrderSheet] bottom sheet for placing Buy or Sell orders.
   void _openOrderSheet(BuildContext context, bool isBuy) {
     showModalBottomSheet<void>(
       context: context,
@@ -25,7 +26,7 @@ class ForexDetailScreen extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (BuildContext context) {
-        return ForexOrderSheet(
+        return OrderSheet(
           instrument: instrument,
           initialIsBuy: isBuy,
         );
@@ -36,8 +37,9 @@ class ForexDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final isPositive = instrument.isPositive;
-    final changeColor = isPositive ? Colors.green : Colors.red;
+    final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
     final changeSign = isPositive ? '+' : '';
 
     return Scaffold(
@@ -56,11 +58,11 @@ class ForexDetailScreen extends StatelessWidget {
                     // Symbol & Name Header
                     Text(
                       instrument.symbol,
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                      style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'JetBrainsMono'),
                     ),
                     Text(
                       instrument.name,
-                      style: TextStyle(fontSize: 14, color: theme.textTheme.bodySmall?.color),
+                      style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
 
@@ -70,10 +72,9 @@ class ForexDetailScreen extends StatelessWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          '₹${instrument.price.toStringAsFixed(4)}',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
+                          '₹${instrument.price.toStringAsFixed(2)}',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontFamily: 'JetBrainsMono',
                             color: changeColor,
                           ),
                         ),
@@ -81,16 +82,12 @@ class ForexDetailScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: changeColor.withValues(alpha: 0.1),
+                            color: changeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            '$changeSign${instrument.changeAmount.toStringAsFixed(4)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: changeColor,
-                            ),
+                            '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
+                            style: theme.textTheme.labelMedium?.copyWith(color: changeColor),
                           ),
                         ),
                       ],
@@ -101,17 +98,17 @@ class ForexDetailScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                        color: colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.dividerColor),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatColumn('High', '₹${instrument.high.toStringAsFixed(4)}', theme),
-                          _buildStatColumn('Low', '₹${instrument.low.toStringAsFixed(4)}', theme),
+                          _buildStatColumn('High', '₹${instrument.high.toStringAsFixed(2)}', theme),
+                          _buildStatColumn('Low', '₹${instrument.low.toStringAsFixed(2)}', theme),
                           _buildStatColumn(
-                              'Prev Close', '₹${instrument.prevClose.toStringAsFixed(4)}', theme),
+                              'Prev Close', '₹${instrument.prevClose.toStringAsFixed(2)}', theme),
                         ],
                       ),
                     ),
@@ -121,12 +118,9 @@ class ForexDetailScreen extends StatelessWidget {
                     Container(
                       height: 260,
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+                        color: colorScheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: theme.colorScheme.primary.withValues(alpha: 0.4),
-                          width: 1.5,
-                        ),
+                        border: Border.all(color: colorScheme.outlineVariant),
                       ),
                       child: Center(
                         child: Column(
@@ -135,20 +129,14 @@ class ForexDetailScreen extends StatelessWidget {
                             Icon(
                               Icons.show_chart_outlined,
                               size: 48,
-                              color: theme.colorScheme.primary,
+                              color: colorScheme.primary,
                             ),
                             const SizedBox(height: 12),
-                            const Text(
-                              'Chart',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                            ),
+                            Text('Chart', style: theme.textTheme.titleSmall),
                             const SizedBox(height: 4),
                             Text(
                               '(TradingView integration — Phase 5)',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: theme.textTheme.bodySmall?.color,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ],
                         ),
@@ -164,13 +152,7 @@ class ForexDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: theme.scaffoldBackgroundColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
+                border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
               ),
               child: Row(
                 children: [
@@ -178,17 +160,10 @@ class ForexDetailScreen extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: () => _openOrderSheet(context, true),
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: Colors.green,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        backgroundColor: colorScheme.primary,
+                        foregroundColor: colorScheme.onPrimary,
                       ),
-                      child: const Text(
-                        'BUY',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                      child: const Text('BUY'),
                     ),
                   ),
                   const SizedBox(width: 16),
@@ -196,17 +171,10 @@ class ForexDetailScreen extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: () => _openOrderSheet(context, false),
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
+                        backgroundColor: colorScheme.error,
+                        foregroundColor: colorScheme.onError,
                       ),
-                      child: const Text(
-                        'SELL',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                      child: const Text('SELL'),
                     ),
                   ),
                 ],
@@ -222,14 +190,11 @@ class ForexDetailScreen extends StatelessWidget {
   Widget _buildStatColumn(String label, String value, ThemeData theme) {
     return Column(
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
-        ),
+        Text(label, style: theme.textTheme.bodySmall),
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+          style: theme.textTheme.titleSmall?.copyWith(fontFamily: 'JetBrainsMono'),
         ),
       ],
     );

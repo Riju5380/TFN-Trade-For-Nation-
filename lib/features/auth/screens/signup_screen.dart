@@ -1,32 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
 
 /// Signup screen for new user registration (Phase 1 UI skeleton).
 ///
-/// Features phone number input (with country code picker), email, username,
-/// and password fields. Navigates to [OtpScreen] via `context.push('/otp')`.
-class SignupScreen extends StatefulWidget {
+/// Features phone number input (with country code picker), email, full name,
+/// username, and password fields. Navigates to [OtpScreen] via `context.push('/otp')`.
+class SignupScreen extends ConsumerStatefulWidget {
   /// Constructs a [SignupScreen] widget.
   const SignupScreen({super.key});
 
   @override
-  State<SignupScreen> createState() => _SignupScreenState();
+  ConsumerState<SignupScreen> createState() => _SignupScreenState();
 }
 
-class _SignupScreenState extends State<SignupScreen> {
+class _SignupScreenState extends ConsumerState<SignupScreen> {
+  final TextEditingController _fullNameController = TextEditingController();
+
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',
     name: 'India',
     dialCode: '+91',
   );
 
+  @override
+  void dispose() {
+    _fullNameController.dispose();
+    super.dispose();
+  }
+
   /// Handles sign up button press.
   ///
-  /// PHASE 1 NOTE: Navigates directly to OTP screen using [context.push] to preserve
-  /// preview navigation history. Phase 2 will wire backend registration API call.
+  /// PHASE 1 NOTE: Stores the entered full name in [authProvider] so Home's
+  /// greeting can use it, then navigates to OTP screen using [context.push] to
+  /// preserve preview navigation history. Phase 2 will wire backend registration
+  /// API call.
   void _onSignUpPressed() {
+    ref.read(authProvider.notifier).setDisplayName(_fullNameController.text);
     context.push('/otp');
   }
 
@@ -94,6 +107,19 @@ class _SignupScreenState extends State<SignupScreen> {
                   labelText: 'Email Address',
                   hintText: 'name@example.com',
                   prefixIcon: Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Full Name Field
+              TextField(
+                controller: _fullNameController,
+                keyboardType: TextInputType.name,
+                decoration: const InputDecoration(
+                  labelText: 'Full Name',
+                  hintText: 'Enter your full name',
+                  prefixIcon: Icon(Icons.badge_outlined),
                   border: OutlineInputBorder(),
                 ),
               ),

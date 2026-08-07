@@ -30,6 +30,12 @@ lib/
 │   │   ├── screens/              # home_screen.dart
 │   │   └── widgets/               # quick_action_block.dart
 │   │
+│   ├── live_calls/                # NEW — reachable via Home's "Live Calls" quick action
+│   │   ├── screens/              # live_calls_screen.dart
+│   │   ├── widgets/               # call_category_card.dart (category name + Call button)
+│   │   ├── providers/             # Dynamic category/number list (dummy in Phase 1)
+│   │   └── models/                 # CallCategory (category name, phone number)
+│   │
 │   ├── auth/
 │   │   ├── screens/              # login_screen.dart, signup_screen.dart, otp_screen.dart,
 │   │   │                          # forgot_password_screen.dart, reset_password_screen.dart
@@ -38,33 +44,49 @@ lib/
 │   │   ├── models/                 # User, AuthState, otp_purpose_model.dart
 │   │   └── repository/            # Talks to backend API (mocked in Phase 1)
 │   │
-│   ├── trading/                   # Engine for the Market tab (ALL segments now live here,
-│   │   │                          # including Forex — it is no longer a separate bottom-nav tab)
+│   ├── trading/                   # Engine for the Market tab — scope cut to
+│   │   │                          # Futures/Options/Commodity, plus IPOs (removed then
+│   │   │                          # reinstated the same day — see REQUIREMENTS.md section 2)
 │   │   ├── screens/
-│   │   │   ├── market/            # equity_screen.dart, futures_screen.dart,
+│   │   │   ├── market/            # market_screen.dart (tab shell: internal search bar +
+│   │   │   │                      # pinned Orders/Portfolio buttons + swipeable
+│   │   │   │                      # Watchlist/Futures/Options/IPOs/Commodity selector, see
+│   │   │   │                      # REQUIREMENTS.md section 2b), futures_screen.dart,
 │   │   │   │                      # options_screen.dart (+ option_chain_screen.dart),
-│   │   │   │                      # commodity_screen.dart, forex_screen.dart (MOVED here
-│   │   │   │                      # from its old top-level forex/ folder), ipo_screen.dart
+│   │   │   │                      # ipo_screen.dart (Apply flow, NOT the Buy/Sell order
+│   │   │   │                      # engine — see REQUIREMENTS.md section 2a),
+│   │   │   │                      # commodity_screen.dart
 │   │   │   └── shared/            # watchlist_screen.dart (supports multiple lists),
 │   │   │                          # order_screen.dart, order_book_screen.dart,
 │   │   │                          # position_book_screen.dart, portfolio_screen.dart,
 │   │   │                          # order_history_screen.dart, price_alerts_screen.dart
+│   │   │                          # (whether the Market tab's "Orders" button merges
+│   │   │                          # order_book_screen.dart + position_book_screen.dart
+│   │   │                          # into one destination is open — see REQUIREMENTS.md 2b)
 │   │   ├── widgets/               # order_type_selector.dart (market/limit/SL/CO/BO/GTT/AMO/OCO),
 │   │   │                          # tradingview_chart.dart, option_chain_row.dart, etc.
 │   │   ├── providers/             # One provider per segment + shared wallet-linked ones
 │   │   ├── models/                 # Instrument, Order, Position, Holding, WatchlistGroup,
-│   │   │                          # OptionChainEntry, PriceAlert, IpoListing
-│   │   │                          # (segment field: equity/futures/options/commodity/forex)
+│   │   │                          # OptionChainEntry, PriceAlert, IpoListing (separate
+│   │   │                          # model — IPOs don't fit Instrument's price/change shape)
+│   │   │                          # (segment field: futures/options/commodity)
 │   │   └── repository/
 │   │
-│   ├── community_chat/            # NEW — bottom-nav tab 2 (replaces the old Forex tab slot)
-│   │   ├── screens/              # groups_list_screen.dart, create_group_screen.dart,
-│   │   │                          # chat_screen.dart (individual group's message thread)
-│   │   ├── widgets/               # group_tile.dart, message_bubble.dart, invite_user_field.dart
-│   │   ├── providers/             # Group list state, active chat messages (dummy in Phase 1)
-│   │   ├── models/                 # ChatGroup, ChatMessage, GroupInvite
-│   │   └── repository/            # Will talk to a real-time backend channel later —
-│   │                              # most logic here is server-side per REQUIREMENTS.md section 3
+│   ├── community_chat/            # Bottom-nav tab 2 — a SINGLE GLOBAL chat feed,
+│   │   │                          # NOT private groups (see REQUIREMENTS.md section 3
+│   │   │                          # — this changed from the earlier groups-based design)
+│   │   ├── screens/              # chat_feed_screen.dart (the one global feed),
+│   │   │                          # locked_state_screen.dart or a widget state for
+│   │   │                          # non-purchasers / blocked users
+│   │   ├── widgets/               # message_bubble.dart, message_input_bar.dart,
+│   │   │                          # unlock_prompt.dart (shown to non-course-purchasers)
+│   │   ├── providers/             # Chat feed state (dummy in Phase 1; later likely
+│   │   │                          # SHORT-INTERVAL POLLING per client's spec — "every
+│   │   │                          # second" — not necessarily a WebSocket, confirm with
+│   │   │                          # backend dev before Phase 5)
+│   │   ├── models/                 # ChatMessage (sender name, timestamp, text)
+│   │   └── repository/            # Will poll or subscribe to a backend feed later —
+│   │                              # confirm polling vs. real-time with backend dev first
 │   │
 │   ├── wallet/                   # Real-money purchase of virtual trading balance
 │   │   ├── screens/              # wallet_screen.dart, buy_virtual_money_screen.dart
@@ -100,8 +122,15 @@ lib/
 ## Navigation structure (see REQUIREMENTS.md section 0 for full spec)
 
 - Bottom nav is now: **Home, Community Chat, Market, Courses, News** —
-  Forex is no longer its own tab; it moved inside `trading/screens/market/`
-  as a segment alongside Equity/Futures/Options/Commodity/IPOs.
+  Market's paper-trading scope is **Futures/Options/Commodity**, plus
+  **IPOs** (Equity and Forex removed entirely; IPOs were removed then
+  reinstated the same day — see REQUIREMENTS.md section 2, flagged for a
+  client sanity-check before final). Inside Market, `trading/screens/market/`
+  hosts an internal search bar + pinned Orders/Portfolio buttons, with a
+  swipeable **Watchlist/Futures/Options/IPOs/Commodity** tab selector below
+  (see REQUIREMENTS.md section 2b) — Watchlist is a swipeable section here,
+  not a trading segment itself, and IPOs uses a separate "Apply" flow
+  rather than the shared Buy/Sell order engine.
 - `shell/` hosts the bottom nav bar and the dynamic top bar. Unlike the
   earlier design, the top bar is **no longer "Wallet + Profile everywhere"**
   — see "Per-tab top bar" below.
@@ -130,6 +159,11 @@ Wallet and Profile remain top-level routes outside the shell (as before) —
 only *which tabs show a shortcut to them* has changed, not where they live
 in the routing tree.
 
+Note: Market's internal header (search bar + pinned Orders/Portfolio
+buttons, see REQUIREMENTS.md section 2b) is *additional* to this shell top
+bar, not a replacement — the shell's Wallet + Profile icons still render
+above it.
+
 ## Why this structure?
 
 - **Feature folders** mean you can build "Phase 1: screens" for one feature,
@@ -139,9 +173,10 @@ in the routing tree.
   This means when the real Laravel backend is ready, you only change the
   repository files — screens and providers don't need to know or care.
   This matters especially for `community_chat/repository/`, since that
-  feature will need real-time backend integration later (WebSocket or
-  similar) — isolating it here means the screens won't need rewriting when
-  that arrives, only the repository layer.
+  feature will need either short-interval polling or real-time backend
+  integration later (confirm which with the backend dev) — isolating it
+  here means the screens won't need rewriting when that arrives, only the
+  repository layer.
 - **`providers/` (Riverpod)** hold the state — e.g., "is the user logged in,"
   "what's in the watchlist." Screens *read* providers, they don't hold state
   themselves. This separation is the core Riverpod learning concept.
@@ -164,9 +199,11 @@ In Phase 1, the Repository just returns data from `mock_data/` instead of
 calling an API — so the screens are built exactly the same way they'll work
 later. This is why Phase 1 → Phase 2+ is a smooth swap, not a rewrite.
 
-**Exception: Community Chat.** Because group chat needs real-time message
-delivery and invite/accept state that a static mock list can't meaningfully
-simulate, expect this feature's Phase 1→later transition to be less of a
-"smooth swap" than the others — the repository layer will likely need a
-different underlying mechanism (WebSocket/streaming) rather than a simple
-REST call swap. Flag this expectation to the backend dev early.
+**Exception: Community Chat.** Because the global chat feed needs frequent
+updates (client's spec describes polling "every second") plus admin-side
+moderation state (blocked users, deleted messages) that a static mock list
+can't meaningfully simulate, expect this feature's Phase 1→later transition
+to be less of a "smooth swap" than the others — the repository layer will
+likely need short-interval polling (or possibly WebSocket, if the backend
+dev builds it that way) rather than a simple one-shot REST call swap.
+Confirm polling vs. real-time with the backend dev early.

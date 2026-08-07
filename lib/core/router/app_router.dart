@@ -4,8 +4,8 @@
 /// A SINGLE ROUTE + MANUAL INDEXEDSTACK:
 ///
 /// 1. Independent Navigation Stacks:
-///    Each of the 5 bottom-nav tabs (/home, /forex, /market, /courses, /news) gets its
-///    own [StatefulShellBranch] with a distinct URL path. Later, when tabs introduce nested
+///    Each of the 5 bottom-nav tabs (/home, /community-chat, /market, /courses, /news) gets
+///    its own [StatefulShellBranch] with a distinct URL path. Later, when tabs introduce nested
 ///    sub-screens (e.g., Market -> Stock Detail or Courses -> Course Detail -> Module),
 ///    each tab maintains its own independent back-stack. Pressing back stays within
 ///    the active tab's history rather than jumping across different tab histories.
@@ -29,16 +29,20 @@ import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
+import '../../features/community_chat/screens/chat_feed_screen.dart';
+import '../../features/courses/models/course_model.dart';
+import '../../features/courses/screens/certifications_screen.dart';
+import '../../features/courses/screens/course_detail_screen.dart';
 import '../../features/courses/screens/courses_screen.dart';
 import '../../features/home/screens/home_screen.dart';
+import '../../features/live_calls/screens/live_calls_screen.dart';
 import '../../features/news/models/news_model.dart';
 import '../../features/news/screens/news_detail_screen.dart';
 import '../../features/news/screens/news_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/shell/screens/main_shell_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
-import '../../features/trading/screens/forex/forex_detail_screen.dart';
-import '../../features/trading/screens/forex/forex_screen.dart';
+import '../../features/trading/screens/market/instrument_detail_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
 
@@ -71,13 +75,33 @@ final GoRouter appRouter = GoRouter(
           ],
         ),
 
-        // Branch 1: Forex tab
+        // Branch 1: Community Chat tab (bottom nav label: "Chat")
+        //
+        // Single global chat feed per REQUIREMENTS.md §3 — ChatFeedScreen has
+        // no own AppBar, since the shell's DynamicTopBar already renders above it.
         StatefulShellBranch(
           routes: <RouteBase>[
             GoRoute(
-              path: '/forex',
+              path: '/community-chat',
               builder: (BuildContext context, GoRouterState state) {
-                return const ForexScreen();
+                return const ChatFeedScreen();
+              },
+            ),
+          ],
+        ),
+
+        // Branch 2: Market tab
+        //
+        // Hosts MarketScreen — the internal search bar + pinned Orders/
+        // Portfolio buttons + swipeable Watchlist/Futures/Options/Commodity
+        // tab selector (REQUIREMENTS.md §2b). Equity, Forex, and IPOs were
+        // removed from scope (REQUIREMENTS.md §2's removal note).
+        StatefulShellBranch(
+          routes: <RouteBase>[
+            GoRoute(
+              path: '/market',
+              builder: (BuildContext context, GoRouterState state) {
+                return const MarketScreen();
               },
               routes: <RouteBase>[
                 GoRoute(
@@ -89,22 +113,10 @@ final GoRouter appRouter = GoRouter(
                         body: Center(child: Text('Instrument details not found')),
                       );
                     }
-                    return ForexDetailScreen(instrument: instrument);
+                    return InstrumentDetailScreen(instrument: instrument);
                   },
                 ),
               ],
-            ),
-          ],
-        ),
-
-        // Branch 2: Market tab
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/market',
-              builder: (BuildContext context, GoRouterState state) {
-                return const MarketScreen();
-              },
             ),
           ],
         ),
@@ -117,6 +129,20 @@ final GoRouter appRouter = GoRouter(
               builder: (BuildContext context, GoRouterState state) {
                 return const CoursesScreen();
               },
+              routes: <RouteBase>[
+                GoRoute(
+                  path: 'detail',
+                  builder: (BuildContext context, GoRouterState state) {
+                    final course = state.extra as Course?;
+                    if (course == null) {
+                      return const Scaffold(
+                        body: Center(child: Text('Course details not found')),
+                      );
+                    }
+                    return CourseDetailScreen(course: course);
+                  },
+                ),
+              ],
             ),
           ],
         ),
@@ -203,34 +229,57 @@ final GoRouter appRouter = GoRouter(
       },
     ),
 
-    // Top-level placeholder routes pending requirements finalization after client discussion.
-    // Do not build out real features for these until product decisions are locked in.
+    // Live Calls — now fully scoped per REQUIREMENTS.md §5a, no longer a
+    // ComingSoonScreen placeholder.
     GoRoute(
       path: '/live-calls',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Live Calls');
+        return const LiveCallsScreen();
       },
     ),
+
+    // Top-level placeholder routes pending requirements finalization after client discussion.
+    // Do not build out real features for these until product decisions are locked in.
+    //
+    // NOTE: IPOs no longer has a standalone route here — it's now the Market
+    // tab's IPOs sub-tab (REQUIREMENTS.md §2a/§2b), reached via
+    // marketTabRequestProvider (see Home's IPOs quick action).
+    // Market tab's pinned "Orders" button (REQUIREMENTS.md §2b). Whether
+    // this should combine Order Book + Position Book into one screen, or
+    // stay as two separate destinations, is an open question pending client
+    // confirmation — placeholder until that's resolved.
     GoRoute(
-      path: '/ipos',
+      path: '/orders',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'IPOs');
+        return const ComingSoonScreen(title: 'Orders');
       },
     ),
+    // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b).
     GoRoute(
-      path: '/community-chat',
+      path: '/portfolio',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Community Chat');
+        return const ComingSoonScreen(title: 'Portfolio');
       },
     ),
+    // Certifications — now fully scoped, no longer a ComingSoonScreen
+    // placeholder. Lists every course whose certificate has been admin-approved.
     GoRoute(
       path: '/certifications',
       parentNavigatorKey: _rootNavigatorKey,
       builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Certifications');
+        return const CertificationsScreen();
+      },
+    ),
+    // Notification inbox is not yet built — the top bar's Notification icon
+    // (all tabs except Market) opens this placeholder in the meantime.
+    GoRoute(
+      path: '/notifications',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Notifications');
       },
     ),
   ],

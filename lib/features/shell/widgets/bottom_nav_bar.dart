@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// Bottom navigation bar widget hosting the 5 main tabs of TFN.
+/// Bottom navigation bar widget hosting the 5 main tabs of TFN
+/// (Home, Community Chat, Market, Courses, News).
 ///
 /// Interacts directly with [StatefulNavigationShell] to switch branches while
 /// maintaining independent sub-route back-stacks for each tab.
@@ -38,9 +39,9 @@ class BottomNavBar extends StatelessWidget {
           label: 'Home',
         ),
         NavigationDestination(
-          icon: Icon(Icons.currency_exchange_outlined),
-          selectedIcon: Icon(Icons.currency_exchange),
-          label: 'Forex',
+          icon: Icon(Icons.forum_outlined),
+          selectedIcon: Icon(Icons.forum),
+          label: 'Chat',
         ),
         NavigationDestination(
           icon: Icon(Icons.show_chart_outlined),

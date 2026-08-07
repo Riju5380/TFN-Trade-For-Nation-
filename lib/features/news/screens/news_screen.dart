@@ -90,20 +90,22 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
   /// Filters news items by matching [title] and [description] as the user types.
   Widget _buildSearchBar(BuildContext context) {
     final filterState = ref.watch(newsFilterProvider);
+    final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12.0, 12.0, 12.0, 8.0),
+      padding: const EdgeInsets.fromLTRB(20.0, 0.0, 20.0, 6.0),
       child: TextField(
         controller: _searchController,
+        style: theme.textTheme.bodyMedium,
         onChanged: (query) {
           ref.read(newsFilterProvider.notifier).setSearchQuery(query);
         },
         decoration: InputDecoration(
           hintText: 'Search news by title or description...',
-          prefixIcon: const Icon(Icons.search),
+          prefixIcon: const Icon(Icons.search, size: 20),
           suffixIcon: filterState.searchQuery.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.clear),
+                  icon: const Icon(Icons.clear, size: 18),
                   onPressed: () {
                     _searchController.clear();
                     ref.read(newsFilterProvider.notifier).clearSearch();
@@ -111,10 +113,14 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                 )
               : null,
           isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12.0, vertical: 10.0),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10.0),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24.0),
+            borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(24.0),
+            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -130,38 +136,61 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     String? selectedCategory,
   ) {
     return SizedBox(
-      height: 44.0,
+      height: 34.0,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
         children: [
           Padding(
             padding: const EdgeInsets.only(right: 8.0),
-            child: FilterChip(
-              label: const Text('All'),
+            child: _CompactFilterChip(
+              label: 'All',
               selected: selectedCategory == null,
-              onSelected: (_) {
-                ref.read(newsFilterProvider.notifier).selectCategory(null);
-              },
-              selectedColor: Theme.of(context).colorScheme.primaryContainer,
-              checkmarkColor: Theme.of(context).colorScheme.primary,
+              onSelected: () => ref.read(newsFilterProvider.notifier).selectCategory(null),
             ),
           ),
           for (final category in categories)
             Padding(
               padding: const EdgeInsets.only(right: 8.0),
-              child: FilterChip(
-                label: Text(category),
+              child: _CompactFilterChip(
+                label: category,
                 selected: selectedCategory == category,
-                onSelected: (_) {
-                  ref.read(newsFilterProvider.notifier).selectCategory(category);
-                },
-                selectedColor: Theme.of(context).colorScheme.primaryContainer,
-                checkmarkColor: Theme.of(context).colorScheme.primary,
+                onSelected: () => ref.read(newsFilterProvider.notifier).selectCategory(category),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Compact category filter chip — slimmer than the default [FilterChip]
+/// chrome (tighter padding, shrink-wrapped tap target) so the filter row
+/// takes less vertical space above the news feed.
+class _CompactFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onSelected;
+
+  const _CompactFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FilterChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onSelected(),
+      selectedColor: theme.colorScheme.primaryContainer,
+      checkmarkColor: theme.colorScheme.primary,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
     );
   }
 }

@@ -5,13 +5,21 @@ import 'package:flutter/material.dart';
 /// Displays an [AppBar] with the specified [title] and a "Coming Soon" body
 /// indicating that the feature is pending product decision/requirements finalization.
 class ComingSoonScreen extends StatelessWidget {
-  /// The title of the feature displayed in the app bar and message body.
+  /// The title of the feature displayed in the app bar (if shown) and message body.
   final String title;
+
+  /// Whether to render this screen's own [AppBar].
+  ///
+  /// Set to `false` when embedding this screen as a bottom-nav tab's body
+  /// (e.g. the Community Chat tab), since [MainShellScreen] already provides
+  /// a [DynamicTopBar] — showing both would stack two app bars.
+  final bool showAppBar;
 
   /// Constructs a [ComingSoonScreen] with the given feature [title].
   const ComingSoonScreen({
     super.key,
     required this.title,
+    this.showAppBar = true,
   });
 
   @override
@@ -19,9 +27,7 @@ class ComingSoonScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
+      appBar: showAppBar ? AppBar(title: Text(title)) : null,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32.0),

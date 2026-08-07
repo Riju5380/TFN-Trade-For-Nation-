@@ -16,8 +16,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify Home Screen title and 7 quick-action blocks exist
-    expect(find.text('Quick Actions'), findsOneWidget);
+    // 1. Verify Home Screen greeting (time-of-day varies, so match any of the
+    //    4 possible greetings) and 7 quick-action blocks exist.
+    expect(
+      find.textContaining(RegExp(r'^Good (morning|afternoon|evening|night), Trader 👋🏻$')),
+      findsOneWidget,
+    );
     expect(find.widgetWithText(QuickActionBlock, 'Virtual Trading'), findsOneWidget);
     expect(find.widgetWithText(QuickActionBlock, 'Courses'), findsOneWidget);
     expect(find.widgetWithText(QuickActionBlock, 'Live Calls'), findsOneWidget);
@@ -35,17 +39,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // 2. Tap Virtual Trading -> switches tab to Market tab
+    // 2. Tap Virtual Trading -> switches tab to Market tab, defaulting to
+    //    the Watchlist sub-tab (seeded with a few default symbols).
     await tapQuickAction('Virtual Trading');
-    expect(find.text('Market Screen'), findsOneWidget);
+    expect(find.text('NIFTY24DECFUT'), findsOneWidget);
 
     // Switch back to Home tab
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 3. Tap Courses -> switches tab to Courses tab
+    // 3. Tap Courses -> switches tab to Courses tab (now the real Explore/
+    //    Purchased sub-tabs, defaulting to Explore Courses).
     await tapQuickAction('Courses');
-    expect(find.text('Courses Screen'), findsOneWidget);
+    expect(find.text('Explore Courses'), findsOneWidget);
 
     // Switch back to Home tab
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
@@ -62,33 +68,40 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 5. Tap Live Calls -> navigates to ComingSoonScreen with title "Live Calls"
+    // 5. Tap Live Calls -> navigates to the real LiveCallsScreen (now fully
+    //    scoped), defaulting to the locked/upsell state (no access yet).
     await tapQuickAction('Live Calls');
-    expect(find.text('Live Calls'), findsNWidgets(2)); // AppBar + body
-    expect(find.textContaining('This feature is coming soon!'), findsOneWidget);
+    expect(find.text('Live Calls'), findsOneWidget); // AppBar title
+    expect(find.text('Live Calls Locked'), findsOneWidget);
 
     // Go back to Home
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // 6. Tap IPOs -> navigates to ComingSoonScreen with title "IPOs"
+    // 6. Tap IPOs -> switches to the Market tab and jumps straight to its
+    //    IPOs sub-tab (not a pushed route — same tab-switch pattern as
+    //    Virtual Trading, via marketTabRequestProvider).
     await tapQuickAction('IPOs');
-    expect(find.text('IPOs'), findsNWidgets(2));
+    expect(find.text('Northgate Renewables Ltd.'), findsOneWidget);
 
-    // Go back to Home
-    await tester.tap(find.byType(BackButton));
+    // Switch back to Home tab
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 7. Tap Community Chat -> navigates to ComingSoonScreen with title "Community Chat"
+    // 7. Tap Community Chat -> switches to the Chat tab (global feed, now
+    //    fully built), not a pushed route. Defaults to the locked state.
     await tapQuickAction('Community Chat');
-    expect(find.text('Community Chat'), findsNWidgets(2));
+    expect(find.text('Community Chat is a course perk'), findsOneWidget);
 
-    // Go back to Home
-    await tester.tap(find.byType(BackButton));
+    // Switch back to Home tab
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 8. Tap Certifications -> navigates to ComingSoonScreen with title "Certifications"
+    // 8. Tap Certifications -> navigates to the real CertificationsScreen
+    //    (now fully scoped), showing the empty state since no certificates
+    //    are approved by default.
     await tapQuickAction('Certifications');
-    expect(find.text('Certifications'), findsNWidgets(2));
+    expect(find.text('Certifications'), findsOneWidget); // AppBar title
+    expect(find.text('No certificates yet'), findsOneWidget);
   });
 }

@@ -1,8 +1,8 @@
 /// Enumeration of all supported trading market segments in TFN.
+///
+/// Equity and Forex were removed from scope by the client (see
+/// REQUIREMENTS.md section 2's removal note) — only these 3 remain.
 enum MarketSegment {
-  /// Cash equity stock trading.
-  equity,
-
   /// Futures contract trading.
   futures,
 
@@ -11,14 +11,11 @@ enum MarketSegment {
 
   /// Commodity trading (e.g. Gold, Crude Oil).
   commodity,
-
-  /// Foreign Exchange trading (currency pairs).
-  forex,
 }
 
 /// Unified data model representing a tradable financial instrument.
 ///
-/// Shared across all market segments (Equity, Futures, Options, Commodity, Forex).
+/// Shared across all market segments (Futures, Options, Commodity).
 /// Holds real-time price indicators and daily price movement data.
 class Instrument {
   /// Instrument ticker or trading pair symbol (e.g. "USD/INR", "RELIANCE").

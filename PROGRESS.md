@@ -7,8 +7,8 @@
 ## Current Phase: **Phase 1 — Screens (dummy data)**
 
 ## Overall Phase Status
-| Phase | Description                          | Status       |
-|-------|---------------------------------------|--------------|
+| Phase | Description                            | Status       |
+|-------|----------------------------------------|--------------|
 | 1     | All screens, dummy data                | In progress  |
 | 2     | Auth logic (signup/login/OTP/forgot)   | Not started  |
 | 3     | Courses logic                          | Not started  |
@@ -19,6 +19,756 @@
 ---
 
 ## Log
+
+### [Syllabus courses moved to the top of the Courses catalog] — 2026-08-04
+- Srijit asked for the 3 syllabus-derived courses (`course_5`/`course_6`/
+  `course_7`, added in the entry below) to sit at the top of the catalog.
+  Reordered `mock_data/courses.dart` to `course_5, course_6, course_7,
+  course_1, course_2, course_3, course_4` (was course_1-4 first).
+- **Found + fixed a real test bug this reorder exposed**:
+  `test/courses_ui_test.dart` seeded its own mini catalog via
+  `mockCourses[0]`/`mockCourses[1]` — by **array index**, not by `id`. Once
+  the reorder shifted those indices to `course_5`/`course_6`, 4 of the 5
+  tests in that file broke (assertions expecting "Equity Trading
+  Fundamentals"/"Options Trading Masterclass" found nothing). Fixed by
+  changing the seed to `mockCourses.firstWhere((c) => c.id == 'course_1')`
+  /`'course_2'` — robust to catalog reordering, which is exactly the kind
+  of change this bug shows the test needed to survive.
+- Ran `flutter analyze` (0 issues) and `flutter test` (all 16 suites pass).
+- NEXT: same as prior entries — client sign-off on the Equity/Forex cut and
+  IPO reinstatement, then Order Book/Position Book/Portfolio screens and
+  the Options option-chain view.
+
+### [Fixed: certificate card overflow on the approved-state action row] — 2026-08-03
+- Srijit reported "right overflowed by 6.9px" on the course detail screen's
+  certificate card after tapping "Demo: approve now".
+- Root cause: `certificate_card.dart`'s bottom `Row` is
+  `[Download button (disabled)] Spacer() [TextButton: "Demo: revoke
+  approval"]` once approved. The `TextButton` had no flex, so its intrinsic
+  width plus the Download button's width could exceed the row's available
+  width on narrower screens — `Spacer` only claims *leftover* space, it
+  doesn't shrink non-flexible siblings that don't fit.
+- Fix: wrapped the `TextButton` in `Flexible` with `TextOverflow.ellipsis`
+  on its label, so it shrinks/truncates instead of overflowing when the
+  Download button is also present.
+- Verification: added a regression case to `test/courses_ui_test.dart`'s
+  existing certificate-approval test — narrows the test surface to a real
+  phone width (360×800, matching how this only reproduces on-device, not at
+  the default 800×600 test canvas) and asserts `tester.takeException()` is
+  `null` after approving. Confirmed it actually catches the bug by
+  temporarily reverting the fix and rerunning (failed with a 211px
+  overflow at that width — same root cause as Srijit's 6.9px on his device,
+  difference explained by font scale/DPI), then reapplied the fix and
+  reran (passes). Ran `flutter analyze` (0 issues) and `flutter test` (all
+  16 suites pass).
+
+### [Syllabus courses added; Signup Full Name field; Home greeting now dynamic + name-aware] — 2026-08-03
+- **Courses mock data**: added 3 new courses to `mock_data/courses.dart`
+  (`course_5`/`course_6`/`course_7`) sourced from the client's
+  `TRADE FOR NATION Syllabus Modified.docx`, one course per semester
+  (Semester I – Foundation of Stock Market, Semester II – Trading in Stocks
+  with Proper Execution & Strategy, Semester III – Advanced Trading &
+  Derivatives), each semester's ~15 classes mapped to a `CourseModule` in
+  order plus one `CourseExam` for the semester-end exam. New categories
+  `Foundation`/`Strategy`/`Derivatives` show up automatically as filter
+  chips since `courseCategoriesProvider` derives categories from the course
+  list rather than a fixed set.
+- **Signup screen**: added a "Full Name" field (`signup_screen.dart`,
+  between Email and Username) per Srijit's request.
+- **Name capture + dynamic Home greeting**: added
+  `features/auth/providers/auth_provider.dart` (`authProvider`, a
+  `StateNotifierProvider<AuthNotifier, AuthState>` holding an in-memory,
+  session-only `displayName` — no persistence, no backend, consistent with
+  Phase 1). Signup's Sign Up button now stores the entered Full Name into
+  it; Login's Login button derives a name from the email's local part
+  (`priya.singh@x.com` → "Priya Singh") since the login form has no name
+  field, falling back to a generic greeting for phone-based login. Both
+  screens converted from `State`/`StatefulWidget` to
+  `ConsumerState`/`ConsumerStatefulWidget` to read/write the provider.
+  `home_screen.dart`'s greeting is no longer the static "Welcome Srijit
+  👋🏻" — it now reads `authProvider` (falling back to "Trader" if neither
+  signup nor login has happened yet this session) and computes
+  "Good morning/afternoon/evening/night" from `DateTime.now().hour`.
+- What's mocked vs real: everything here is Phase 1 UI/local-state only —
+  no real auth, no persisted user profile. Phase 2 will replace
+  `authProvider`'s in-memory name with the actual authenticated user
+  fetched from the Laravel API.
+- Verification: updated `test/home_ui_test.dart` and
+  `test/shell_navigation_test.dart`, which both hardcoded the old
+  `"Welcome Srijit 👋🏻"` string, to instead match any of the 4 possible
+  time-based greetings against the "Trader" fallback name (via a `RegExp`),
+  since the greeting is now time-dependent and can't be asserted as a fixed
+  string. Ran `flutter analyze` (0 issues) and `flutter test` (all 16
+  suites pass).
+- NEXT: same as prior entries — client sign-off on the Equity/Forex cut and
+  IPO reinstatement, then Order Book/Position Book/Portfolio screens and
+  the Options option-chain view. Separately, Phase 2 will need to decide
+  how `authProvider`'s name interacts with real backend auth (e.g. whether
+  the Full Name field is even sent to Laravel, or if Login's derived-name
+  trick should be replaced with the real stored profile name).
+
+### [On-device verification of the IPOs work: found + fixed a real Home→Market tab-jump bug] — 2026-08-03
+- Ran the app on Srijit's connected physical Android device (`flutter run`,
+  OPPO CPH2737, Android 16) to visually confirm the IPOs work in the entry
+  below, instead of relying on widget tests alone.
+- Confirmed by screenshot: the Market tab's 5 sub-tabs render in the right
+  order (Watchlist, Futures, Options, IPOs, Commodity); the IPOs list shows
+  correct status badges and price-band/lot-size/date text; the Apply flow
+  (lot stepper → live-recalculated estimated amount → submit → "Application
+  Submitted (Demo)" dialog) works correctly end-to-end.
+- **Found a real bug, not caught by `flutter test`**: tapping Home's "IPOs"
+  quick action on a fresh app launch switched to the Market tab but landed
+  on the Watchlist sub-tab instead of jumping to IPOs. Root cause:
+  `MarketScreen` used `ref.listen` on `marketTabRequestProvider` to react to
+  Home's jump request, but `ref.listen` only fires on a value *change after
+  registration* — since Home sets that request before `MarketScreen` is
+  ever built (true on the very first visit to Market in a session), the
+  listener wasn't attached yet when the value changed, so the very first
+  jump was silently missed. Widget tests didn't catch this because
+  `pumpAndSettle` collapses the exact ordering that exposes the bug.
+- **Fix**: `market_screen.dart`'s `initState` now also reads
+  `marketTabRequestProvider` directly (`ref.read`, not just the `ref.listen`
+  in `build`) and uses it as the `TabController`'s `initialIndex`, clearing
+  the request via `addPostFrameCallback` once mounted. `ref.listen` still
+  handles subsequent jumps while `MarketScreen` is already alive (e.g. a
+  second Home→IPOs tap in the same session). Verified fixed on-device with
+  a fresh relaunch — Home → IPOs now lands directly on the IPOs sub-tab.
+- Also used a temporary `debugPrint` in `ipo_apply_sheet.dart` to rule out a
+  suspected second bug in the Apply→Submit flow — turned out to be my own
+  tap-coordinate miscalculation (tapping the modal scrim above the sheet,
+  not the button) — no actual bug there. Removed the debug print once ruled
+  out.
+- Reran `flutter analyze` (0 issues) and `flutter test` (all 16 suites
+  pass) after the fix, then did a final clean on-device relaunch.
+- NEXT: same as the entry below — client sign-off on the Equity/Forex cut
+  and IPO reinstatement, then Order Book/Position Book/Portfolio screens
+  and the Options option-chain view.
+
+### [IPOs reinstated: docs updated + IPOs sub-tab added to Market, wired to Home] — 2026-08-03
+- **Sudden plan change, same day as the Equity/Forex/IPO scope cut below:**
+  the client reinstated IPOs. Equity and Forex remain removed; IPOs are
+  back as a 5th Market sub-tab, positioned **before Commodity**: Watchlist,
+  Futures, Options, **IPOs**, Commodity.
+- Updated all 4 docs: `REQUIREMENTS.md` (§0 Market bullet, §2's removal note
+  now covers only Equity/Forex + a new "IPOs reinstated" note, restored §2a
+  IPOs with its original open questions, §2b's tab list now has 5 sections,
+  §4 Home's IPOs quick-action restored, Open Questions list restored IPO
+  item), `ARCHITECTURE.md` (folder tree + nav structure section), 
+  `PAPER_TRADING_FEATURES.md` (header/scope note, restored section 11 IPOs
+  detail, restored the 3 `/ipos*` endpoint rows), `AGENTS.md` (pillar-1
+  description). Flagged again in every doc: IPOs being cut and reinstated
+  within the same session is worth a direct client sanity-check.
+- Added `models/ipo_model.dart` (`IpoListing`, `IpoStatus`: upcoming/open/
+  closed/listed) and `mock_data/ipo_listings.dart` (5 dummy IPOs spanning
+  every status) — IPOs don't fit the `Instrument` model (no live price) and
+  don't use the shared Buy/Sell order engine, so they get their own model
+  and a separate "Apply" flow instead.
+- Added `widgets/ipo_card.dart` (company/status/price-band/lot-size/dates
+  card, "Apply" enabled only while status is `open`) and
+  `widgets/ipo_apply_sheet.dart` (lot-quantity stepper + demo confirmation
+  dialog, mirroring `OrderSheet`'s demo pattern) and
+  `screens/market/ipo_screen.dart` (filtered by the Market tab's shared
+  search bar, matching company name).
+- `MarketScreen` now uses an explicit `TabController` (was `DefaultTabController`)
+  so it can be driven externally. Added `providers/market_tab_provider.dart`
+  (`marketTabRequestProvider`, a nullable `StateProvider<int>` consumed once
+  then reset to `null` so repeat requests still fire) — `MarketScreen`
+  listens via `ref.listen` and calls `_tabController.animateTo(...)`.
+- **Connected Home's IPOs quick action to the new tab**: it now sets
+  `marketTabRequestProvider` to `MarketTab.ipos` and does
+  `context.go('/market')` — same tab-switch pattern as "Virtual Trading" —
+  instead of pushing the old standalone `/ipos` `ComingSoonScreen`. Removed
+  that now-unused route from `app_router.dart`.
+- What's mocked vs real: IPO list, apply flow, and lot quantity are all
+  dummy/local — no wallet deduction or allotment logic (Phase 5, pending
+  the open questions in REQUIREMENTS.md §2a).
+- Verification: extended `test/market_ui_test.dart` with an IPOs sub-tab
+  section (list, Apply → lot stepper → submit → demo confirmation, plus a
+  scroll-to-find check for a second IPO). Also fixed two **pre-existing,
+  unrelated** test failures noted in the entry below — `home_ui_test.dart`
+  and `shell_navigation_test.dart` both still asserted the old
+  `"Good morning, Trader"` greeting and the old Forex `'USD/INR'` Market
+  assertion; updated both to match the current Home greeting and the
+  Watchlist tab's default seeded symbol, and updated `home_ui_test.dart`'s
+  IPOs-tap assertion for the new tab-switch behavior. Ran `flutter analyze`
+  (0 issues) and `flutter test` — all 16 suites pass.
+- NEXT: get client sign-off on the Equity/Forex cut and the IPO
+  reinstatement (and the Orders-merge question), then build Order
+  Book/Position Book/Portfolio screens and the Options option-chain view.
+
+### [Phase 1 Market tab built: Watchlist/Futures/Options/Commodity sub-tabs] — 2026-08-03
+- Built the real `MarketScreen` per REQUIREMENTS.md §2b: internal header
+  (search bar + pinned "Orders"/"Portfolio" round icon buttons, not part of
+  the swipeable tabs) below the shell's top bar, plus a `DefaultTabController`
+  tab selector (same pattern as `CoursesScreen`) switching between 4
+  sections in the requested build order: **Watchlist, Futures, Options,
+  Commodity**.
+- Added mock data per segment: `mock_data/futures_contracts.dart` (index &
+  stock futures), `options_contracts.dart` (Call/Put contracts),
+  `commodities.dart` (MCX contracts) — replacing the now-deleted
+  `forex_pairs.dart`.
+- Added `providers/market_instruments_provider.dart` (per-segment +
+  combined instrument lists), `market_search_provider.dart` (search query
+  shared by all 4 tabs), and `providers/watchlist_provider.dart`
+  (`StateNotifier<Set<String>>` of starred symbols, seeded with 3 defaults
+  so Watchlist isn't empty on first load — Phase 1 dummy state, not
+  persisted or multi-list yet).
+- Added shared `widgets/instrument_list_item.dart` (symbol/name/segment
+  badge/price/change card with a star watchlist toggle) and
+  `utils/instrument_search.dart` (symbol/name substring filter) so the 4
+  tab screens don't duplicate the same card/filter logic.
+- Generalized the old Forex-only detail screen and order sheet into
+  `screens/market/instrument_detail_screen.dart` and
+  `widgets/order_sheet.dart` (renamed from `ForexDetailScreen`/
+  `ForexOrderSheet`) — same order-type engine (Market/Limit/SL/CO/BO/GTT/
+  AMO), now generic across Futures/Options/Commodity per REQUIREMENTS.md §2.
+- **Deleted dead Forex code** (flagged in the 2026-08-03 scope-cut entry
+  below, now actually removed since this pass touched the exact same
+  files): `forex_screen.dart`, `forex_detail_screen.dart`,
+  `forex_order_sheet.dart`, `mock_data/forex_pairs.dart`. Updated
+  `MarketSegment` enum to `futures`/`options`/`commodity` only.
+- Rewired `app_router.dart`: `/market` now builds `MarketScreen`,
+  `/market/detail` builds `InstrumentDetailScreen`. Added `/orders` and
+  `/portfolio` top-level `ComingSoonScreen` placeholders for the header's
+  pinned buttons — deliberately NOT deciding whether "Orders" merges Order
+  Book + Position Book, since that's still an open question (REQUIREMENTS.md
+  §2b) pending client confirmation.
+- What's mocked vs real: everything — instrument lists, prices, the
+  watchlist star toggle, and order placement are all dummy/local state, no
+  backend calls (Phase 5 wires the real trading engine + wallet).
+- What's NOT built yet: the Options segment is a flat contract list, not
+  the full option-chain view (strike ladder, Call/Put filter, expiry
+  selector — PAPER_TRADING_FEATURES.md §6); Order Book/Position
+  Book/Portfolio screens are still placeholders.
+- Verification: rewrote `test/market_ui_test.dart` to cover all 4 sub-tabs,
+  the shared search bar, the watchlist star toggle, the full Buy → Bracket
+  Order → place order flow, and the Orders/Portfolio placeholders. Ran
+  `flutter analyze` (0 issues) and `flutter test market_ui_test.dart` (all
+  passed). Fixed a `RenderFlex` overflow in the order sheet's header row
+  (`Expanded` + ellipsis) exposed by the longer Futures/Options/Commodity
+  symbol names vs. the old short Forex pairs.
+- **Pre-existing, unrelated test failures found while running the full
+  suite** (not touched, not caused by this pass): `home_ui_test.dart` and
+  `shell_navigation_test.dart` both assert `"Good morning, Trader"`, but
+  `home_screen.dart` has read `"Welcome Srijit 👋🏻"` since the 2026-07-31
+  Home rebuild entry below — these two test files were never updated to
+  match. Flagging for a future pass.
+- NEXT: build the Options option-chain view and Order Book/Position
+  Book/Portfolio screens once the Orders-merge question is resolved with
+  the client; separately, fix the stale `home_ui_test.dart`/
+  `shell_navigation_test.dart` greeting-text assertions.
+
+### [Scope cut: Equity/Forex/IPOs removed; Market tab internal layout confirmed] — 2026-08-03
+- **SCOPE CUT (flagged, not yet fully final):** Equity, Forex, and IPOs are
+  removed from the app entirely — not folded into another feature. Market
+  tab's paper-trading scope is now **Futures + Options + Commodity only**.
+  Equity was a planning assumption (inferred from Angel One's structure),
+  never an explicit client ask. Forex and IPOs **were** explicit client
+  requirements earlier in the project (Forex had its own bottom-nav tab
+  before moving into Market; IPOs were explicitly requested — "there is
+  ipos as well") — so this is a genuine scope reduction, not a cleanup of
+  assumptions. **Needs a direct sanity-check with the client before treated
+  as fully final**, since two of the three cuts were confirmed asks.
+- **New Market tab internal layout confirmed:** below the shell's persistent
+  top bar (still Wallet + Profile), Market now has its own internal header —
+  a search bar plus two pinned round icon buttons ("Orders", "Portfolio",
+  not part of the swipeable tabs). Below that, a horizontally swipeable
+  slider tab selector (same pattern as Courses' Explore/Purchased sub-tabs)
+  switches between 4 sections: **Watchlist, Futures, Options, Commodity**.
+  Watchlist now only covers Futures/Options/Commodity — no more
+  Equity/Forex ambiguity.
+- **Open question (not decided, needs client confirmation):** does the
+  "Orders" button combine Order Book + Position Book into one screen, or
+  do they stay separate?
+- Checked for the "Wishlist" → "Watchlist" typo the client flagged as fixed
+  elsewhere — grepped every `.md` and `.dart` file (case-insensitive), found
+  **zero instances** of "Wishlist" anywhere in the current doc/code set, so
+  nothing to fix on that item.
+- Updated: `REQUIREMENTS.md` (§0 Market bullet, §2 rewritten with removal
+  note + segment list, new §2b Market internal layout, §2a IPOs replaced
+  with a removal pointer, §4 Home quick-actions dropped to 6 blocks, Open
+  Questions trimmed/renumbered), `ARCHITECTURE.md` (`trading/` folder tree,
+  nav structure section, top-bar section note), `PAPER_TRADING_FEATURES.md`
+  (header, wallet/orders/holdings segment lists, §9 title, §10/§11 replaced
+  with removal pointers, IPO rows dropped from the endpoint table).
+- **No code touched this pass** — docs-only, per explicit instruction.
+  Existing dead code flagged for a future pass: `forex_screen.dart` /
+  `forex_detail_screen.dart` (in `trading/screens/market/`),
+  `forex_order_sheet.dart`, `mock_data/forex_pairs.dart`, the
+  `MarketSegment.equity`/`.forex` enum values in `instrument_model.dart`,
+  the Forex-screen imports/routes in `app_router.dart`, the `/ipos`
+  placeholder route, the Home screen's IPOs quick-action card, and
+  `test/market_ui_test.dart` (currently tests Forex-specific behavior under
+  the Market tab).
+- Also fixed: `AGENTS.md`'s "Where to look" table pointed to `docs/*.md`
+  paths, but these files actually live at the repo root — no `docs/` folder
+  exists. Updated the table to root-relative paths, plus a couple of stale
+  same-issue `docs/PAPER_TRADING_FEATURES.md` / `docs/ADMIN_CRM_NOTES.md`
+  references inside `REQUIREMENTS.md` itself. Also updated `AGENTS.md`'s
+  pillar-1 description ("virtual stock, forex, and IPO trading") to match
+  the scope cut above.
+- NEXT: get client sign-off on the Equity/Forex/IPO cut and the Orders
+  vs. Order Book/Position Book question, then start the code-impact pass
+  (remove dead Forex/IPO code, build the real Market tab shell with its
+  internal header + Watchlist/Futures/Options/Commodity swipeable tabs).
+
+### [Fixed real root cause of Home's uneven card gaps: intrinsic sizing instead of fixed heights] — 2026-07-31
+- Sixth same-day follow-up: after the earlier "unify the gap constant" fix,
+  Srijit sent an annotated screenshot showing the gaps were still visibly
+  uneven — the boxes he drew around each gap made clear some were much
+  taller than others despite the `SizedBox(height: 12)` constant being
+  identical everywhere.
+- Root cause: three of the card rows (Live Calls/News, IPOs, Certifications)
+  were wrapped in a `SizedBox(height: 108)` sized for a taller card that no
+  longer applied (none of these three have a subtitle), so each of those
+  cards had ~20px of dead space baked in at the bottom, *inside* the card's
+  border, before the real 12px gap even started. The other rows (banner,
+  Courses, Community Chat) had no such mismatch, so their gaps looked
+  correctly tight by comparison — same constant, very different visual
+  result.
+- Fix in [home_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/screens/home_screen.dart): removed every hardcoded `SizedBox(height: ...)`
+  wrapper around a card — cards now size to their own content. The Live
+  Calls/News row uses `IntrinsicHeight` (+ `CrossAxisAlignment.stretch`) so
+  both cards still match height even though they're siblings, without
+  forcing an arbitrary fixed number. Also lowered the shared gap constant
+  from 12px to 10px per Srijit's "minimal" ask.
+- What's mocked vs real: purely visual — no logic changes.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test
+  test/home_ui_test.dart` (passed). Rebuilt the release APK on the connected
+  Android device — this time the `adb` screenshot shows every gap reading as
+  the same tight size, including the previously-oversized ones around Live
+  Calls/News, IPOs, and Certifications.
+- Suggested next step: same as prior entries — IPOs (REQUIREMENTS.md §2a
+  open questions) or the Market segment switcher remain the next unbuilt
+  pieces.
+
+### [Search bars moved closer to the top bar on Courses/News/Market] — 2026-07-31
+- Fifth same-day follow-up: Srijit asked for the search bar on every tab
+  that has one to sit a little higher, closer to the shell's top bar.
+- [courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart) and [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart): search bar's top padding reduced from
+  8px to 4px (bottom padding unchanged at 8px, so it doesn't collide with
+  the category chip row below it).
+- [forex_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/screens/market/forex_screen.dart): the whole watchlist `ListView`'s top padding reduced from
+  16px to 8px (search bar is the list's first item, so this moves it up
+  without needing a separate wrapper).
+- What's mocked vs real: purely visual — no logic changes.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 16
+  passed). Rebuilt the release APK on the connected Android device and
+  visually confirmed the tighter top spacing on Courses and Market via
+  `adb` screenshots.
+- Suggested next step: same as prior entries — IPOs (REQUIREMENTS.md §2a
+  open questions) or the Market segment switcher remain the next unbuilt
+  pieces.
+
+### [Home screen card gaps unified] — 2026-07-31
+- Fourth same-day follow-up: Srijit noticed the gaps between Home's cards
+  were uneven and asked for them to be smaller and consistent on every side.
+- [home_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/screens/home_screen.dart): the greeting-to-banner gap had been 20px while every
+  other inter-card gap (vertical between rows, horizontal between the two
+  cards in a row) was 16px. Replaced every one of those `SizedBox` gaps with
+  a single `_gap = 12.0` constant, so the whole screen now reads as one
+  consistent grid instead of a mix of 16/20px spacing.
+- What's mocked vs real: purely visual — no logic changes.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test
+  test/home_ui_test.dart` (passed). Rebuilt the release APK on the connected
+  Android device and visually confirmed even spacing across all cards via
+  an `adb` screenshot.
+- Suggested next step: same as prior entries — IPOs (REQUIREMENTS.md §2a
+  open questions) or the Market segment switcher remain the next unbuilt
+  pieces.
+
+### [Home rebuilt to match Stitch "home_launcher" card layout + greeting; Courses tab font/search width tweaks] — 2026-07-31
+- Third same-day follow-up: Srijit said the `home_launcher` mockup's exact
+  card arrangement "looks cool" and asked for it directly (not just the
+  2-column grid re-skin from the first restyle pass), plus a
+  "Good morning, {name}" greeting at the top. Also asked to shrink the
+  Explore/Purchased Courses tab label font and narrow all 3 search bars for
+  more breathing room.
+- [quick_action_block.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/widgets/quick_action_block.dart): reworked from a single vertical-tile layout into
+  two layouts — the existing vertical tile (icon/label/subtitle stacked,
+  used for Live Calls/News/IPOs/Certifications) and a new `horizontal: true`
+  row layout (icon left, label+subtitle right, used for Courses and
+  Community Chat). Added `trailingIcon` (chevron on the Community Chat row)
+  and `highlightSubtitle` (renders the subtitle in primary color, used for
+  Community Chat's activity line) — the `filled` Virtual Trading banner
+  reuses the same row-layout builder.
+- [home_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/screens/home_screen.dart): replaced the "Quick Actions" heading + 2-column
+  `GridView` with the mockup's exact structure — greeting + subtitle,
+  featured Virtual Trading banner, full-width Courses row, a Live
+  Calls/News two-column row, a half-width IPOs card (`Expanded` + empty
+  `Expanded` spacer to hold the column width), a full-width Community Chat
+  row, and a half-width Certifications card. Greeting text is a static
+  "Good morning, Trader" (no real auth/user-name data exists yet in Phase 1,
+  and a live time-of-day greeting would make widget tests non-deterministic)
+  — Courses subtitle still shows real progress % when a course is in
+  progress. Community Chat subtitle changed from the mockup's fabricated
+  "84 new messages" to generic "Join the conversation" (no real unread-count
+  data backs a specific number).
+- [courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart): `TabBar` now sets an explicit smaller
+  `labelStyle`/`unselectedLabelStyle` (`bodySmall` instead of the Material 3
+  default). Search bar padding widened from 16px to 28px horizontal on all
+  3 search bars ([courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart), [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart), [forex_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/screens/market/forex_screen.dart)) so
+  the pill-shaped bar is narrower and the surrounding page has more
+  breathing room, per Srijit's request.
+- Updated [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) and [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart) — both asserted
+  the old `'Quick Actions'` heading text, now assert `'Good morning, Trader'`
+  instead. All `QuickActionBlock` label/navigation assertions were
+  unaffected since the 7 card labels and their `onTap` destinations didn't
+  change, only the layout around them.
+- What's mocked vs real: purely visual/copy — no logic, provider, or route
+  changes beyond what already existed (Courses progress subtitle still
+  reads real `purchasedCoursesProvider` state).
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 16
+  passed, after updating the two greeting-text assertions). Rebuilt the
+  release APK on the connected Android device and visually confirmed the
+  new Home card layout (including scrolling to see the greeting) and the
+  narrower Courses search bar + smaller tab label font via `adb` screenshots.
+- Suggested next step: same as prior entries — IPOs (REQUIREMENTS.md §2a
+  open questions) or the Market segment switcher remain the next unbuilt
+  pieces.
+
+### [Search bars made rounded/pill-shaped; bottom nav bar shrunk] — 2026-07-31
+- Second same-day follow-up: Srijit asked for the search bars (Courses,
+  News, Market) to be smaller with round corners, and the bottom nav bar
+  smaller too.
+- Learned the hard way that setting only `InputDecoration.border` does
+  nothing once a global `InputDecorationTheme` already defines
+  `enabledBorder`/`focusedBorder` (it does for this app's [app_theme.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/theme/app_theme.dart)) —
+  those two theme values win over the widget's plain `border`, so the first
+  attempt at rounding the search bars silently had no visual effect. Fixed
+  by setting `enabledBorder`/`focusedBorder` explicitly on each search
+  field's own `InputDecoration` instead, at a 24px pill radius (only these
+  three search fields — the rest of the app keeps the design system's 4px
+  input radius).
+- [courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart), [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart), [forex_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/screens/market/forex_screen.dart)'s search bars:
+  24px pill-rounded `enabledBorder`/`focusedBorder`, tighter
+  `contentPadding` (8px vertical instead of 10).
+- [app_theme.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/theme/app_theme.dart)'s `navigationBarTheme`: added `height: 60` (Material 3 default is
+  80), shrank icon size to 22 and label font size to 11 — applies to both
+  light and dark themes since both share this builder.
+- What's mocked vs real: purely visual — no logic/test-string changes.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 16
+  passed). Rebuilt the release APK twice on the connected Android device —
+  once to catch the border-override bug via screenshot comparison (corners
+  were still square), then again after the `enabledBorder`/`focusedBorder`
+  fix, confirming visibly rounded pill search bars and a shorter bottom nav
+  bar across Home, Market, Courses, and News.
+- Suggested next step: same as prior entries — IPOs (REQUIREMENTS.md §2a
+  open questions) or the Market segment switcher remain the next unbuilt
+  pieces.
+
+### [Slimmed down Courses/News search+filter headers and Chat input bar] — 2026-07-31
+- Follow-up to the same-day Stitch restyle pass: Srijit flagged (via
+  annotated screenshots) that the search bar + category filter chip rows on
+  Courses and News, and the message composer on Community Chat, still
+  looked "big and old school" and were eating too much vertical space above
+  the body content.
+- [courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart) and [news_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/screens/news_screen.dart): tightened the search bar's
+  outer padding and `contentPadding`, shrank the prefix/clear icons, and
+  replaced the default `FilterChip` styling with a new private
+  `_CompactFilterChip` (in each file, matching the codebase's existing
+  duplicate-the-pattern convention between these two screens) using
+  `VisualDensity.compact` + `MaterialTapTargetSize.shrinkWrap` + tighter
+  label/chip padding. Category chip row height dropped from 44px to 34px.
+- [message_input_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/widgets/message_input_bar.dart): reduced the text field's `contentPadding` and
+  made the send `IconButton.filled` compact (smaller icon, `minimumSize`
+  36×36) so the composer bar sits slimmer above the bottom nav.
+- What's mocked vs real: purely visual — no logic, provider, or test-string
+  changes.
+- Verification: Ran `flutter analyze` (0 issues) and the affected suites
+  (`courses_ui_test.dart`, `news_ui_test.dart`, `community_chat_ui_test.dart`
+  — all passed, since `FilterChip` is still present in the tree just wrapped
+  by the new compact widget). Rebuilt the release APK and re-verified on the
+  connected Android device via `adb` screenshots of Courses, News, and
+  Community Chat (Active state) — all three sections visibly slimmer, more
+  body content visible above the fold.
+- Suggested next step: same as prior entry — IPOs (REQUIREMENTS.md §2a open
+  questions) or the Market segment switcher remain the next unbuilt pieces.
+
+### [Visual restyle to Stitch "Modern Equity Interface" design] — 2026-07-31
+- Srijit supplied a Stitch design export (`stitch_modern_equity_interface/`
+  — screenshots + reference HTML + `DESIGN.md` token files) in two palettes:
+  "Emerald Graphite" (light) and "Obsidian Emerald" (dark). Restyled Home,
+  the app shell, Market/Forex, Courses, and Community Chat to match —
+  colors, typography, spacing, and shape only. No new features, no logic
+  changes, no navigation changes, per explicit instruction.
+- Added [app_theme.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/theme/app_theme.dart) (new `lib/core/theme/` folder): full Material 3
+  `ColorScheme`/`TextTheme`/`AppBarTheme`/`NavigationBarThemeData`/
+  `CardThemeData`/`InputDecorationTheme`/button/chip/divider themes for both
+  palettes, built directly from each mockup's `DESIGN.md` token list. Wired
+  into [app.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/app.dart) as `theme: AppTheme.light, darkTheme: AppTheme.dark` (was a
+  single blue `ColorScheme.fromSeed` for both), keeping `ThemeMode.system`.
+- Bundled 4 fonts as local assets (not `google_fonts`, per Srijit's choice):
+  Geist, Hanken Grotesk, Inter, JetBrains Mono — downloaded from their
+  official OFL sources into `assets/fonts/`, registered in `pubspec.yaml`.
+  Light theme uses Hanken Grotesk (headings) + Inter (body); dark theme uses
+  Geist for both; both use JetBrains Mono for labels/mono data (tickers,
+  prices, category pills).
+- Since Home/shell/`ComingSoonScreen` already sourced all colors from
+  `Theme.of(context)`, most of their restyle came free from the new
+  `AppTheme`. Added an optional `subtitle` line and a `filled` (high-emphasis)
+  variant to [quick_action_block.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/widgets/quick_action_block.dart) to match the mockup's tile density —
+  Courses tile shows real progress % (via `purchasedCoursesProvider`) when a
+  course is in progress, other tiles use static descriptive copy (no
+  fabricated stats like invented unread-message counts).
+- Restyled [forex_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/screens/market/forex_screen.dart) (card rows + a decorative, non-functional
+  search bar — deliberately not wired to filtering logic), [forex_detail_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/screens/market/forex_detail_screen.dart), and [forex_order_sheet.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/trading/widgets/forex_order_sheet.dart) — replaced hardcoded
+  `Colors.green`/`Colors.red`/`Colors.white` with themed
+  `colorScheme.primary`/`error`/`onPrimary`/`onError`. Deliberately did NOT
+  add the mockup's Indices Overview/Watchlist/Insights/Trending Sectors
+  sections — those need new mock data/content the app doesn't have, which
+  Srijit confirmed is out of scope for this pass (Forex list stays the only
+  content on Market).
+- Restyled all Courses screens/widgets ([courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart), [course_detail_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/course_detail_screen.dart), [certifications_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/certifications_screen.dart), [course_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/course_card.dart), [rating_stars.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/rating_stars.dart)) and Community Chat
+  screens/widgets ([chat_feed_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/screens/chat_feed_screen.dart), [message_input_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/widgets/message_input_bar.dart)) — replaced
+  remaining hardcoded `TextStyle`/color literals with theme tokens. The
+  existing locked/blocked/active chat states already matched the mockup's
+  "Unlock Community Chat" paywall screen structurally, so this was color/
+  shape/typography only.
+- Found and fixed a real bug during device testing: the new `subtitle` line
+  in `QuickActionBlock` caused a 12px `RenderFlex` overflow in the Home grid
+  tiles (fixed `childAspectRatio: 1.15` cell height). Fixed by tightening
+  tile padding/icon size/spacing and lowering `childAspectRatio` to `1.0` in
+  [home_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/home/screens/home_screen.dart).
+- What's mocked vs real: purely visual — no provider, model, or route
+  changes beyond the Home subtitle wiring (which only reads already-existing
+  `purchasedCoursesProvider` state).
+- What's broken/incomplete: the light and dark Stitch mockups turned out to
+  be two different layouts (not true light/dark twins of one design) — per
+  Srijit's call, the light mockup's structure is the single source of truth
+  for both themes; the dark mockup's extra sections (market segment tabs,
+  sparkline watchlist rows) were not built.
+- Verification: Ran `flutter analyze` (0 issues) and `flutter test` (all 16
+  test cases passed) after every screen's restyle. Also built and ran the
+  release APK on a connected physical Android device, drove it via `adb`
+  through Home → Market → Courses → Community Chat (locked + active demo
+  states), and visually compared screenshots against the 4 supplied mockup
+  images.
+- Suggested next step: continue toward Phase 1 completion — IPOs still has
+  open questions pending (REQUIREMENTS.md §2a); otherwise the Market segment
+  switcher (Equity/Futures/Options/Commodity alongside the existing Forex)
+  remains the next major unbuilt piece, and would be a good candidate to
+  restyle at build time rather than retrofit.
+
+### [Fixed: Certifications page download button crashing on tap] — 2026-07-31
+- Root cause: [certifications_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/certifications_screen.dart)'s certificate tile had both a disabled
+  trailing `IconButton` (`onPressed: null`) AND a `ListTile.onTap` that
+  pushed `/courses/detail`. A disabled button doesn't claim the gesture
+  arena, so tapping it let the tap fall through to the `ListTile`'s own
+  `onTap` — which then crashed with a go_router "duplicate key" Navigator
+  assertion (a red error screen), because that route lives inside the
+  Courses tab's nested shell navigator, not the root navigator this screen
+  pushes from.
+- Fix: removed `ListTile.onTap` entirely — the certificate tile is now
+  fully non-interactive (matches the "deactivate the download" request:
+  no tap-through path exists anymore, not just a visually-disabled button).
+- Verification: added a regression test to [certifications_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/certifications_ui_test.dart) asserting the Download button's `onPressed` is null and that
+  tapping it throws no exception. Ran `flutter analyze` (0 issues) and
+  `flutter test` (all 16 test cases passed).
+
+### [Certificate download button disabled for now] — 2026-07-31
+- Both certificate download affordances — the `FilledButton.icon` in
+  [certificate_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/certificate_card.dart) (course detail screen) and the `IconButton` in
+  [certifications_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/certifications_screen.dart) (Certifications list) — now have `onPressed: null`
+  instead of a no-op closure, so they render disabled/greyed-out with a
+  tooltip explaining download isn't available yet, rather than silently
+  doing nothing when tapped.
+- Updated `certificate_card.dart`'s approved-state description text to
+  match ("Download isn't available yet" instead of "ready to download").
+- No test changes needed — existing assertions only checked the "Download"
+  text/label is present, which still holds. Ran `flutter analyze` (0
+  issues) and `flutter test` (all 15 test cases passed).
+
+### [Certifications screen built] — 2026-07-31
+- Built [certifications_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/certifications_screen.dart) (`features/courses/screens/`): lists every course
+  where `isPurchased && certificateApproved` are both true, sourced from the
+  same `coursesProvider` the Courses tab already uses — so toggling a
+  certificate's approval (currently the "Demo: approve now" button on
+  `CourseDetailScreen`) is immediately reflected here too. Shows an empty
+  state ("No certificates yet") when nothing is approved.
+- Rewired [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart)'s `/certifications` route from `ComingSoonScreen` to the real `CertificationsScreen`.
+- Updated REQUIREMENTS.md §4 (Home): Certifications previously specced as
+  "navigates to Courses tab's Purchased Courses sub-tab" — since the
+  certificate-approval state now exists, changed to navigate to this
+  dedicated Certifications screen instead (only approved certificates, not
+  every purchased/completed course).
+- What's mocked vs real: certificate approval is still the Phase 1 demo
+  toggle on the course detail screen (no real Admin CRM action yet).
+- Verification: Updated [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) (Certifications tap now expects the real empty-state screen, not `ComingSoonScreen`). Added [certifications_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/certifications_ui_test.dart) covering the empty state and a certificate appearing/disappearing as its approval is toggled. Ran `flutter analyze` (0 issues) and `flutter test` (all 15 test cases passed).
+- Suggested next step: IPOs (open questions pending, REQUIREMENTS.md §2a),
+  or the Market segment switcher (Equity/Futures/Options/Commodity
+  alongside the existing Forex).
+
+### [Courses search bar + dynamic category chips added] — 2026-07-31
+- Added [courses_filter_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/providers/courses_filter_provider.dart), mirroring News's `news_filter_provider.dart` pattern exactly: `CourseFilterState`/`CourseFilterNotifier` behind `courseFilterProvider`, `courseCategoriesProvider` (dynamic categories derived from the full catalog, not just one tab), and `filteredExploreCoursesProvider`/`filteredPurchasedCoursesProvider` (search matches title + instructor, category is exact-match).
+- Rebuilt [courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart) as a `ConsumerStatefulWidget` (was stateless) to host a search `TextField` + horizontally-scrollable category `FilterChip` row above the Explore/Purchased `TabBar`, same structure as `news_screen.dart`'s `_buildSearchBar`/`_buildCategoryChipsRow`.
+- Filter state is shared across both sub-tabs (one search box, one category
+  selection affects both Explore and Purchased lists at once), unlike News
+  which only has one list — empty-state messages distinguish "no courses at
+  all" from "no courses match your filter" in both tabs.
+- Verification: Added a 4th test to [courses_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/courses_ui_test.dart) covering dynamic category chips, text search narrowing Explore Courses, clearing search, and a category filter carrying over correctly to Purchased Courses. Ran `flutter analyze` (0 issues) and `flutter test` (all 13 test cases passed).
+
+### [Phase 1 Courses screen built] — 2026-07-31
+- Built `features/courses/` per ARCHITECTURE.md's planned structure:
+  [course_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/models/course_model.dart) (`Course`, `CourseModule`, `CourseExam`, `CourseReview`), [courses_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/providers/courses_provider.dart) (`CoursesNotifier` with `purchaseCourse`/`toggleModuleCompletion`/`toggleCertificateApproval`, plus `exploreCoursesProvider`/`purchasedCoursesProvider` derived from the `isPurchased` split), widgets ([course_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/course_card.dart), [rating_stars.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/rating_stars.dart), [module_tile.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/module_tile.dart), [certificate_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/widgets/certificate_card.dart)), and screens ([courses_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/courses_screen.dart), [course_detail_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/courses/screens/course_detail_screen.dart)).
+- Implements REQUIREMENTS.md §6: two sub-tabs (Explore Courses / Purchased
+  Courses, via `DefaultTabController`), a purchased course is fully removed
+  from Explore, module checklist with video/text/document icons + completion
+  checkboxes (interactive once purchased), multiple exams per course,
+  ratings & reviews, and a certificate gated on admin approval — a
+  completed + purchased course shows "pending admin approval" until
+  approved, with a clearly-commented Phase 1 demo button standing in for
+  the (out-of-scope) Admin CRM approval action.
+- Added 4 dummy courses in [courses.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/courses.dart); `course_1` starts pre-purchased with every
+  module complete but certificate not yet approved, so the Purchased tab and
+  the certificate-pending state are both visible without extra setup.
+- "Buy Course" skips the real Razorpay/Stripe gateway entirely (Phase 3
+  logic) — tapping it just flips `isPurchased` locally.
+- Rewired [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart)'s `/courses` branch to add a nested `detail` route (same `state.extra` pattern as Market/News), and replaced the `CoursesScreen` placeholder body.
+- What's mocked vs real: catalog, purchase, module completion, and
+  certificate approval are all local/dummy — no payment gateway, no
+  backend, no persistence beyond the current session.
+- What's broken/incomplete: no real payment flow or admin approval action
+  yet (Phase 3) — the certificate "Demo: approve now" button is a temporary
+  Phase 1 stand-in.
+- Verification: Updated [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) and [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart) (Courses tab now expects "Explore Courses", not the old placeholder text). Added [courses_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/courses_ui_test.dart) covering the Explore/Purchased split, purchasing from the detail screen, and the certificate approval toggle — seeded with a small 2-course catalog (via a new `CoursesNotifier.seeded` constructor) to avoid rendering more picsum.photos network thumbnails than the test sandbox needs. Ran `flutter analyze` (0 issues) and `flutter test` (all 12 test cases across 11 suites passed).
+- Suggested next step: IPOs (open questions pending, REQUIREMENTS.md §2a),
+  Certifications (still `ComingSoonScreen`), or the Market segment switcher
+  (Equity/Futures/Options/Commodity alongside the existing Forex).
+
+### [Phase 1 Community Chat global feed built + bottom nav label shortened] — 2026-07-31
+- Bottom nav label for the Chat tab shortened from "Community Chat" to
+  "Chat" in [bottom_nav_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/shell/widgets/bottom_nav_bar.dart), so all 5 tab labels read evenly (Home,
+  Chat, Market, Courses, News). The tab's top-bar title, Home quick-action
+  label, and route name are left as "Community Chat" — only the nav bar
+  label itself changed.
+- Built `features/community_chat/` per ARCHITECTURE.md's planned structure:
+  [chat_message_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/models/chat_message_model.dart) (`ChatMessage`: id, senderName, text, timestamp), [community_chat_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/providers/community_chat_provider.dart) (`ChatAccess` enum — locked/blocked/active — via `chatAccessProvider`, and `chatMessagesProvider`/`ChatMessagesNotifier` holding the feed + a local `postMessage` action), [message_bubble.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/widgets/message_bubble.dart), [message_input_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/widgets/message_input_bar.dart), [unlock_prompt.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/widgets/unlock_prompt.dart), and [chat_feed_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/community_chat/screens/chat_feed_screen.dart).
+- Implements all 3 states from REQUIREMENTS.md §3: locked (no course
+  purchase — shows `UnlockPrompt` with a button to Courses), blocked (admin
+  block — shows a dedicated blocked state), and active (scrollable message
+  feed with sender name + timestamp per bubble, plus a text-only composer —
+  posting appends locally, standing in for the real "simple form submission"
+  + short-interval-polling backend described in the client's plan).
+- A "Demo access" `SegmentedButton` (Phase 1 only, clearly commented) lets
+  all 3 states be reviewed without waiting on Phase 3 (course purchase) or
+  backend-side admin block/unblock logic.
+- Added 4 dummy messages in [chat_messages.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/chat_messages.dart).
+- Rewired [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart)'s Community Chat shell branch from `ComingSoonScreen` to the real `ChatFeedScreen`.
+- What's mocked vs real: message feed, access state, and message posting are
+  all local/dummy — no backend, no persistence beyond the current session.
+- What's broken/incomplete: no real course-purchase or admin block/unblock
+  logic yet — the "Demo access" selector is a temporary Phase 1 stand-in.
+  Polling/real-time delivery mechanism still unconfirmed with backend dev
+  (see REQUIREMENTS.md §3 and Open Questions).
+- Verification: Updated [bottom_nav_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/shell/widgets/bottom_nav_bar.dart) label, [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart) (nav destination text + no more ComingSoonScreen assertion), and [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) (Community Chat quick action now expects the real locked-state UI). Added [community_chat_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/community_chat_ui_test.dart) covering all 3 access states and posting a message. Ran `flutter analyze` (0 issues) and `flutter test` (all 10 test suites passed).
+- Suggested next step: both items flagged as still-`ComingSoonScreen` on
+  Home (IPOs, Certifications) remain unbuilt — IPOs has open questions to
+  resolve first (REQUIREMENTS.md §2a); otherwise, move to Market's segment
+  switcher (Equity/Futures/Options/Commodity alongside the existing Forex).
+
+### [Phase 1 Live Calls screen built] — 2026-07-31
+- Built `features/live_calls/` per ARCHITECTURE.md's planned structure:
+  [call_category_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/models/call_category_model.dart) (`CallCategory`: id, name, phoneNumber), [live_calls_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/providers/live_calls_provider.dart) (`liveCallCategoriesProvider` for the dummy category list, `liveCallsAccessProvider` — a Phase 1 `StateProvider<bool>` standing in for the real course-purchase/wallet-top-up eligibility check that doesn't exist until Phase 2/5), [call_category_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/widgets/call_category_card.dart), and [live_calls_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/screens/live_calls_screen.dart).
+- Added 7 dummy categories (Intraday, Short Term, Mid Term, Long Term, Forex,
+  Commodity, Options) in [live_call_categories.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/live_call_categories.dart), matching REQUIREMENTS.md §5a.
+- Call button uses the `url_launcher` package (new dependency, added to
+  pubspec.yaml) with a `tel:` URI to open the native dialer pre-filled with
+  the category's number — dialer only, does not auto-place the call.
+- Locked/upsell state (`_LockedState` in live_calls_screen.dart) shown by
+  default since no real eligibility exists yet; a "Demo access" Switch in
+  the AppBar (Phase 1 only, clearly commented) lets both states be reviewed
+  without waiting on Auth/Wallet logic.
+- Rewired [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart)'s `/live-calls` route from `ComingSoonScreen` to the real `LiveCallsScreen`.
+- What's mocked vs real: category list and eligibility are both dummy/toggle
+  state; the dialer launch itself is real (fine per REQUIREMENTS.md §5a,
+  since it's just a platform API call, not backend logic).
+- What's broken/incomplete: no real auth/wallet-driven eligibility yet — the
+  "Demo access" switch is a temporary Phase 1 stand-in, to be replaced once
+  Phase 2 (auth) and Phase 5 (wallet) logic exists.
+- Verification: Updated [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) (Live Calls tap now expects the real locked-state screen, not ComingSoonScreen). Added [live_calls_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/live_calls_ui_test.dart) covering the locked state, the access-toggle reveal, and the category list/provider. Ran `flutter analyze` (0 issues) and `flutter test` (all 8 test suites passed).
+- Suggested next step: build the real Community Chat global feed UI (still
+  the ComingSoonScreen placeholder) — the other item flagged in the prior
+  entry's NEXT.
+
+### [Doc alignment pass — verified all docs match client's updated plan] — 2026-07-31
+- Verified `REQUIREMENTS.md`/`ARCHITECTURE.md` against the client's
+  spreadsheet (`TFN Project Details - Updated new.xlsx`) module by module —
+  all 6 modules (Authentication, Courses, News, Community Chat, Paper
+  Trading, Live Calls) confirmed accurately reflected, no contradictions.
+- Found and fixed two gaps where other docs hadn't caught up to the
+  2026-07-30 plan update:
+  - `ADMIN_CRM_NOTES.md` (new file) — this was referenced as already
+    created by both `REQUIREMENTS.md` §10 and the entry below, but never
+    actually existed. Created it now with the CRM-Admin-side notes for all
+    6 modules, reference/handoff only, no code impact.
+  - `PAPER_TRADING_FEATURES.md` — added the confirmed buy/sell order-flow
+    logic (balance check, limit/stop trigger execution, sell holding+P&L
+    check) to section 2, and the wallet depletion/reset-timer open
+    question to section 1 — both were already in `REQUIREMENTS.md` but
+    missing from this backend-handoff doc.
+- `CONVENTIONS.md`, `LEARNING_NOTES.md`, `README.md` reviewed and left
+  unchanged — none of them track feature scope, so nothing there could be
+  out of sync with the client's plan.
+- No code touched this pass — doc-only alignment, per explicit instruction.
+- NEXT: with docs now fully aligned, move to implementing the plan in
+  code — starting with Live Calls (now fully scoped) and/or the real
+  Community Chat feed UI (global model), both still placeholders.
+
+### [Client's updated project plan incorporated] — 2026-07-30
+- Community Chat SPEC FINALIZED (no code impact yet — confirmed still
+  placeholder per prior entry): it's a single global public chat feed, not
+  private groups. Text-only, gated to users who've purchased a course, admin
+  can delete messages/block-unblock users, likely short-interval polling
+  ("every second") rather than true WebSocket real-time — CONFIRM polling vs
+  real-time with backend dev before building Phase 5 logic.
+- Live Calls fully scoped (previously an unresolved "Coming Soon" area):
+  admin-managed dynamic phone number categories (Intraday, Forex, Commodity,
+  etc.), tap-to-dial via native dialer. Not yet built — currently still the
+  shared ComingSoonScreen placeholder per the 2026-07-28 entry.
+- Auth: added requirements for username uniqueness + suggestions on signup,
+  and a Terms & Conditions checkbox on BOTH Signup and Login (not just Signup)
+- Courses: certificates now require ADMIN APPROVAL before a user can see/
+  download them; purchased courses confirmed to fully leave "Explore"
+- Wallet: possible recurring balance reset/timer mechanic surfaced in
+  client's plan — NOT YET CLARIFIED, flagged as an open question to raise
+  with the client directly before Phase 5
+- Admin CRM Panel discovered in client's plan (admin login, course
+  authoring, news approval, chat moderation, trading oversight, Live Calls
+  management) — CONFIRMED OUT OF SCOPE for this Flutter project, separate
+  system/developer. Captured as a reference doc in docs/ADMIN_CRM_NOTES.md
+  (new file) for handoff, since none of it is built here.
+- Updated: REQUIREMENTS.md (Auth, Community Chat rewrite, new Live Calls
+  section 5a, Courses, Wallet, new Admin CRM Panel section), 
+  ARCHITECTURE.md (community_chat folder updated for global-chat model,
+  new live_calls/ feature folder added), ADMIN_CRM_NOTES.md (new)
+- NEXT: build Live Calls screen (now fully scoped) and/or the real
+  Community Chat feed UI (global model) — both currently still placeholders
+
+### [Forex→Market refactor, bottom nav + top bar rebuilt] — 2026-07-28
+- Moved `forex_screen.dart` and `forex_detail_screen.dart` from `trading/screens/forex/` into `trading/screens/market/`, replacing the old bare `market_screen.dart` placeholder. The `/market` route now renders what used to be the Forex tab; internal navigation changed from `/forex/detail` to `/market/detail`. Class names (`ForexScreen`, `ForexDetailScreen`) and mock data (`mockForexPairs`) were kept as-is — Market currently has one segment (Forex), and the Equity/Futures/Options/Commodity/IPOs segment switcher is deferred to a later pass.
+- Rebuilt [app_router.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/router/app_router.dart) shell branches to the new 5-tab order: Home, Community Chat, Market, Courses, News. The old top-level `/community-chat` placeholder route was removed and re-registered as a shell branch instead (so it behaves as a persistent tab, not a pushed screen). Added a new top-level `/notifications` placeholder route.
+- Updated [bottom_nav_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/shell/widgets/bottom_nav_bar.dart): replaced the Forex destination with Community Chat (forum icon) in slot 2.
+- Rebuilt [dynamic_top_bar.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/shell/widgets/dynamic_top_bar.dart) to be config-driven instead of a hardcoded per-index switch, reading a new [top_bar_config.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/shell/models/top_bar_config.dart) (`TopBarConfig`, `kTopBarConfigs`) per ARCHITECTURE.md's shell section. Per-tab icons now match REQUIREMENTS.md: Market shows Wallet + Profile; every other tab shows Notification + Profile. Notification icon is new — it opens the `/notifications` placeholder since no real notification feature exists yet.
+- Added an optional `showAppBar` flag to [coming_soon_screen.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/core/widgets/coming_soon_screen.dart) so it can be embedded as the Community Chat tab's body (`showAppBar: false`, relying on the shell's own top bar) while still working as a full pushed placeholder screen elsewhere (IPOs, Live Calls, Certifications, Notifications).
+- Updated Home's Community Chat quick-action tile from `context.push('/community-chat')` to `context.go('/community-chat')` since it's now a tab switch, not a pushed route.
+- What's mocked vs real: Community Chat is still placeholder-only (its real UI — groups list, chat screen, invite flow — is a separate future feature build, not part of this pass). Notification icon opens a placeholder; no notification feature exists yet.
+- What's broken/incomplete: Market has no segment switcher yet — it's still just the Forex watchlist. Equity/Futures/Options/Commodity/IPOs segments remain unbuilt.
+- Verification: Rewrote [shell_navigation_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/shell_navigation_test.dart) for the new tab order and per-tab top bar icons (Wallet only reachable from Market, Notification everywhere else), updated [home_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/home_ui_test.dart) for Market now showing the Forex watchlist and Community Chat being a tab switch instead of a pushed route, and renamed `forex_ui_test.dart` to [market_ui_test.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/test/market_ui_test.dart). Ran `flutter analyze` (0 issues) and `flutter test` (all 6 test suites passed).
+- Suggested next step: Build the new UI implementation phase (per user direction) — likely starting with the Market segment switcher (Equity/Futures/Options/Commodity/IPOs tabs) or the real Community Chat screens.
+
+### [Major nav restructuring — Forex→Market, Community Chat added] — 2026-07-28
+- Forex removed as its own bottom-nav tab, now a segment inside Market
+  (alongside Equity/Futures/Options/Commodity/IPOs)
+- New Community Chat tab added in Forex's old bottom-nav slot (groups,
+  invite-by-username, accept flow — mostly server-side, Phase 1 UI only)
+- IPOs added as a new Market segment
+- Top bar changed from universal Wallet+Profile to per-tab dynamic icon sets
+- Home's Community Chat/IPOs/Certifications quick actions now point to real
+  destinations instead of Coming Soon placeholders
+- Updated: REQUIREMENTS.md, ARCHITECTURE.md, PAPER_TRADING_FEATURES.md
+- NEXT: refactor already-built Forex screens into Market, rebuild bottom nav
+  + top bar config, build Community Chat fresh
 
 ### [News tab search & dynamic category filtering] — 2026-07-27
 - Created [news_filter_provider.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/news/providers/news_filter_provider.dart) with `NewsFilterState`, `NewsFilterNotifier`, `newsFilterProvider`, `newsCategoriesProvider`, and `filteredNewsProvider`.

@@ -6,7 +6,7 @@ import '../widgets/dynamic_top_bar.dart';
 /// Main shell screen wrapper hosting the primary navigation structure.
 ///
 /// Contains the dynamic top app bar, the active tab's screen (via [navigationShell]),
-/// and the 5-tab bottom navigation bar.
+/// and the 5-tab bottom navigation bar (Home, Community Chat, Market, Courses, News).
 class MainShellScreen extends StatelessWidget {
   /// The navigation shell provided by [StatefulShellRoute.indexedStack].
   final StatefulNavigationShell navigationShell;

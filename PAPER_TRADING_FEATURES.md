@@ -2,9 +2,16 @@
 
 Design reference: Angel One app — full feature parity across order types,
 order/position book, watchlists, option chain, and alerts. This covers
-Equity, Futures, Options, Commodity, and Forex paper (virtual) trading. Hand
-this file directly to the backend developer — it lists exactly what the app
-needs the API to support.
+**Futures, Options, and Commodity** paper (virtual) trading, plus **IPOs**
+(section 11 — a separate Apply flow, not part of the shared order engine).
+Hand this file directly to the backend developer — it lists exactly what
+the app needs the API to support.
+
+**Scope note:** Equity and Forex were removed from scope by the client.
+IPOs were also removed, then reinstated the same day after a further plan
+change. See `REQUIREMENTS.md` section 2 for the full removal/reinstatement
+notes — that doc is the source of truth on why/status; flagged for a client
+sanity-check before treated as fully final.
 
 ---
 
@@ -12,9 +19,9 @@ needs the API to support.
 - There is **no free starting balance**. Users buy virtual trading money
   with real money, via a payment gateway (Razorpay/Stripe — same one used
   for course purchases).
-- Assumed one virtual wallet shared across ALL segments (Equity, Futures,
-  Options, Commodity, Forex) — confirm with team, since REQUIREMENTS.md
-  flags this as an open question.
+- Assumed one virtual wallet shared across ALL segments (Futures, Options,
+  Commodity) — confirm with team, since REQUIREMENTS.md flags this as an
+  open question.
 - Assumed **fixed purchase packages** (e.g., "Pay ₹99 → get ₹1,00,000
   virtual money") rather than a custom amount — confirm package tiers with
   the team before finalizing pricing/endpoints.
@@ -25,6 +32,14 @@ needs the API to support.
   market prices move (for unrealized P&L on open positions).
 - Confirm whether users can top up multiple times (stacking virtual
   balance) or only purchase once.
+- **New open item from the client's updated plan:** when the balance
+  depletes to zero, the app should prompt a top-up "with proper timing
+  when it will be 0 again (this time will also be dynamic from the
+  server, it can be updated)." This suggests a possible **recurring
+  reset/cooldown mechanic** on top of the pay-to-top-up model, not just a
+  one-time purchase — needs client clarification before this is built
+  (see `REQUIREMENTS.md` §5, Open Questions #3). Do not build backend
+  logic against a specific interpretation until this is confirmed.
 
 **Needed endpoints (suggested):**
 - `GET /wallet` — current virtual balance + unrealized P&L
@@ -36,8 +51,21 @@ needs the API to support.
 ---
 
 ## 2. Orders — Buy & Sell
-Order types (must support ALL of these, across every segment — equity,
-futures, options, commodity, forex):
+
+**Confirmed order flow logic (from the client's updated plan):**
+- On buy: server checks the user has sufficient virtual balance before
+  confirming the purchase; on success, balance updates and the trade is
+  added to Portfolio/Orders
+- Limit/Stop orders sit pending until the trading engine detects price has
+  reached the specified level, then executes
+- On sell: server checks the user actually holds the instrument and that
+  any holding-period restriction has passed, calculates P&L based on
+  original buy price vs. current/sell price, and updates balance + orders
+  + portfolio accordingly
+(see `REQUIREMENTS.md` §2 for the app-facing version of this same flow)
+
+Order types (must support ALL of these, across every segment — futures,
+options, commodity):
 - **Market order** — executes immediately at current market price
 - **Limit order** — executes only when price reaches user-specified value or better
 - **Stop-loss order (SL)** — two variants:
@@ -57,8 +85,7 @@ futures, options, commodity, forex):
 - **OCO (One Cancels Other)** — two linked orders where execution of one
   automatically cancels the other
 
-Order **validity/product type** (equity-specific, but pattern applies to
-other segments too):
+Order **validity/product type** (applies across Futures/Options/Commodity):
 - **Intraday (MIS)** — position must be squared off same day, simulate
   higher leverage
 - **Delivery (CNC)** — position held beyond the trading day, no extra leverage
@@ -68,11 +95,11 @@ basket and place them all at once (common in Angel One's app for placing
 several trades together).
 
 Each order needs:
-- Instrument (stock symbol, futures contract, option contract, commodity, or forex pair)
-- **Segment**: `equity` / `futures` / `options` / `commodity` / `forex` — needed
-  so the backend and app can filter/group orders, holdings, and history by segment
+- Instrument (futures contract, option contract, or commodity)
+- **Segment**: `futures` / `options` / `commodity` — needed so the backend
+  and app can filter/group orders, holdings, and history by segment
 - Order type (market/limit/SL-market/SL-limit/CO/BO/GTT/AMO/OCO)
-- Product type (intraday/delivery — equity; margin conventions may differ per segment)
+- Product type (intraday/delivery; margin conventions may differ per segment)
 - Buy or sell
 - Quantity (or lot size for F&O)
 - Price / trigger price (for limit, SL, GTT, BO)
@@ -80,8 +107,8 @@ Each order needs:
 - Status: pending, executed, cancelled, rejected, triggered (for GTT)
 - Timestamp
 
-Note: Futures and Options contracts will likely need extra fields beyond
-plain equity (expiry date, strike price, lot size, option type
+Note: Futures and Options contracts will likely need extra fields beyond a
+plain commodity instrument (expiry date, strike price, lot size, option type
 call/put) — confirm exact contract data structure with the team before
 backend implementation.
 
@@ -111,8 +138,8 @@ into distinct views — replicate this structure:
 ---
 
 ## 4. Holdings / Portfolio
-- List of currently held stocks/futures/options/commodity/forex positions
-  (delivery, i.e. carried beyond the trading day)
+- List of currently held futures/options/commodity positions (delivery, i.e.
+  carried beyond the trading day)
 - Per holding: quantity, average buy price, current market price, unrealized
   P&L (amount + percentage)
 - Total portfolio value = virtual cash balance + value of all holdings
@@ -172,7 +199,7 @@ into distinct views — replicate this structure:
 
 ---
 
-## 9. Market Data (Equity + Futures + Options + Commodity + Forex)
+## 9. Market Data (Futures + Options + Commodity)
 - Real-time (or near-real-time) price data + historical graph data
 - App will use **TradingView**-style charting on the frontend, so OHLC candle
   data returned by the backend should be in a format TradingView's widget/
@@ -185,22 +212,21 @@ into distinct views — replicate this structure:
 
 ---
 
-## 10. Forex-specific notes
-- Same order types (market/limit/stop) and same buy/sell flow as other segments
-- Needs its own instrument list (currency pairs, e.g., USD/INR, EUR/USD)
-- Confirm whether forex uses the same virtual wallet balance as other
-  segments or a separate one (flagged in REQUIREMENTS.md open questions)
-- **Navigation note (app-side, not a backend concern):** Forex is now shown
-  inside the Market tab as a segment, not as its own bottom-nav tab — this
-  doesn't change any of the above backend requirements, just where the UI
-  surfaces it.
+## 10. Forex — removed from scope
+Forex was previously a confirmed segment inside the Market tab. It has now
+been removed from scope entirely — see `REQUIREMENTS.md` section 2's
+removal note (flagged for a client sanity-check before final). No backend
+work needed against this section.
 
 ---
 
-## 11. IPOs (new segment — inside Market tab)
-This is the least-defined segment so far — flagged for a client discussion
+## 11. IPOs (inside Market tab)
+This is the least-defined section so far — flagged for a client discussion
 before finalizing backend work. What's confirmed: IPOs live inside the
-Market tab in the app. Everything below is provisional.
+Market tab as one of its 5 sub-tabs (positioned before Commodity — see
+`REQUIREMENTS.md` section 2b), and IPOs do NOT use the shared Buy/Sell order
+engine from sections 2–3 above — applying is a separate "Apply" action.
+Everything below is provisional.
 
 - An IPO listing needs: company/issuer name, price band (min-max), lot size,
   open date, close date, listing date, status (upcoming/open/closed/listed)
@@ -211,8 +237,8 @@ Market tab in the app. Everything below is provisional.
      lottery allotment), or simplify to "apply → guaranteed virtual shares"?
   3. Is IPO data sourced from the same market-data API as other instruments,
      or a separate feed/admin-entered data?
-  4. Once listed, does an IPO become a normal tradeable Equity holding via
-     the standard order engine, or is it handled differently?
+  4. Once listed, does an IPO become a normal tradeable holding via the
+     standard order engine, or is it handled differently?
 
 **Needed endpoints (suggested, subject to the above being resolved):**
 - `GET /ipos` — list of IPOs with status filter (upcoming/open/closed/listed)

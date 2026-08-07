@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../providers/auth_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
 
@@ -16,15 +18,17 @@ enum LoginMethod {
 ///
 /// Navigates to [HomeScreen] via `context.go('/home')` on login tap, clearing
 /// auth screens from the navigation stack.
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   /// Constructs a [LoginScreen] widget.
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
+  final TextEditingController _emailController = TextEditingController();
+
   LoginMethod _selectedMethod = LoginMethod.email;
   bool _rememberMe = false;
   CountryCode _selectedCountry = const CountryCode(
@@ -33,12 +37,42 @@ class _LoginScreenState extends State<LoginScreen> {
     dialCode: '+91',
   );
 
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  /// Derives a display name from the email address entered at login.
+  ///
+  /// No real user profile exists yet in Phase 1, so this takes the local
+  /// part before '@' (e.g. `priya.singh` → `Priya Singh`) as a stand-in for
+  /// the name Home's greeting shows. Falls back to `null` (generic greeting)
+  /// when logging in by phone, since a phone number alone reads poorly as a name.
+  String? _deriveNameFromEmail(String email) {
+    final atIndex = email.indexOf('@');
+    if (atIndex <= 0) return null;
+    final localPart = email.substring(0, atIndex);
+    final words = localPart
+        .split(RegExp(r'[._-]+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase());
+    return words.isEmpty ? null : words.join(' ');
+  }
+
   /// Handles Login button press.
   ///
-  /// PHASE 1 NOTE: Navigates to main app shell using [context.go('/home')] to clear
-  /// authentication screens from back-stack history. Phase 2 will execute real
-  /// credentials validation against Laravel REST API.
+  /// PHASE 1 NOTE: Derives a display name from the entered email (see
+  /// [_deriveNameFromEmail]) and stores it in [authProvider] for Home's
+  /// greeting, then navigates to main app shell using [context.go('/home')]
+  /// to clear authentication screens from back-stack history. Phase 2 will
+  /// execute real credentials validation against Laravel REST API and use
+  /// the authenticated user's actual name.
   void _onLoginPressed() {
+    final name = _selectedMethod == LoginMethod.email
+        ? _deriveNameFromEmail(_emailController.text)
+        : null;
+    ref.read(authProvider.notifier).setDisplayName(name ?? '');
     context.go('/home');
   }
 
@@ -106,9 +140,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
               // Email or Phone Input Field
               if (_selectedMethod == LoginMethod.email)
-                const TextField(
+                TextField(
+                  controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     labelText: 'Email Address',
                     hintText: 'name@example.com',
                     prefixIcon: Icon(Icons.email_outlined),

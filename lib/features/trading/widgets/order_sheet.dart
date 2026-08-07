@@ -3,29 +3,31 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument_model.dart';
 import '../providers/order_entry_provider.dart';
 
-/// Modal bottom sheet widget for entering Buy/Sell orders for a Forex pair.
+/// Modal bottom sheet widget for entering Buy/Sell orders for any instrument
+/// (Futures, Options, or Commodity — the order-type engine is shared across
+/// all 3 segments per REQUIREMENTS.md §2).
 ///
 /// Uses [orderEntryProvider] to manage form state (order type, product type,
 /// GTT/AMO toggles, and conditional fields) in compliance with CONVENTIONS.md.
-class ForexOrderSheet extends ConsumerStatefulWidget {
-  /// Target currency pair instrument.
+class OrderSheet extends ConsumerStatefulWidget {
+  /// Target instrument being traded.
   final Instrument instrument;
 
   /// True if initialized for Buy, false for Sell.
   final bool initialIsBuy;
 
-  /// Constructs a [ForexOrderSheet] widget.
-  const ForexOrderSheet({
+  /// Constructs an [OrderSheet] widget.
+  const OrderSheet({
     super.key,
     required this.instrument,
     this.initialIsBuy = true,
   });
 
   @override
-  ConsumerState<ForexOrderSheet> createState() => _ForexOrderSheetState();
+  ConsumerState<OrderSheet> createState() => _OrderSheetState();
 }
 
-class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
+class _OrderSheetState extends ConsumerState<OrderSheet> {
   final TextEditingController _quantityController = TextEditingController(text: '1');
 
   @override
@@ -75,7 +77,9 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
   Widget build(BuildContext context) {
     final state = ref.watch(orderEntryProvider);
     final theme = Theme.of(context);
-    final primaryColor = state.isBuy ? Colors.green : Colors.red;
+    final colorScheme = theme.colorScheme;
+    final primaryColor = state.isBuy ? colorScheme.primary : colorScheme.error;
+    final onPrimaryColor = state.isBuy ? colorScheme.onPrimary : colorScheme.onError;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -88,28 +92,43 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: colorScheme.outlineVariant,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
               // Header Row: Symbol & Current Price
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.instrument.symbol,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        widget.instrument.name,
-                        style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.instrument.symbol,
+                          style: theme.textTheme.titleMedium?.copyWith(fontFamily: 'JetBrainsMono'),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          widget.instrument.name,
+                          style: theme.textTheme.bodySmall,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   Text(
-                    '₹${widget.instrument.price.toStringAsFixed(4)}',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                    '₹${widget.instrument.price.toStringAsFixed(2)}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontFamily: 'JetBrainsMono',
                       color: primaryColor,
                     ),
                   ),
@@ -138,13 +157,13 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return state.isBuy ? Colors.green : Colors.red;
+                      return state.isBuy ? colorScheme.primary : colorScheme.error;
                     }
                     return null;
                   }),
                   foregroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return Colors.white;
+                      return state.isBuy ? colorScheme.onPrimary : colorScheme.onError;
                     }
                     return null;
                   }),
@@ -157,7 +176,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 children: [
-                  const Text('Product: ', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Product: ', style: theme.textTheme.labelLarge),
                   ChoiceChip(
                     label: const Text('Intraday (MIS)'),
                     selected: state.productType == ProductType.intraday,
@@ -242,7 +261,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
               // Conditional Price Field (Limit, SL-Limit, Bracket)
               if (state.showPriceField) ...[
                 TextFormField(
-                  initialValue: widget.instrument.price.toStringAsFixed(4),
+                  initialValue: widget.instrument.price.toStringAsFixed(2),
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Limit Price (₹)',
@@ -255,7 +274,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
               // Conditional Trigger Price Field (SL-Market, SL-Limit, Cover)
               if (state.showTriggerPriceField) ...[
                 TextFormField(
-                  initialValue: widget.instrument.price.toStringAsFixed(4),
+                  initialValue: widget.instrument.price.toStringAsFixed(2),
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Trigger Price (₹)',
@@ -272,7 +291,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                     Expanded(
                       child: TextFormField(
                         initialValue: (widget.instrument.price * (state.isBuy ? 1.02 : 0.98))
-                            .toStringAsFixed(4),
+                            .toStringAsFixed(2),
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: 'Target Price (₹)',
@@ -284,7 +303,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                     Expanded(
                       child: TextFormField(
                         initialValue: (widget.instrument.price * (state.isBuy ? 0.98 : 1.02))
-                            .toStringAsFixed(4),
+                            .toStringAsFixed(2),
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: 'Stop Loss (₹)',
@@ -311,7 +330,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                           ref.read(orderEntryProvider.notifier).toggleGtt(val ?? false);
                         },
                       ),
-                      const Text('GTT (Good Till Triggered)'),
+                      Text('GTT (Good Till Triggered)', style: theme.textTheme.bodyMedium),
                     ],
                   ),
                   Row(
@@ -323,7 +342,7 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                           ref.read(orderEntryProvider.notifier).toggleAmo(val ?? false);
                         },
                       ),
-                      const Text('AMO (After Market)'),
+                      Text('AMO (After Market)', style: theme.textTheme.bodyMedium),
                     ],
                   ),
                 ],
@@ -336,15 +355,9 @@ class _ForexOrderSheetState extends ConsumerState<ForexOrderSheet> {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: primaryColor,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  foregroundColor: onPrimaryColor,
                 ),
-                child: Text(
-                  'PLACE ${state.isBuy ? 'BUY' : 'SELL'} ORDER',
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                child: Text('PLACE ${state.isBuy ? 'BUY' : 'SELL'} ORDER'),
               ),
             ],
           ),

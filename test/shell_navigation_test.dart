@@ -5,8 +5,10 @@ import 'package:tfn/app.dart';
 
 /// Automated widget test for the Phase 1 shell navigation skeleton.
 ///
-/// Verifies tab switching across Home, Forex, Market, Courses, and News tabs,
-/// as well as top-level navigation to Wallet and Profile screens.
+/// Verifies tab switching across Home, Community Chat, Market, Courses, and
+/// News tabs, per-tab top bar icon configuration (Wallet only on Market,
+/// Notification everywhere else, Profile everywhere), and navigation to the
+/// Wallet and Profile screens.
 void main() {
   testWidgets('Shell navigation tab switching and top bar routing test',
       (WidgetTester tester) async {
@@ -18,33 +20,46 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify initial tab is Home Screen
-    expect(find.text('Quick Actions'), findsOneWidget);
+    // 1. Verify initial tab is Home Screen, with Notification (not Wallet) in the top bar.
+    // Greeting varies with time of day, so match any of the 4 possible greetings.
+    expect(
+      find.textContaining(RegExp(r'^Good (morning|afternoon|evening|night), Trader 👋🏻$')),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Wallet'), findsNothing);
 
-    // 2. Tap Forex tab destination
-    await tester.tap(find.text('Forex'));
+    // 2. Tap Chat tab destination (bottom nav label is short "Chat"; the tab
+    //    itself is the global Community Chat feed).
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Chat'));
     await tester.pumpAndSettle();
-    expect(find.text('USD/INR'), findsOneWidget);
+    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Wallet'), findsNothing);
 
-    // 3. Tap Market tab destination
-    await tester.tap(find.text('Market'));
+    // 3. Tap Market tab destination — defaults to the Watchlist sub-tab,
+    //    and swaps the Notification icon for Wallet in the top bar.
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
     await tester.pumpAndSettle();
-    expect(find.text('Market Screen'), findsOneWidget);
+    expect(find.text('NIFTY24DECFUT'), findsOneWidget);
+    expect(find.byTooltip('Wallet'), findsOneWidget);
+    expect(find.byTooltip('Notifications'), findsNothing);
 
-    // 4. Tap Courses tab destination
-    await tester.tap(find.text('Courses'));
+    // 4. Tap Courses tab destination — now the real Explore/Purchased sub-tabs.
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
     await tester.pumpAndSettle();
-    expect(find.text('Courses Screen'), findsOneWidget);
+    expect(find.text('Explore Courses'), findsOneWidget);
 
     // 5. Tap News tab destination
-    await tester.tap(find.text('News'));
+    await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
     await tester.pumpAndSettle();
     expect(
       find.text('RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
       findsOneWidget,
     );
 
-    // 6. Tap Wallet persistent icon in top bar
+    // 6. Wallet is Market-only now — switch back to Market before reaching it.
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Wallet'));
     await tester.pumpAndSettle();
     expect(find.text('Wallet Screen'), findsOneWidget);
@@ -53,7 +68,7 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // 7. Tap Profile persistent icon in top bar
+    // 7. Profile is present on every tab, including Market.
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Profile Screen'), findsOneWidget);
