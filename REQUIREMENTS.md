@@ -38,29 +38,47 @@ Phase tags tell the agent which build stage a feature belongs to.
 ---
 
 ## 1. Authentication
-**Phase: 1 (UI) → Phase 2 (logic)**
+**Phase: 1 (UI) → Phase 2 (logic) — signup/login/OTP/forgot/reset now wired to the
+real backend per `API_DOC_from_backend.md`; biometric login still not built.**
 
 - Signup fields: mobile number (**with country code, required**), email
   (**no verification needed for email**), username, password
-  - **Username must be unique** — app should suggest available alternatives
-    if the entered username is already taken (like Instagram-style
-    availability checking). Phase 1: just the input field. Phase 2: real
-    uniqueness check + suggestions against the backend.
-  - Phone OTP verification — **default OTP is `1111`** for now (mock, since backend isn't ready)
+  - **Username must be unique** — checked live against the backend's
+    `GET /check-username` as the user types. That endpoint only returns
+    available/taken (no suggestions), so the app generates its own 2–3
+    `<username><digits>` alternates and checks each one, to still deliver
+    the Instagram-style "suggest an alternative" behavior.
+  - Phone OTP verification — verified for real against
+    `POST /register/verify-otp`. The backend doesn't send OTPs by SMS yet
+    (a `StubOtpProvider` writes them to its own server log instead — see
+    `API_DOC_from_backend.md` §3), so during dev/testing the code must be
+    read from the backend dev's log, not typed as a fixed mock value.
   - **Terms & Conditions checkbox required on BOTH the Signup page AND the
-    Login page** (confirmed by client — not just Signup, both screens need it)
+    Login page** (confirmed by client — not just Signup, both screens need
+    it). Signup's checkbox maps to `POST /register`'s required
+    `terms_accepted` field; Login's has no backend field to match — it's a
+    client-side-only gate.
 - Login: email OR phone number (with country code) + password
-  - "Remember me" checkbox
+  - "Remember me" checkbox — controls whether the session survives an app
+    restart (checked) or lasts only the current run (unchecked); the
+    backend separately uses this same flag to pick a 90-day vs 3-day token
+    lifetime (`POST /login`, see the API doc §4)
   - Terms & Conditions checkbox (see above — required here too)
 - Forgot password flow (reset via email or phone OTP):
   1. User enters email or phone number → submits reset request
+     (`POST /forgot-password/otp`)
   2. OTP verification screen (reuses the same OTP screen/component as
-     signup — same mock OTP `1111`)
+     signup) — there's no separate "verify code" endpoint for this flow, so
+     the code is only actually checked in step 3, together with the new password
   3. Set New Password screen — New Password + Confirm Password, with a
-     match check before allowing submission
-  4. On success, user is returned to Login (with a confirmation message)
-- Biometric login (fingerprint/Face ID) as a secondary login option after first successful login
-- Status: `Not started`
+     match check before allowing submission, then
+     `POST /forgot-password/reset` (code + new password together)
+  4. On success, user is returned to Login (with a confirmation message) —
+     not automatically logged in
+- Biometric login (fingerprint/Face ID) as a secondary login option after
+  first successful login — deferred, not part of this pass
+- Status: `In progress` — real API wired for signup/login/OTP/forgot/reset;
+  biometric login `Not started`
 
 ---
 
@@ -276,25 +294,23 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
 
 ---
 
-## 5a. Live Calls (NEW — now fully scoped, no longer "Coming Soon")
+## 5a. Live Calls (UPDATED — pivoted from phone-dial categories to an admin message feed)
 **Phase: 1 (UI) → logic phase TBD**
 
-- Admin posts business phone numbers under dynamic categories — e.g.
-  Intraday, Short Term, Mid Term, Long Term, Forex, Commodity, Options
-  (categories and numbers are both admin-editable/dynamic, not hardcoded)
-- App displays these as a list/grid of cards, one per category, each with
-  a "Call" button
-- Tapping "Call" opens the phone's native dialer pre-filled with that
-  category's number (does NOT place the call automatically — just opens
-  the dialer, per standard phone-permission behavior)
-- **Access gating**: only available to users who have an active course
-  purchase, OR who have topped up their virtual wallet balance (exact
-  threshold/condition unclear — flag to client: is ANY wallet top-up enough,
-  or does it require a minimum balance/recent top-up?)
-- For Phase 1: build with dummy categories + numbers, a "Call" button that
-  actually does trigger the native dialer intent (this is fine to wire for
-  real in Phase 1 since it's just a platform API call, not backend logic),
-  and a locked/upsell state for non-eligible users
+- Admin posts a message — a short **header** (title) plus a small
+  **description** — to the Live Calls feed (previously this section
+  described admin-managed phone-number categories with a "Call" button;
+  the client changed the plan, and that phone-dial approach has been
+  removed entirely, including the `url_launcher` dependency it needed)
+- App displays these messages as a list, newest first, each showing the
+  header, description, and the time it was published
+- **Access gating unchanged**: only available to users who have an active
+  course purchase, OR who have topped up their virtual wallet balance
+  (exact threshold/condition unclear — flag to client: is ANY wallet
+  top-up enough, or does it require a minimum balance/recent top-up?)
+- For Phase 1: build with a handful of dummy messages (dummy header,
+  description, published timestamp) and the existing locked/upsell state
+  for non-eligible users — no real backend call yet
 - Status: `Not started`
 
 ---

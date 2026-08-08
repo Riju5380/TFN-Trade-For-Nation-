@@ -29,7 +29,8 @@ class MarketScreen extends ConsumerStatefulWidget {
   ConsumerState<MarketScreen> createState() => _MarketScreenState();
 }
 
-class _MarketScreenState extends ConsumerState<MarketScreen> with SingleTickerProviderStateMixin {
+class _MarketScreenState extends ConsumerState<MarketScreen>
+    with SingleTickerProviderStateMixin {
   late final TextEditingController _searchController;
   late final TabController _tabController;
 
@@ -45,7 +46,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen> with SingleTickerPr
     // Read it directly here so the very first mount still opens the right
     // tab, then clear it once mounted so it doesn't get consumed twice.
     final pendingTab = ref.read(marketTabRequestProvider);
-    _tabController = TabController(length: 5, vsync: this, initialIndex: pendingTab ?? 0);
+    _tabController =
+        TabController(length: 5, vsync: this, initialIndex: pendingTab ?? 0);
     if (pendingTab != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(marketTabRequestProvider.notifier).state = null;
@@ -95,7 +97,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen> with SingleTickerPr
               child: TabBar(
                 controller: _tabController,
                 isScrollable: true,
-                labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                labelStyle: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
                 unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
                 indicatorWeight: 2.0,
                 tabs: const [
@@ -164,11 +169,13 @@ class _MarketScreenState extends ConsumerState<MarketScreen> with SingleTickerPr
   /// Filters whichever segment tab is currently visible by matching an
   /// instrument's symbol or name (or an IPO's company name) as the user
   /// types, via [marketSearchQueryProvider].
-  Widget _buildSearchBar(BuildContext context, ThemeData theme, String searchQuery) {
+  Widget _buildSearchBar(
+      BuildContext context, ThemeData theme, String searchQuery) {
     return TextField(
       controller: _searchController,
       style: theme.textTheme.bodyMedium,
-      onChanged: (query) => ref.read(marketSearchQueryProvider.notifier).state = query,
+      onChanged: (query) =>
+          ref.read(marketSearchQueryProvider.notifier).state = query,
       decoration: InputDecoration(
         isDense: true,
         hintText: 'Search instruments...',
@@ -182,7 +189,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen> with SingleTickerPr
                 },
               )
             : null,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(24.0),
           borderSide: BorderSide(color: theme.colorScheme.outlineVariant),

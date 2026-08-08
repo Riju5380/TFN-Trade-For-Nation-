@@ -4,13 +4,18 @@
 > end of every session. This is the first file a new model/session should
 > read (after AGENTS.md) to know exactly what exists and what's next.
 
-## Current Phase: **Phase 1 — Screens (dummy data)**
+## Current Phase: **Phase 1 — Screens (dummy data), with Phase 2 (Auth logic) pulled forward**
+
+Auth logic (Phase 2) was jumped ahead of schedule, out of the usual one-phase-
+at-a-time order, because the backend dev delivered a verified API contract
+(`API_DOC_from_backend.md`) for it. Remaining Phase 1 screens (Order Book,
+Position Book, Portfolio, Options chain) are still outstanding.
 
 ## Overall Phase Status
 | Phase | Description                            | Status       |
 |-------|----------------------------------------|--------------|
 | 1     | All screens, dummy data                | In progress  |
-| 2     | Auth logic (signup/login/OTP/forgot)   | Not started  |
+| 2     | Auth logic (signup/login/OTP/forgot)   | In progress — biometric login still not started |
 | 3     | Courses logic                          | Not started  |
 | 4     | News logic                             | Not started  |
 | 5     | Paper trading logic                    | Not started  |
@@ -19,6 +24,164 @@
 ---
 
 ## Log
+
+### [OTP screens fixed to 6 digits + real-device verification against the live backend] — 2026-08-08
+- Confirmed the production backend (`https://tradefornation.tech/api/v1`) is
+  actually live: `curl`'d `GET /check-username` directly and got the
+  documented `{"available":true}` response.
+- Ran the app on Srijit's connected physical Android device (`flutter run`)
+  and drove it manually: launched straight to the real Login screen (auth
+  gating working), navigated to Signup, and typed a username — the field
+  showed "✓ Username available" after a real round trip to
+  `GET /check-username`, confirming the phone genuinely reaches the live
+  backend, not just the emulator/test environment.
+- Fixed a real bug this surfaced: the previous session's auth work carried
+  over Phase 1's 4-digit OTP UI (`otp_screen.dart`), but
+  `API_DOC_from_backend.md` §3 makes clear the backend generates real
+  **6-digit** codes (e.g. `"482913"`). Changed `otp_screen.dart` to a
+  `_codeLength = 6` constant driving the digit-box count, focus
+  auto-advance, and the "Enter all N digits" / "we sent a N-digit code"
+  copy; shrank each box from 56×64 to 44×60 so 6 boxes still fit cleanly
+  without overflow. Updated the two `test/auth_ui_test.dart` OTP-entry
+  loops from 4 to 6 iterations to match.
+- Re-verified the 6-box layout for real on-device: typed 6 digits and
+  confirmed focus auto-advanced through all 6 boxes correctly, and that the
+  resend countdown still works. Did not submit a real verification attempt
+  (would have consumed one of the backend's 5 real attempts against an
+  actual registration for no reason).
+- Srijit then reported a second real bug from that same on-device check:
+  the entered digits weren't visible in the boxes at all — text looked cut
+  off/overflowing to the left. Cause: shrinking each box to 44px wide (to
+  fit 6 instead of 4) left the default `OutlineInputBorder` content padding
+  eating almost the entire box, so the digit had nowhere to render. Fixed
+  by adding `isDense: true` and an explicit vertical-only `contentPadding`
+  to the boxes' `InputDecoration`. Re-verified for real on-device again —
+  a fresh signup attempt actually reached the OTP screen this time, showing
+  all 6 digits clearly, bold, and centered.
+- Ran `flutter analyze` (0 issues) and `flutter test` (all 18 suites pass).
+- NEXT: get a real signup fully verified end-to-end (needs the actual
+  6-digit code from the backend dev's server log for whichever phone number
+  is used); biometric login follow-up; remaining Phase 1 trading screens.
+
+### [Auth logic (Phase 2) wired to the real backend] — 2026-08-08
+- The backend dev delivered `API_DOC_from_backend.md` — a verified Laravel
+  Sanctum API contract for signup, phone-OTP verification, login, logout,
+  session lookup, and forgot/reset password. Replaced ALL of Phase 1's dummy
+  auth (fake name derivation, unchecked OTP boxes, in-memory-only state)
+  with real calls against it, per client confirmation to connect directly
+  rather than build a local fake.
+- New `lib/core/network/` layer (first backend-calling code in this app):
+  `api_config.dart` (base URL, overridable via `--dart-define=API_BASE_URL=...`
+  for pointing at the backend dev's local machine), `api_client.dart` (`http`
+  package wrapper), `api_exception.dart` (parses the doc's §6 error shape).
+- New `lib/core/storage/session_storage.dart` — `flutter_secure_storage`
+  wrapper for the Bearer token, behind an interface so tests can fake it.
+- `lib/features/auth/repository/auth_repository.dart` — the `repository/`
+  folder ARCHITECTURE.md had already planned but never built. Implements
+  all 8 endpoints (§5.1–5.8); `authRepositoryProvider` makes it swappable
+  for a fake in tests.
+- Rewrote `auth_provider.dart`: `AuthStatus`/`AuthState` now carry a real
+  `User` + Bearer token instead of a bare `displayName` string.
+  `AuthNotifier` adds `restoreSession`, `signUp`, `verifySignupOtp`, `login`,
+  `logout`, `requestPasswordResetOtp`, `resetPassword`.
+- Added real auth-gated routing — the app previously had **none**
+  (`initialLocation: '/home'`, no login wall at all). `app_router.dart`'s
+  `appRouter` global became `routerProvider`, gated by a `redirect` callback
+  reading `authProvider`, with a new `/splash` route (session restore on
+  launch) and a `refreshListenable` bridging Riverpod to `go_router`.
+  `app.dart` is now a `ConsumerWidget`.
+- Removed `profile_screen.dart`'s "🛠️ Phase 1 Auth Preview" debug section
+  (its own comment said to, once real auth-gated routing existed) — replaced
+  with real account info (name/username/email/phone) and a working Logout
+  button.
+- Signup screen gained a Confirm Password field (backend requires
+  `password_confirmation`) and a required Terms & Conditions checkbox
+  (backend requires `terms_accepted: true`); Login also gained a required
+  T&C checkbox (client-side only — `/login` has no such field). Username
+  field now checks live against `GET /check-username` (debounced) and
+  generates its own available alternatives when taken, since that endpoint
+  returns no suggestions itself.
+- Forgot/Reset password: the backend has no separate "verify code" endpoint
+  — `POST /forgot-password/reset` checks the code and sets the new password
+  in one call. Kept the existing two-screen flow, but the OTP screen for
+  this purpose now just carries the code forward instead of validating it.
+- Deferred: biometric login (needs `local_auth` + native setup — separate
+  follow-up, per client confirmation).
+- Hit and fixed a real bug this exposed: `app_router.dart`'s `redirect`
+  handled leaving `/splash` only while `AuthStatus.unknown` — once status
+  resolved to authenticated/unauthenticated it had no rule to leave splash
+  at all, so every widget test pumping `TfnApp` spun on the splash screen's
+  indeterminate progress indicator forever (`pumpAndSettle` timeout, since
+  its animation keeps scheduling frames). Added an explicit "status resolved
+  but still on splash" branch.
+- Also hit and fixed an unrelated tool crash: adding `flutter_secure_storage`
+  transitively pulled in `path_provider` → `path_provider_foundation`, whose
+  current version needs Dart's native-assets feature (`objective_c`) for its
+  Apple-platform code — this app has no macOS/Linux/Windows targets at all,
+  but `flutter test` still runs on this macOS host and this Flutter
+  3.38.7/Xcode 26.4.1 combo can't parse the otool output for that native
+  code, crashing the tool entirely. Fixed with a `dependency_overrides:
+  path_provider_foundation: 2.4.1` pin (pre-dates that rewrite) — confirmed
+  with Srijit before touching anything global; no lasting changes were made
+  outside this project.
+- Every widget test that pumps `TfnApp` (`auth_ui_test.dart`,
+  `home_ui_test.dart`, `shell_navigation_test.dart`, `widget_test.dart`,
+  `market_ui_test.dart`, `news_ui_test.dart`) now overrides
+  `authRepositoryProvider`/`sessionStorageProvider` with in-memory fakes
+  (new `test/helpers/fake_auth.dart`) instead of hitting real network or the
+  secure-storage platform channel — either logged-in or logged-out, per test.
+  Rewrote `auth_ui_test.dart`'s flow entirely around this (Login/T&C gate,
+  Forgot Password → OTP → Reset Password → back to Login, and a full
+  Signup → OTP verify → Home path).
+- Ran `flutter analyze` (0 issues) and `flutter test` (all 18 suites pass).
+- NEXT: biometric login follow-up; remaining Phase 1 trading screens (Order
+  Book/Position Book/Portfolio/Options chain); client sign-off on the
+  Equity/Forex cut and IPO reinstatement (carried over from prior entries).
+
+### [Live Calls pivoted from phone-dial categories to an admin message feed] — 2026-08-08
+- Client changed the plan for Live Calls (REQUIREMENTS.md §5a): it's no
+  longer admin-managed phone-number categories with a "Call" button —
+  it's now an admin-posted message feed. Admin posts a message with a
+  header (title) and a short description; approved users see it in a
+  list, newest first, along with when it was published.
+- Replaced the old phone-dial-categories implementation entirely (full
+  replacement, not additive) — `CallCategory` → new `AdminMessage` model
+  ([admin_message_model.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/models/admin_message_model.dart):
+  id, header, description, publishedAt), `CallCategoryCard` → new
+  [admin_message_card.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/features/live_calls/widgets/admin_message_card.dart)
+  (renders header, description, and a manually formatted "Aug 8, 14:30"
+  style timestamp — no `intl` dependency added, following the same manual
+  formatting convention already used in Community Chat's
+  `message_bubble.dart`).
+- `live_calls_provider.dart`: `liveCallCategoriesProvider` →
+  `liveCallMessagesProvider`, now returning the dummy message list sorted
+  newest-first. `liveCallsAccessProvider` (the course-purchase/wallet-top-up
+  eligibility stand-in) is unchanged — same access gating as before, per
+  client confirmation.
+- Added 4 dummy messages in
+  [live_call_messages.dart](file:///Users/srijitsantra/projects/Office_work_with_git/GIT/TFN%20%28Trade%20For%20Nation%29/lib/mock_data/live_call_messages.dart)
+  (replacing `live_call_categories.dart`), with `publishedAt` relative to
+  `DateTime.now()` — matching the convention in `mock_data/chat_messages.dart`.
+- Removed the now-unused `url_launcher` dependency from pubspec.yaml (it
+  existed solely for the old dial-button flow) and ran `flutter pub get`.
+- `live_calls_screen.dart`: `_CategoryList` → `_MessageList` rendering
+  `AdminMessageCard`s; locked-state copy updated from "unlock advisory
+  call access" to "unlock Live Calls updates"; AppBar title and the
+  Phase 1 "Demo access" toggle are unchanged.
+- Updated REQUIREMENTS.md §5a, ARCHITECTURE.md's `live_calls/` folder
+  entry, and ADMIN_CRM_NOTES.md §6 to describe the message feed instead
+  of phone categories. Also fixed a stale "Open Questions #7" cross-reference
+  in ADMIN_CRM_NOTES.md — REQUIREMENTS.md's Open Questions list currently
+  numbers the Live Calls access-threshold question as #5.
+- Rewrote `test/live_calls_ui_test.dart` for the new shape (locked state →
+  toggle → `AdminMessageCard`s with header text; provider test checks
+  message count + newest-first ordering). Checked `test/home_ui_test.dart` —
+  its Live Calls assertions only check the AppBar title and locked-state
+  text, both unchanged, so no edits needed there.
+- Ran `flutter analyze` (0 issues) and `flutter test` (all 16 suites pass).
+- NEXT: same as prior entries — client sign-off on the Equity/Forex cut and
+  IPO reinstatement, then Order Book/Position Book/Portfolio screens and
+  the Options option-chain view.
 
 ### [Syllabus courses moved to the top of the Courses catalog] — 2026-08-04
 - Srijit asked for the 3 syllabus-derived courses (`course_5`/`course_6`/

@@ -58,7 +58,8 @@ class InstrumentDetailScreen extends StatelessWidget {
                     // Symbol & Name Header
                     Text(
                       instrument.symbol,
-                      style: theme.textTheme.headlineSmall?.copyWith(fontFamily: 'JetBrainsMono'),
+                      style: theme.textTheme.headlineSmall
+                          ?.copyWith(fontFamily: 'JetBrainsMono'),
                     ),
                     Text(
                       instrument.name,
@@ -80,14 +81,16 @@ class InstrumentDetailScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
                             color: changeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
-                            style: theme.textTheme.labelMedium?.copyWith(color: changeColor),
+                            style: theme.textTheme.labelMedium
+                                ?.copyWith(color: changeColor),
                           ),
                         ),
                       ],
@@ -105,10 +108,14 @@ class InstrumentDetailScreen extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatColumn('High', '₹${instrument.high.toStringAsFixed(2)}', theme),
-                          _buildStatColumn('Low', '₹${instrument.low.toStringAsFixed(2)}', theme),
+                          _buildStatColumn('High',
+                              '₹${instrument.high.toStringAsFixed(2)}', theme),
+                          _buildStatColumn('Low',
+                              '₹${instrument.low.toStringAsFixed(2)}', theme),
                           _buildStatColumn(
-                              'Prev Close', '₹${instrument.prevClose.toStringAsFixed(2)}', theme),
+                              'Prev Close',
+                              '₹${instrument.prevClose.toStringAsFixed(2)}',
+                              theme),
                         ],
                       ),
                     ),
@@ -152,7 +159,8 @@ class InstrumentDetailScreen extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: theme.scaffoldBackgroundColor,
-                border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
+                border:
+                    Border(top: BorderSide(color: colorScheme.outlineVariant)),
               ),
               child: Row(
                 children: [
@@ -194,7 +202,8 @@ class InstrumentDetailScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style: theme.textTheme.titleSmall?.copyWith(fontFamily: 'JetBrainsMono'),
+          style:
+              theme.textTheme.titleSmall?.copyWith(fontFamily: 'JetBrainsMono'),
         ),
       ],
     );

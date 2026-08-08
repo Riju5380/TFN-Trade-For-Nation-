@@ -47,7 +47,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     if (_searchController.text != filterState.searchQuery) {
       _searchController.value = TextEditingValue(
         text: filterState.searchQuery,
-        selection: TextSelection.collapsed(offset: filterState.searchQuery.length),
+        selection:
+            TextSelection.collapsed(offset: filterState.searchQuery.length),
       );
     }
 
@@ -56,7 +57,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
         child: Column(
           children: [
             _buildSearchBar(context),
-            _buildCategoryChipsRow(context, categories, filterState.selectedCategory),
+            _buildCategoryChipsRow(
+                context, categories, filterState.selectedCategory),
             Expanded(
               child: filteredNews.isEmpty
                   ? const Center(
@@ -113,14 +115,16 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                 )
               : null,
           isDense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14.0, vertical: 8.0),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24.0),
             borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24.0),
-            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+            borderSide:
+                BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -146,7 +150,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
             child: _CompactFilterChip(
               label: 'All',
               selected: selectedCategory == null,
-              onSelected: () => ref.read(newsFilterProvider.notifier).selectCategory(null),
+              onSelected: () =>
+                  ref.read(newsFilterProvider.notifier).selectCategory(null),
             ),
           ),
           for (final category in categories)
@@ -155,7 +160,9 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
               child: _CompactFilterChip(
                 label: category,
                 selected: selectedCategory == category,
-                onSelected: () => ref.read(newsFilterProvider.notifier).selectCategory(category),
+                onSelected: () => ref
+                    .read(newsFilterProvider.notifier)
+                    .selectCategory(category),
               ),
             ),
         ],
@@ -283,7 +290,8 @@ class NewsCard extends StatelessWidget {
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => Container(
               color: Colors.grey[300],
-              child: const Icon(Icons.broken_image, size: 48, color: Colors.grey),
+              child:
+                  const Icon(Icons.broken_image, size: 48, color: Colors.grey),
             ),
             loadingBuilder: (context, child, loadingProgress) {
               if (loadingProgress == null) return child;

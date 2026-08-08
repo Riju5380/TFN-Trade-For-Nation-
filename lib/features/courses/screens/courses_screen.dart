@@ -49,7 +49,8 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
     if (_searchController.text != filterState.searchQuery) {
       _searchController.value = TextEditingValue(
         text: filterState.searchQuery,
-        selection: TextSelection.collapsed(offset: filterState.searchQuery.length),
+        selection:
+            TextSelection.collapsed(offset: filterState.searchQuery.length),
       );
     }
 
@@ -59,13 +60,17 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
         body: Column(
           children: [
             _buildSearchBar(context, filterState),
-            _buildCategoryChipsRow(context, categories, filterState.selectedCategory),
+            _buildCategoryChipsRow(
+                context, categories, filterState.selectedCategory),
             SizedBox(
               height: 36.0,
               child: Material(
                 color: Colors.transparent,
                 child: TabBar(
-                  labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                  labelStyle: Theme.of(context)
+                      .textTheme
+                      .bodySmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                   unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
                   labelPadding: EdgeInsets.zero,
                   indicatorWeight: 2.0,
@@ -117,14 +122,16 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                   },
                 )
               : null,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24.0),
             borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(24.0),
-            borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
+            borderSide:
+                BorderSide(color: theme.colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -134,7 +141,8 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
   /// Builds a horizontally scrollable row of dynamic category filter chips.
   ///
   /// Includes an "All" chip plus one chip per distinct category in [categories].
-  Widget _buildCategoryChipsRow(BuildContext context, List<String> categories, String? selectedCategory) {
+  Widget _buildCategoryChipsRow(
+      BuildContext context, List<String> categories, String? selectedCategory) {
     return SizedBox(
       height: 28.0,
       child: ListView(
@@ -146,7 +154,8 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
             child: _CompactFilterChip(
               label: 'All',
               selected: selectedCategory == null,
-              onSelected: () => ref.read(courseFilterProvider.notifier).selectCategory(null),
+              onSelected: () =>
+                  ref.read(courseFilterProvider.notifier).selectCategory(null),
             ),
           ),
           for (final category in categories)
@@ -155,7 +164,9 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
               child: _CompactFilterChip(
                 label: category,
                 selected: selectedCategory == category,
-                onSelected: () => ref.read(courseFilterProvider.notifier).selectCategory(category),
+                onSelected: () => ref
+                    .read(courseFilterProvider.notifier)
+                    .selectCategory(category),
               ),
             ),
         ],

@@ -36,7 +36,9 @@ class ModuleTile extends StatelessWidget {
     return ListTile(
       leading: Icon(_iconForType(module.type)),
       title: Text(module.title),
-      trailing: Checkbox(value: module.completed, onChanged: onToggle == null ? null : (_) => onToggle!()),
+      trailing: Checkbox(
+          value: module.completed,
+          onChanged: onToggle == null ? null : (_) => onToggle!()),
       onTap: onToggle,
     );
   }

@@ -18,14 +18,17 @@ class CertificateCard extends StatelessWidget {
   final VoidCallback onToggleDemoApproval;
 
   /// Constructs a [CertificateCard].
-  const CertificateCard({super.key, required this.approved, required this.onToggleDemoApproval});
+  const CertificateCard(
+      {super.key, required this.approved, required this.onToggleDemoApproval});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Card(
-      color: approved ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3) : null,
+      color: approved
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -34,14 +37,21 @@ class CertificateCard extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  approved ? Icons.workspace_premium_rounded : Icons.hourglass_top_rounded,
-                  color: approved ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                  approved
+                      ? Icons.workspace_premium_rounded
+                      : Icons.hourglass_top_rounded,
+                  color: approved
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    approved ? 'Certificate approved' : 'Certificate pending admin approval',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                    approved
+                        ? 'Certificate approved'
+                        : 'Certificate pending admin approval',
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -52,7 +62,8 @@ class CertificateCard extends StatelessWidget {
                   ? 'Your certificate has been approved. Download isn\'t available yet.'
                   : "You've completed every module — the admin needs to approve your "
                       "certificate before it becomes available.",
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Row(

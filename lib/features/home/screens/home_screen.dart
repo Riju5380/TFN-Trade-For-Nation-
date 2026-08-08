@@ -47,9 +47,9 @@ class HomeScreen extends ConsumerWidget {
         ? '${inProgress.first.progressPercent.round()}% Complete'
         : 'Step-by-step masterclasses';
 
-    // Name captured at Signup/Login (see auth_provider.dart); falls back to a
-    // generic greeting if neither has happened yet this session.
-    final displayName = ref.watch(authProvider).displayName ?? 'Trader';
+    // Real logged-in user's name (see auth_provider.dart); falls back to a
+    // generic greeting on the off chance this renders before a user loads.
+    final displayName = ref.watch(authProvider).user?.name ?? 'Trader';
     final greeting = _greetingForHour(DateTime.now().hour);
 
     return Scaffold(
@@ -66,7 +66,8 @@ class HomeScreen extends ConsumerWidget {
               const SizedBox(height: 4),
               Text(
                 'Ready to sharpen your strategy today?',
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 50),
 
@@ -133,7 +134,8 @@ class HomeScreen extends ConsumerWidget {
                       // Jumps straight to the Market tab's IPOs sub-tab
                       // (REQUIREMENTS.md §2b) instead of a standalone screen.
                       onTap: () {
-                        ref.read(marketTabRequestProvider.notifier).state = MarketTab.ipos;
+                        ref.read(marketTabRequestProvider.notifier).state =
+                            MarketTab.ipos;
                         context.go('/market');
                       },
                     ),

@@ -14,7 +14,8 @@ void main() {
     );
   }
 
-  testWidgets('Shows the empty state when no certificates are approved yet', (WidgetTester tester) async {
+  testWidgets('Shows the empty state when no certificates are approved yet',
+      (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
@@ -24,32 +25,46 @@ void main() {
     expect(find.text('Equity Trading Fundamentals'), findsNothing);
   });
 
-  testWidgets('Approving a certificate makes it appear on the Certifications page', (WidgetTester tester) async {
+  testWidgets(
+      'Approving a certificate makes it appear on the Certifications page',
+      (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(tester.element(find.byType(CertificationsScreen)));
-    container.read(coursesProvider.notifier).toggleCertificateApproval('course_1');
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(CertificationsScreen)));
+    container
+        .read(coursesProvider.notifier)
+        .toggleCertificateApproval('course_1');
     await tester.pumpAndSettle();
 
     expect(find.text('No certificates yet'), findsNothing);
     expect(find.text('Equity Trading Fundamentals'), findsOneWidget);
-    expect(find.textContaining(mockCourses.firstWhere((c) => c.id == 'course_1').instructor), findsOneWidget);
+    expect(
+        find.textContaining(
+            mockCourses.firstWhere((c) => c.id == 'course_1').instructor),
+        findsOneWidget);
 
     // Revoking approval removes it again.
-    container.read(coursesProvider.notifier).toggleCertificateApproval('course_1');
+    container
+        .read(coursesProvider.notifier)
+        .toggleCertificateApproval('course_1');
     await tester.pumpAndSettle();
     expect(find.text('Equity Trading Fundamentals'), findsNothing);
     expect(find.text('No certificates yet'), findsOneWidget);
   });
 
-  testWidgets('Tapping the disabled Download button does nothing and does not throw',
+  testWidgets(
+      'Tapping the disabled Download button does nothing and does not throw',
       (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(tester.element(find.byType(CertificationsScreen)));
-    container.read(coursesProvider.notifier).toggleCertificateApproval('course_1');
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(CertificationsScreen)));
+    container
+        .read(coursesProvider.notifier)
+        .toggleCertificateApproval('course_1');
     await tester.pumpAndSettle();
 
     final downloadButton = tester.widget<IconButton>(find.byType(IconButton));

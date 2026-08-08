@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/network/api_exception.dart';
+import '../models/otp_purpose_model.dart';
+import '../models/otp_screen_args_model.dart';
+import '../models/signup_payload_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/username_availability_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
 
-/// Signup screen for new user registration (Phase 1 UI skeleton).
+/// Signup screen for new user registration.
 ///
-/// Features phone number input (with country code picker), email, full name,
-/// username, and password fields. Navigates to [OtpScreen] via `context.push('/otp')`.
+/// Calls `POST /register` (see `API_DOC_from_backend.md` §5.2), then
+/// navigates to [OtpScreen] via `context.push('/otp')` to verify the phone
+/// number and complete the signup.
 class SignupScreen extends ConsumerStatefulWidget {
   /// Constructs a [SignupScreen] widget.
   const SignupScreen({super.key});
@@ -19,6 +25,12 @@ class SignupScreen extends ConsumerStatefulWidget {
 
 class _SignupScreenState extends ConsumerState<SignupScreen> {
   final TextEditingController _fullNameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
 
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',
@@ -26,21 +38,83 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     dialCode: '+91',
   );
 
+  bool _termsAccepted = false;
+  bool _isSubmitting = false;
+  Map<String, String> _fieldErrors = {};
+  String? _formError;
+
   @override
   void dispose() {
     _fullNameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
   /// Handles sign up button press.
   ///
-  /// PHASE 1 NOTE: Stores the entered full name in [authProvider] so Home's
-  /// greeting can use it, then navigates to OTP screen using [context.push] to
-  /// preserve preview navigation history. Phase 2 will wire backend registration
-  /// API call.
-  void _onSignUpPressed() {
-    ref.read(authProvider.notifier).setDisplayName(_fullNameController.text);
-    context.push('/otp');
+  /// Calls `POST /register` with the entered fields. On success, moves to
+  /// the OTP screen to verify the phone number — the account isn't usable
+  /// until that succeeds (`API_DOC_from_backend.md` §5.2/§5.3).
+  Future<void> _onSignUpPressed() async {
+    if (_isSubmitting) return;
+
+    if (_passwordController.text != _confirmPasswordController.text) {
+      setState(() {
+        _formError = 'Passwords do not match';
+        _fieldErrors = {};
+      });
+      return;
+    }
+    if (!_termsAccepted) {
+      setState(() {
+        _formError = 'You must accept the Terms & Conditions to continue';
+        _fieldErrors = {};
+      });
+      return;
+    }
+
+    final phoneNumber =
+        '${_selectedCountry.dialCode}${_phoneController.text.trim()}';
+    final payload = SignupPayload(
+      name: _fullNameController.text.trim(),
+      username: _usernameController.text.trim(),
+      email: _emailController.text.trim(),
+      phoneNumber: phoneNumber,
+      password: _passwordController.text,
+      passwordConfirmation: _confirmPasswordController.text,
+      termsAccepted: _termsAccepted,
+    );
+
+    setState(() {
+      _isSubmitting = true;
+      _formError = null;
+      _fieldErrors = {};
+    });
+
+    try {
+      await ref.read(authProvider.notifier).signUp(payload);
+      if (!mounted) return;
+      context.push(
+        '/otp',
+        extra: OtpScreenArgs(
+          purpose: OtpPurpose.signup,
+          identifier: phoneNumber,
+          signupPayload: payload,
+        ),
+      );
+    } on ApiException catch (e) {
+      setState(() {
+        _fieldErrors = e.fieldErrors
+            .map((field, messages) => MapEntry(field, messages.first));
+        _formError = e.fieldErrors.isEmpty ? e.message : null;
+      });
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   /// Navigates to the Login screen.
@@ -50,6 +124,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final usernameCheck = ref.watch(usernameAvailabilityProvider);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sign Up'),
@@ -68,7 +144,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               Text(
                 'Start paper trading risk-free with virtual money',
                 style: TextStyle(
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.color
+                      ?.withValues(alpha: 0.7),
                 ),
               ),
               const SizedBox(height: 28),
@@ -86,13 +166,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     },
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: TextField(
+                      controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
                         labelText: 'Phone Number',
                         hintText: 'Enter 10-digit number',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        errorText: _fieldErrors['phone_number'],
                       ),
                     ),
                   ),
@@ -101,13 +183,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               const SizedBox(height: 16),
 
               // Email Field
-              const TextField(
+              TextField(
+                controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: 'Email Address',
                   hintText: 'name@example.com',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  border: const OutlineInputBorder(),
+                  errorText: _fieldErrors['email'],
                 ),
               ),
               const SizedBox(height: 16),
@@ -116,36 +200,93 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               TextField(
                 controller: _fullNameController,
                 keyboardType: TextInputType.name,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Full Name',
                   hintText: 'Enter your full name',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.badge_outlined),
+                  border: const OutlineInputBorder(),
+                  errorText: _fieldErrors['name'],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Username Field
-              const TextField(
+              // Username Field — checked live against GET /check-username.
+              TextField(
+                controller: _usernameController,
                 decoration: InputDecoration(
                   labelText: 'Username',
                   hintText: 'Choose unique username',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.person_outline),
+                  border: const OutlineInputBorder(),
+                  errorText: _fieldErrors['username'],
                 ),
+                onChanged: (value) => ref
+                    .read(usernameAvailabilityProvider.notifier)
+                    .onUsernameChanged(value),
+              ),
+              const SizedBox(height: 4),
+              _UsernameAvailabilityHint(
+                state: usernameCheck,
+                onSuggestionTap: (suggestion) {
+                  _usernameController.text = suggestion;
+                  ref
+                      .read(usernameAvailabilityProvider.notifier)
+                      .onUsernameChanged(suggestion);
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Password Field
+              PasswordField(
+                controller: _passwordController,
+                labelText: 'Password',
+                hintText: 'Create a password (min 8 characters)',
+              ),
+              const SizedBox(height: 4),
+              if (_fieldErrors['password'] != null)
+                Text(
+                  _fieldErrors['password']!,
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
+              const SizedBox(height: 12),
+
+              // Confirm Password Field
+              PasswordField(
+                controller: _confirmPasswordController,
+                labelText: 'Confirm Password',
+                hintText: 'Re-enter your password',
               ),
               const SizedBox(height: 16),
 
-              // Password Field
-              const PasswordField(
-                labelText: 'Password',
-                hintText: 'Create a password',
+              // Terms & Conditions checkbox — required by POST /register.
+              Row(
+                children: [
+                  Checkbox(
+                    value: _termsAccepted,
+                    onChanged: (value) =>
+                        setState(() => _termsAccepted = value ?? false),
+                  ),
+                  const Expanded(
+                      child: Text('I agree to the Terms & Conditions')),
+                ],
               ),
-              const SizedBox(height: 24),
+
+              if (_formError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: Text(
+                    _formError!,
+                    style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              const SizedBox(height: 8),
 
               // Sign Up Button
               ElevatedButton(
-                onPressed: _onSignUpPressed,
+                onPressed: _isSubmitting ? null : _onSignUpPressed,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -154,10 +295,18 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text(
-                  'Sign Up',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Sign Up',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
               ),
               const SizedBox(height: 20),
 
@@ -183,5 +332,53 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         ),
       ),
     );
+  }
+}
+
+/// Shows the live username-availability result below the username field,
+/// with tappable suggestions when the typed name is taken.
+class _UsernameAvailabilityHint extends StatelessWidget {
+  final UsernameAvailabilityState state;
+  final ValueChanged<String> onSuggestionTap;
+
+  const _UsernameAvailabilityHint(
+      {required this.state, required this.onSuggestionTap});
+
+  @override
+  Widget build(BuildContext context) {
+    switch (state.status) {
+      case UsernameAvailability.idle:
+        return const SizedBox.shrink();
+      case UsernameAvailability.checking:
+        return const Text('Checking availability…',
+            style: TextStyle(fontSize: 12, color: Colors.grey));
+      case UsernameAvailability.available:
+        return const Text('✓ Username available',
+            style: TextStyle(fontSize: 12, color: Colors.green));
+      case UsernameAvailability.error:
+        return const Text("Couldn't check availability",
+            style: TextStyle(fontSize: 12, color: Colors.grey));
+      case UsernameAvailability.taken:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('✗ Username taken',
+                style: TextStyle(fontSize: 12, color: Colors.red)),
+            if (state.suggestions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6.0),
+                child: Wrap(
+                  spacing: 8,
+                  children: state.suggestions
+                      .map((suggestion) => ActionChip(
+                            label: Text(suggestion),
+                            onPressed: () => onSuggestionTap(suggestion),
+                          ))
+                      .toList(),
+                ),
+              ),
+          ],
+        );
+    }
   }
 }

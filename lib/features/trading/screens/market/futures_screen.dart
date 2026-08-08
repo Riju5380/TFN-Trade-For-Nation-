@@ -24,7 +24,8 @@ class FuturesScreen extends ConsumerWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
-          child: Text('No futures contracts match "$searchQuery".', textAlign: TextAlign.center),
+          child: Text('No futures contracts match "$searchQuery".',
+              textAlign: TextAlign.center),
         ),
       );
     }

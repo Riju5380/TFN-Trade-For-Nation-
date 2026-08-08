@@ -27,6 +27,7 @@ class WatchlistNotifier extends StateNotifier<Set<String>> {
 }
 
 /// Riverpod provider for the user's current watchlist symbol set.
-final watchlistProvider = StateNotifierProvider<WatchlistNotifier, Set<String>>((ref) {
+final watchlistProvider =
+    StateNotifierProvider<WatchlistNotifier, Set<String>>((ref) {
   return WatchlistNotifier();
 });

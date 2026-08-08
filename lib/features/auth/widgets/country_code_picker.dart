@@ -45,7 +45,8 @@ class CountryCodePicker extends StatefulWidget {
   /// Constructs a [CountryCodePicker] widget.
   const CountryCodePicker({
     super.key,
-    this.initialCountry = const CountryCode(flag: '🇮🇳', name: 'India', dialCode: '+91'),
+    this.initialCountry =
+        const CountryCode(flag: '🇮🇳', name: 'India', dialCode: '+91'),
     this.onChanged,
   });
 
@@ -88,16 +89,20 @@ class _CountryCodePickerState extends State<CountryCodePicker> {
                   itemCount: defaultCountries.length,
                   itemBuilder: (BuildContext context, int index) {
                     final country = defaultCountries[index];
-                    final isSelected = country.dialCode == _selectedCountry.dialCode &&
-                        country.name == _selectedCountry.name;
+                    final isSelected =
+                        country.dialCode == _selectedCountry.dialCode &&
+                            country.name == _selectedCountry.name;
                     return ListTile(
-                      leading: Text(country.flag, style: const TextStyle(fontSize: 24)),
+                      leading: Text(country.flag,
+                          style: const TextStyle(fontSize: 24)),
                       title: Text(country.name),
                       trailing: Text(
                         country.dialCode,
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
-                          color: isSelected ? Theme.of(context).colorScheme.primary : null,
+                          color: isSelected
+                              ? Theme.of(context).colorScheme.primary
+                              : null,
                         ),
                       ),
                       selected: isSelected,

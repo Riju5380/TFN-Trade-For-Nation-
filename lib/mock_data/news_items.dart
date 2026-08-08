@@ -39,7 +39,8 @@ final List<News> mockNewsItems = [
   ),
   News(
     id: 'news_4',
-    title: 'USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision',
+    title:
+        'USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision',
     type: NewsType.video,
     category: 'Forex',
     thumbnailUrl: 'https://picsum.photos/seed/news_4/400/225',
@@ -79,7 +80,8 @@ final List<News> mockNewsItems = [
   ),
   News(
     id: 'news_8',
-    title: 'Quarterly Earnings Summary: Auto Sector Reports Robust Margin Growth',
+    title:
+        'Quarterly Earnings Summary: Auto Sector Reports Robust Margin Growth',
     type: NewsType.description,
     category: 'Corporate Earnings',
     description:

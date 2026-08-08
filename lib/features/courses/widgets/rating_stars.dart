@@ -44,7 +44,8 @@ class RatingStars extends StatelessWidget {
             color: theme.colorScheme.onSurface,
           ),
         ),
-        if (reviewCount != null) Text(' ($reviewCount)', style: theme.textTheme.bodySmall),
+        if (reviewCount != null)
+          Text(' ($reviewCount)', style: theme.textTheme.bodySmall),
       ],
     );
   }

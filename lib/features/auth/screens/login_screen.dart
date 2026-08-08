@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/network/api_exception.dart';
+import '../models/otp_purpose_model.dart';
+import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
@@ -14,10 +17,17 @@ enum LoginMethod {
   phone,
 }
 
-/// Login screen supporting Email or Phone login modes (Phase 1 UI skeleton).
+/// The one login error the API doc says needs distinct handling — see
+/// `API_DOC_from_backend.md` §5.4's table of three 422 causes, only
+/// distinguishable by exact message text.
+const _unverifiedPhoneMessage =
+    'Verify your phone number with the OTP sent at signup before logging in.';
+
+/// Login screen supporting Email or Phone login modes.
 ///
-/// Navigates to [HomeScreen] via `context.go('/home')` on login tap, clearing
-/// auth screens from the navigation stack.
+/// Calls `POST /login` (`API_DOC_from_backend.md` §5.4) and navigates to
+/// `/home` on success — the router's `redirect` (see `app_router.dart`)
+/// also enforces this once [authProvider]'s status flips.
 class LoginScreen extends ConsumerStatefulWidget {
   /// Constructs a [LoginScreen] widget.
   const LoginScreen({super.key});
@@ -27,10 +37,14 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _identifierController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
 
   LoginMethod _selectedMethod = LoginMethod.email;
   bool _rememberMe = false;
+  bool _termsAccepted = false;
+  bool _isSubmitting = false;
+  String? _errorMessage;
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',
     name: 'India',
@@ -39,41 +53,62 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _identifierController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  /// Derives a display name from the email address entered at login.
-  ///
-  /// No real user profile exists yet in Phase 1, so this takes the local
-  /// part before '@' (e.g. `priya.singh` → `Priya Singh`) as a stand-in for
-  /// the name Home's greeting shows. Falls back to `null` (generic greeting)
-  /// when logging in by phone, since a phone number alone reads poorly as a name.
-  String? _deriveNameFromEmail(String email) {
-    final atIndex = email.indexOf('@');
-    if (atIndex <= 0) return null;
-    final localPart = email.substring(0, atIndex);
-    final words = localPart
-        .split(RegExp(r'[._-]+'))
-        .where((w) => w.isNotEmpty)
-        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase());
-    return words.isEmpty ? null : words.join(' ');
+  /// The email or phone number to submit as `login`, combining the country
+  /// code when logging in by phone.
+  String get _identifier {
+    return _selectedMethod == LoginMethod.email
+        ? _identifierController.text.trim()
+        : '${_selectedCountry.dialCode}${_identifierController.text.trim()}';
   }
 
   /// Handles Login button press.
   ///
-  /// PHASE 1 NOTE: Derives a display name from the entered email (see
-  /// [_deriveNameFromEmail]) and stores it in [authProvider] for Home's
-  /// greeting, then navigates to main app shell using [context.go('/home')]
-  /// to clear authentication screens from back-stack history. Phase 2 will
-  /// execute real credentials validation against Laravel REST API and use
-  /// the authenticated user's actual name.
-  void _onLoginPressed() {
-    final name = _selectedMethod == LoginMethod.email
-        ? _deriveNameFromEmail(_emailController.text)
-        : null;
-    ref.read(authProvider.notifier).setDisplayName(name ?? '');
-    context.go('/home');
+  /// Calls `POST /login`. On the one 422 case that means "signup was never
+  /// finished" (see [_unverifiedPhoneMessage]), routes to the OTP screen
+  /// instead of showing a generic error.
+  Future<void> _onLoginPressed() async {
+    if (_isSubmitting) return;
+
+    if (!_termsAccepted) {
+      setState(() =>
+          _errorMessage = 'You must accept the Terms & Conditions to continue');
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(authProvider.notifier).login(
+            identifier: _identifier,
+            password: _passwordController.text,
+            remember: _rememberMe,
+          );
+      if (!mounted) return;
+      context.go('/home');
+    } on ApiException catch (e) {
+      final loginError = e.firstErrorFor('login');
+      if (loginError == _unverifiedPhoneMessage &&
+          _selectedMethod == LoginMethod.phone) {
+        if (!mounted) return;
+        context.push(
+          '/otp',
+          extra: OtpScreenArgs(
+              purpose: OtpPurpose.signup, identifier: _identifier),
+        );
+        return;
+      }
+      setState(() => _errorMessage = loginError ?? e.message);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   /// Navigates to Forgot Password screen using [context.push].
@@ -133,6 +168,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onSelectionChanged: (Set<LoginMethod> newSelection) {
                   setState(() {
                     _selectedMethod = newSelection.first;
+                    _identifierController.clear();
                   });
                 },
               ),
@@ -141,7 +177,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               // Email or Phone Input Field
               if (_selectedMethod == LoginMethod.email)
                 TextField(
-                  controller: _emailController,
+                  controller: _identifierController,
                   keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
                     labelText: 'Email Address',
@@ -163,10 +199,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       },
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: TextField(
+                        controller: _identifierController,
                         keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
+                        decoration: const InputDecoration(
                           labelText: 'Phone Number',
                           hintText: 'Enter 10-digit number',
                           border: OutlineInputBorder(),
@@ -178,7 +215,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 16),
 
               // Password Field
-              const PasswordField(
+              PasswordField(
+                controller: _passwordController,
                 labelText: 'Password',
                 hintText: 'Enter password',
               ),
@@ -207,11 +245,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+
+              // Terms & Conditions checkbox — required on both Login and
+              // Signup per REQUIREMENTS.md §1. `/login` itself has no such
+              // field; this is a client-side gate only.
+              Row(
+                children: [
+                  Checkbox(
+                    value: _termsAccepted,
+                    onChanged: (value) =>
+                        setState(() => _termsAccepted = value ?? false),
+                  ),
+                  const Expanded(
+                      child: Text('I agree to the Terms & Conditions')),
+                ],
+              ),
+
+              if (_errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12.0),
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              const SizedBox(height: 12),
 
               // Login Button
               ElevatedButton(
-                onPressed: _onLoginPressed,
+                onPressed: _isSubmitting ? null : _onLoginPressed,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -220,10 +285,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text(
-                  'Log In',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Log In',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
               ),
               const SizedBox(height: 24),
 

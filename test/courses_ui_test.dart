@@ -29,7 +29,8 @@ void main() {
           routes: [
             GoRoute(
               path: 'detail',
-              builder: (context, state) => CourseDetailScreen(course: state.extra as Course),
+              builder: (context, state) =>
+                  CourseDetailScreen(course: state.extra as Course),
             ),
           ],
         ),
@@ -47,27 +48,33 @@ void main() {
     );
   }
 
-  testWidgets('Explore Courses lists unpurchased courses; course_1 (pre-purchased) is not among them',
+  testWidgets(
+      'Explore Courses lists unpurchased courses; course_1 (pre-purchased) is not among them',
       (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
     expect(find.text('Explore Courses'), findsOneWidget);
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'), findsOneWidget);
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'), findsNothing);
+    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+        findsOneWidget);
+    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
+        findsNothing);
 
     // Switch to Purchased Courses — course_1 is pre-purchased (mock_data).
     await tester.tap(find.text('Purchased Courses'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'), findsOneWidget);
+    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
+        findsOneWidget);
   });
 
-  testWidgets('Purchasing a course from its detail screen moves it into Purchased Courses',
+  testWidgets(
+      'Purchasing a course from its detail screen moves it into Purchased Courses',
       (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(CourseCard, 'Options Trading Masterclass'));
+    await tester
+        .tap(find.widgetWithText(CourseCard, 'Options Trading Masterclass'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Buy Course'), findsOneWidget);
@@ -82,17 +89,21 @@ void main() {
     await tester.pumpAndSettle();
 
     // Now purchased, so it's gone from Explore and shows up in Purchased instead.
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'), findsNothing);
+    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+        findsNothing);
 
     // Confirm the underlying provider state moved course_2 into "purchased"
     // (checked directly rather than by scrolling the list into view, since
     // scrolling further would force-load more picsum.photos thumbnails and
     // the test sandbox has no real network access).
-    final container = ProviderScope.containerOf(tester.element(find.byType(CoursesScreen)));
-    expect(container.read(purchasedCoursesProvider).map((c) => c.id), contains('course_2'));
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(CoursesScreen)));
+    expect(container.read(purchasedCoursesProvider).map((c) => c.id),
+        contains('course_2'));
   });
 
-  testWidgets('Completed + purchased course shows a certificate pending admin approval, togglable via demo button',
+  testWidgets(
+      'Completed + purchased course shows a certificate pending admin approval, togglable via demo button',
       (WidgetTester tester) async {
     // Regression width for the "right overflowed by 6.9px" bug in
     // CertificateCard: the default 800x600 test surface is much wider than a
@@ -109,7 +120,8 @@ void main() {
 
     await tester.tap(find.text('Purchased Courses'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
+    await tester
+        .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
     await tester.pumpAndSettle();
 
     expect(find.text('Certificate pending admin approval'), findsOneWidget);
@@ -126,7 +138,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Search bar and dynamic category chips filter Explore Courses (and carry over to Purchased Courses)',
+  testWidgets(
+      'Search bar and dynamic category chips filter Explore Courses (and carry over to Purchased Courses)',
       (WidgetTester tester) async {
     await tester.pumpWidget(buildTestApp());
     await tester.pumpAndSettle();
@@ -139,7 +152,8 @@ void main() {
     // 1. Search narrows Explore Courses to the matching title.
     await tester.enterText(find.byType(TextField), 'options');
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'), findsOneWidget);
+    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+        findsOneWidget);
 
     // Clear search via the suffix clear icon.
     await tester.tap(find.byIcon(Icons.clear));
@@ -150,12 +164,14 @@ void main() {
     //    to nothing (course_1, the only Equity course, is pre-purchased).
     await tester.tap(find.widgetWithText(FilterChip, 'Equity'));
     await tester.pumpAndSettle();
-    expect(find.text('No courses match your search or filter.'), findsOneWidget);
+    expect(
+        find.text('No courses match your search or filter.'), findsOneWidget);
 
     // 3. The same category filter carries over to Purchased Courses, where
     //    course_1 (Equity, purchased) now matches.
     await tester.tap(find.text('Purchased Courses'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'), findsOneWidget);
+    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
+        findsOneWidget);
   });
 }

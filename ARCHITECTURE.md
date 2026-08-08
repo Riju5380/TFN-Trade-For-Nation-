@@ -16,7 +16,12 @@ lib/
 │   ├── constants/                # App-wide constants (colors, strings, durations)
 │   ├── widgets/                  # Reusable widgets (buttons, loaders, dialogs, ComingSoonScreen)
 │   ├── utils/                    # Helper functions (formatters, validators)
-│   └── router/                   # Navigation setup (go_router)
+│   ├── network/                   # api_config.dart (base URL), api_client.dart (http
+│   │                              # wrapper), api_exception.dart — the ONLY code that
+│   │                              # speaks HTTP; every feature's repository/ goes through this
+│   ├── storage/                   # session_storage.dart — secure on-device token storage
+│   └── router/                   # Navigation setup (go_router); routerProvider gates
+│                                  # every route on auth_provider's session status
 │
 ├── features/
 │   ├── shell/                     # Bottom nav bar + PER-TAB dynamic top bar scaffold
@@ -30,19 +35,24 @@ lib/
 │   │   ├── screens/              # home_screen.dart
 │   │   └── widgets/               # quick_action_block.dart
 │   │
-│   ├── live_calls/                # NEW — reachable via Home's "Live Calls" quick action
+│   ├── live_calls/                # reachable via Home's "Live Calls" quick action
 │   │   ├── screens/              # live_calls_screen.dart
-│   │   ├── widgets/               # call_category_card.dart (category name + Call button)
-│   │   ├── providers/             # Dynamic category/number list (dummy in Phase 1)
-│   │   └── models/                 # CallCategory (category name, phone number)
+│   │   ├── widgets/               # admin_message_card.dart (header + description + published time)
+│   │   ├── providers/             # Admin-posted message feed (dummy in Phase 1)
+│   │   └── models/                 # AdminMessage (header, description, publishedAt)
 │   │
 │   ├── auth/
 │   │   ├── screens/              # login_screen.dart, signup_screen.dart, otp_screen.dart,
-│   │   │                          # forgot_password_screen.dart, reset_password_screen.dart
+│   │   │                          # forgot_password_screen.dart, reset_password_screen.dart,
+│   │   │                          # splash_screen.dart (session restore on launch)
 │   │   ├── widgets/               # country_code_picker.dart, password_field.dart
-│   │   ├── providers/             # Riverpod providers (state) for this feature
-│   │   ├── models/                 # User, AuthState, otp_purpose_model.dart
-│   │   └── repository/            # Talks to backend API (mocked in Phase 1)
+│   │   ├── providers/             # auth_provider.dart (session state),
+│   │   │                          # username_availability_provider.dart (live check-username)
+│   │   ├── models/                 # user_model.dart, signup_payload_model.dart,
+│   │   │                          # otp_purpose_model.dart, otp_screen_args_model.dart,
+│   │   │                          # reset_password_args_model.dart
+│   │   └── repository/            # auth_repository.dart — real calls to the Laravel API
+│   │                              # per API_DOC_from_backend.md; swapped for a fake in tests
 │   │
 │   ├── trading/                   # Engine for the Market tab — scope cut to
 │   │   │                          # Futures/Options/Commodity, plus IPOs (removed then

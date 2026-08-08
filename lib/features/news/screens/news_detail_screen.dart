@@ -37,7 +37,8 @@ class NewsDetailScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0, vertical: 3.0),
                     decoration: BoxDecoration(
                       color: primaryColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4.0),
@@ -63,7 +64,8 @@ class NewsDetailScreen extends StatelessWidget {
                   const SizedBox(height: 10.0),
                   Row(
                     children: [
-                      Icon(Icons.access_time, size: 14.0, color: Colors.grey[600]),
+                      Icon(Icons.access_time,
+                          size: 14.0, color: Colors.grey[600]),
                       const SizedBox(width: 4.0),
                       Text(
                         _formatFormattedDate(news.publishedDate),

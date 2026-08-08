@@ -50,7 +50,8 @@ class IpoCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+        border: Border.all(
+            color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,7 +61,8 @@ class IpoCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   ipo.companyName,
-                  style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -73,7 +75,8 @@ class IpoCard extends StatelessWidget {
                 ),
                 child: Text(
                   ipo.status.label,
-                  style: theme.textTheme.labelSmall?.copyWith(color: statusColor),
+                  style:
+                      theme.textTheme.labelSmall?.copyWith(color: statusColor),
                 ),
               ),
             ],
@@ -86,7 +89,8 @@ class IpoCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'Open ${ipo.openDate}  ·  Close ${ipo.closeDate}  ·  Listing ${ipo.listingDate}',
-            style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(

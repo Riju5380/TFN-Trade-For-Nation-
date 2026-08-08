@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../auth/providers/auth_provider.dart';
 
 /// Top-level Profile screen reachable from the persistent top bar icon across all tabs.
 ///
-/// Displays user settings, account info, security settings, app preferences, and
-/// the temporary Phase 1 Auth preview section.
-class ProfileScreen extends StatelessWidget {
+/// Shows the logged-in user's account info and a Logout button. Real
+/// auth-gated routing (see `app_router.dart`'s `redirect`) means this screen
+/// is only ever reached while [authProvider] is authenticated.
+class ProfileScreen extends ConsumerWidget {
   /// Constructs a [ProfileScreen] widget.
   const ProfileScreen({super.key});
 
+  /// Logs the current session out; the router's `redirect` sends the app
+  /// back to `/login` once [authProvider]'s status flips.
+  Future<void> _onLogoutPressed(BuildContext context, WidgetRef ref) async {
+    await ref.read(authProvider.notifier).logout();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(authProvider).user;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Profile'),
@@ -18,58 +28,85 @@ class ProfileScreen extends StatelessWidget {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Profile Screen',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 32),
-
-            // TEMPORARY PHASE 1 DEBUG SECTION:
-            // Provides quick entry points to review Auth screens during Phase 1.
-            // Relocated from Home screen. Will be removed in Phase 2 when real auth-gated routing is implemented.
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
+            Center(
+              child: CircleAvatar(
+                radius: 36,
+                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                child: Icon(
+                  Icons.person,
+                  size: 36,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
                 ),
               ),
-              child: Column(
-                children: [
-                  const Text(
-                    '🛠️ Phase 1 Auth Preview',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Temporary entry points for reviewing Auth screen UI',
-                    style: TextStyle(fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => context.push('/login'),
-                        icon: const Icon(Icons.login),
-                        label: const Text('Login'),
-                      ),
-                      ElevatedButton.icon(
-                        onPressed: () => context.push('/signup'),
-                        icon: const Icon(Icons.person_add_outlined),
-                        label: const Text('Sign Up'),
-                      ),
-                    ],
-                  ),
-                ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              user?.name ?? 'Trader',
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+              textAlign: TextAlign.center,
+            ),
+            if (user != null)
+              Text(
+                '@${user.username}',
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+                textAlign: TextAlign.center,
+              ),
+            const SizedBox(height: 24),
+            if (user != null) ...[
+              _ProfileInfoRow(
+                  icon: Icons.email_outlined,
+                  label: 'Email',
+                  value: user.email),
+              _ProfileInfoRow(
+                  icon: Icons.phone_android_outlined,
+                  label: 'Phone',
+                  value: user.phoneNumber),
+              const SizedBox(height: 24),
+            ],
+            OutlinedButton.icon(
+              onPressed: () => _onLogoutPressed(context, ref),
+              icon: const Icon(Icons.logout),
+              label: const Text('Log Out'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                foregroundColor: Theme.of(context).colorScheme.error,
+                side: BorderSide(color: Theme.of(context).colorScheme.error),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// One row of account info (an icon, a label, and its value) on the Profile screen.
+class _ProfileInfoRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+
+  const _ProfileInfoRow(
+      {required this.icon, required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      child: Row(
+        children: [
+          Icon(icon,
+              size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Text(label,
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          const Spacer(),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ],
       ),
     );
   }

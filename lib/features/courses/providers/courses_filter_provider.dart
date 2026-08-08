@@ -33,7 +33,8 @@ class CourseFilterState {
   }) {
     return CourseFilterState(
       searchQuery: searchQuery ?? this.searchQuery,
-      selectedCategory: clearCategory ? null : (selectedCategory ?? this.selectedCategory),
+      selectedCategory:
+          clearCategory ? null : (selectedCategory ?? this.selectedCategory),
     );
   }
 }
@@ -69,7 +70,8 @@ class CourseFilterNotifier extends StateNotifier<CourseFilterState> {
 ///
 /// Shared across both Courses sub-tabs, so searching/filtering on one tab
 /// carries over to the other.
-final courseFilterProvider = StateNotifierProvider<CourseFilterNotifier, CourseFilterState>((ref) {
+final courseFilterProvider =
+    StateNotifierProvider<CourseFilterNotifier, CourseFilterState>((ref) {
   return CourseFilterNotifier();
 });
 
@@ -79,7 +81,8 @@ final courseFilterProvider = StateNotifierProvider<CourseFilterNotifier, CourseF
 /// sorts them alphabetically, matching how News derives its category chips.
 final courseCategoriesProvider = Provider<List<String>>((ref) {
   final courses = ref.watch(coursesProvider);
-  final categories = courses.map((course) => course.category).toSet().toList()..sort();
+  final categories = courses.map((course) => course.category).toSet().toList()
+    ..sort();
   return categories;
 });
 
@@ -89,7 +92,8 @@ List<Course> _applyFilter(List<Course> courses, CourseFilterState filter) {
   final query = filter.searchQuery.trim().toLowerCase();
 
   return courses.where((course) {
-    final matchesCategory = filter.selectedCategory == null || course.category == filter.selectedCategory;
+    final matchesCategory = filter.selectedCategory == null ||
+        course.category == filter.selectedCategory;
     final matchesSearch = query.isEmpty ||
         course.title.toLowerCase().contains(query) ||
         course.instructor.toLowerCase().contains(query);

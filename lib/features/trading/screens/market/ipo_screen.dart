@@ -34,14 +34,17 @@ class IpoScreen extends ConsumerWidget {
     final ipos = searchQuery.trim().isEmpty
         ? mockIpoListings
         : mockIpoListings
-            .where((ipo) => ipo.companyName.toLowerCase().contains(searchQuery.toLowerCase()))
+            .where((ipo) => ipo.companyName
+                .toLowerCase()
+                .contains(searchQuery.toLowerCase()))
             .toList();
 
     if (ipos.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
-          child: Text('No IPOs match "$searchQuery".', textAlign: TextAlign.center),
+          child: Text('No IPOs match "$searchQuery".',
+              textAlign: TextAlign.center),
         ),
       );
     }

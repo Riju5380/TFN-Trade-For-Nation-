@@ -157,14 +157,16 @@ class AppTheme {
             fontFamily: bodyFont,
             fontSize: 11,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            color:
+                selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 22,
-            color: selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
+            color:
+                selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
           );
         }),
       ),
@@ -179,7 +181,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: colorScheme.surfaceContainerLow,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radiusDefault),
           borderSide: BorderSide(color: colorScheme.outlineVariant),
@@ -192,7 +195,8 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusDefault),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
-        hintStyle: textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
+        hintStyle:
+            textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -202,7 +206,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(radiusDefault),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle:
+              textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -214,7 +219,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(radiusDefault),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          textStyle: textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          textStyle:
+              textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -232,7 +238,8 @@ class AppTheme {
         selectedColor: colorScheme.primary.withValues(alpha: 0.16),
         disabledColor: colorScheme.surfaceContainer,
         labelStyle: textTheme.labelMedium!,
-        secondaryLabelStyle: textTheme.labelMedium!.copyWith(color: colorScheme.primary),
+        secondaryLabelStyle:
+            textTheme.labelMedium!.copyWith(color: colorScheme.primary),
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusFull),

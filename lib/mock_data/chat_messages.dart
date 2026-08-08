@@ -18,13 +18,15 @@ final List<ChatMessage> mockChatMessages = [
   ChatMessage(
     id: 'chat_2',
     senderName: 'Rohit M.',
-    text: 'Just placed my first virtual trade on the Forex desk, USD/INR looking steady.',
+    text:
+        'Just placed my first virtual trade on the Forex desk, USD/INR looking steady.',
     timestamp: DateTime.now().subtract(const Duration(minutes: 30)),
   ),
   ChatMessage(
     id: 'chat_3',
     senderName: 'Priya S.',
-    text: 'The risk management course module on stop-loss orders was really helpful.',
+    text:
+        'The risk management course module on stop-loss orders was really helpful.',
     timestamp: DateTime.now().subtract(const Duration(minutes: 18)),
   ),
   ChatMessage(

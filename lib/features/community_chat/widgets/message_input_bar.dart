@@ -59,10 +59,12 @@ class _MessageInputBarState extends State<MessageInputBar> {
                     isDense: true,
                     hintText: 'Message the community...',
                     border: OutlineInputBorder(
-                      borderRadius: const BorderRadius.all(Radius.circular(20.0)),
+                      borderRadius:
+                          const BorderRadius.all(Radius.circular(20.0)),
                       borderSide: BorderSide(color: colorScheme.outlineVariant),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
                   ),
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _submit(),

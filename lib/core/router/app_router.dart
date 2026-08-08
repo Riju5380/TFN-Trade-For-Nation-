@@ -21,14 +21,18 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../widgets/coming_soon_screen.dart';
-import '../../features/auth/models/otp_purpose_model.dart';
+import '../../features/auth/models/otp_screen_args_model.dart';
+import '../../features/auth/models/reset_password_args_model.dart';
+import '../../features/auth/providers/auth_provider.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
+import '../../features/auth/screens/splash_screen.dart';
 import '../../features/community_chat/screens/chat_feed_screen.dart';
 import '../../features/courses/models/course_model.dart';
 import '../../features/courses/screens/certifications_screen.dart';
@@ -49,238 +53,301 @@ import '../../features/wallet/screens/wallet_screen.dart';
 /// Private navigator key for root navigator routes (top-level screens outside shell).
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
-/// Central [GoRouter] configuration instance for the TFN app.
-///
-/// Configures stateful shell branching for the 5 main bottom tabs and top-level
-/// routes for Auth (Login, Signup, OTP, Forgot Password, Reset Password), Wallet, and Profile.
-final GoRouter appRouter = GoRouter(
-  navigatorKey: _rootNavigatorKey,
-  initialLocation: '/home',
-  routes: <RouteBase>[
-    // Stateful shell route for the 5 bottom navigation tabs.
-    StatefulShellRoute.indexedStack(
-      builder: (BuildContext context, GoRouterState state, StatefulNavigationShell navigationShell) {
-        return MainShellScreen(navigationShell: navigationShell);
-      },
-      branches: <StatefulShellBranch>[
-        // Branch 0: Home tab
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/home',
-              builder: (BuildContext context, GoRouterState state) {
-                return const HomeScreen();
-              },
-            ),
-          ],
-        ),
+/// Routes reachable without being logged in.
+const _publicRoutes = [
+  '/splash',
+  '/login',
+  '/signup',
+  '/otp',
+  '/forgot-password',
+  '/reset-password'
+];
 
-        // Branch 1: Community Chat tab (bottom nav label: "Chat")
-        //
-        // Single global chat feed per REQUIREMENTS.md §3 — ChatFeedScreen has
-        // no own AppBar, since the shell's DynamicTopBar already renders above it.
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/community-chat',
-              builder: (BuildContext context, GoRouterState state) {
-                return const ChatFeedScreen();
-              },
-            ),
-          ],
-        ),
+/// Bridges Riverpod's [authProvider] to `go_router`'s `refreshListenable`,
+/// so a login/logout re-evaluates every route's `redirect` immediately
+/// instead of only on the next navigation attempt.
+class _GoRouterRefreshNotifier extends ChangeNotifier {
+  /// Constructs a [_GoRouterRefreshNotifier] that notifies on every
+  /// [authProvider] change.
+  _GoRouterRefreshNotifier(Ref ref) {
+    ref.listen(authProvider, (previous, next) {
+      if (previous?.status != next.status) notifyListeners();
+    });
+  }
+}
 
-        // Branch 2: Market tab
-        //
-        // Hosts MarketScreen — the internal search bar + pinned Orders/
-        // Portfolio buttons + swipeable Watchlist/Futures/Options/Commodity
-        // tab selector (REQUIREMENTS.md §2b). Equity, Forex, and IPOs were
-        // removed from scope (REQUIREMENTS.md §2's removal note).
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/market',
-              builder: (BuildContext context, GoRouterState state) {
-                return const MarketScreen();
-              },
-              routes: <RouteBase>[
-                GoRoute(
-                  path: 'detail',
-                  builder: (BuildContext context, GoRouterState state) {
-                    final instrument = state.extra as Instrument?;
-                    if (instrument == null) {
-                      return const Scaffold(
-                        body: Center(child: Text('Instrument details not found')),
-                      );
-                    }
-                    return InstrumentDetailScreen(instrument: instrument);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+/// Provider exposing the app's [GoRouter], gated on [authProvider]'s session
+/// state — see the `redirect` callback below.
+final routerProvider = Provider<GoRouter>((ref) {
+  return GoRouter(
+    navigatorKey: _rootNavigatorKey,
+    initialLocation: '/splash',
+    refreshListenable: _GoRouterRefreshNotifier(ref),
+    redirect: (BuildContext context, GoRouterState state) {
+      final authState = ref.read(authProvider);
+      final isPublicRoute = _publicRoutes.contains(state.matchedLocation);
 
-        // Branch 3: Courses tab
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/courses',
-              builder: (BuildContext context, GoRouterState state) {
-                return const CoursesScreen();
-              },
-              routes: <RouteBase>[
-                GoRoute(
-                  path: 'detail',
-                  builder: (BuildContext context, GoRouterState state) {
-                    final course = state.extra as Course?;
-                    if (course == null) {
-                      return const Scaffold(
-                        body: Center(child: Text('Course details not found')),
-                      );
-                    }
-                    return CourseDetailScreen(course: course);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
+      if (authState.status == AuthStatus.unknown) {
+        return state.matchedLocation == '/splash' ? null : '/splash';
+      }
+      // Status has resolved — never leave the app sitting on the splash
+      // screen once we know which way to send it.
+      if (state.matchedLocation == '/splash') {
+        return authState.status == AuthStatus.authenticated
+            ? '/home'
+            : '/login';
+      }
+      if (authState.status == AuthStatus.unauthenticated && !isPublicRoute) {
+        return '/login';
+      }
+      if (authState.status == AuthStatus.authenticated &&
+          (state.matchedLocation == '/login' ||
+              state.matchedLocation == '/signup')) {
+        return '/home';
+      }
+      return null;
+    },
+    routes: _routes,
+  );
+});
 
-        // Branch 4: News tab
-        StatefulShellBranch(
-          routes: <RouteBase>[
-            GoRoute(
-              path: '/news',
-              builder: (BuildContext context, GoRouterState state) {
-                return const NewsScreen();
-              },
-              routes: <RouteBase>[
-                GoRoute(
-                  path: 'detail',
-                  builder: (BuildContext context, GoRouterState state) {
-                    final news = state.extra as News?;
-                    if (news == null) {
-                      return const Scaffold(
-                        body: Center(child: Text('News details not found')),
-                      );
-                    }
-                    return NewsDetailScreen(news: news);
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ],
-    ),
+/// Route table for the TFN app — configures stateful shell branching for the
+/// 5 main bottom tabs and top-level routes for Auth (Login, Signup, OTP,
+/// Forgot Password, Reset Password), Wallet, and Profile.
+final List<RouteBase> _routes = <RouteBase>[
+  // Splash — shown only while restoring a persisted session on app launch.
+  GoRoute(
+    path: '/splash',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const SplashScreen();
+    },
+  ),
+  // Stateful shell route for the 5 bottom navigation tabs.
+  StatefulShellRoute.indexedStack(
+    builder: (BuildContext context, GoRouterState state,
+        StatefulNavigationShell navigationShell) {
+      return MainShellScreen(navigationShell: navigationShell);
+    },
+    branches: <StatefulShellBranch>[
+      // Branch 0: Home tab
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/home',
+            builder: (BuildContext context, GoRouterState state) {
+              return const HomeScreen();
+            },
+          ),
+        ],
+      ),
 
-    // Top-level Auth routes (outside shell)
-    GoRoute(
-      path: '/login',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const LoginScreen();
-      },
-    ),
-    GoRoute(
-      path: '/signup',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const SignupScreen();
-      },
-    ),
-    GoRoute(
-      path: '/otp',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        final purpose = state.extra as OtpPurpose? ?? OtpPurpose.signup;
-        return OtpScreen(purpose: purpose);
-      },
-    ),
-    GoRoute(
-      path: '/forgot-password',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ForgotPasswordScreen();
-      },
-    ),
-    GoRoute(
-      path: '/reset-password',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ResetPasswordScreen();
-      },
-    ),
+      // Branch 1: Community Chat tab (bottom nav label: "Chat")
+      //
+      // Single global chat feed per REQUIREMENTS.md §3 — ChatFeedScreen has
+      // no own AppBar, since the shell's DynamicTopBar already renders above it.
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/community-chat',
+            builder: (BuildContext context, GoRouterState state) {
+              return const ChatFeedScreen();
+            },
+          ),
+        ],
+      ),
 
-    // Top-level routes outside the shell navigation structure
-    GoRoute(
-      path: '/wallet',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const WalletScreen();
-      },
-    ),
-    GoRoute(
-      path: '/profile',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ProfileScreen();
-      },
-    ),
+      // Branch 2: Market tab
+      //
+      // Hosts MarketScreen — the internal search bar + pinned Orders/
+      // Portfolio buttons + swipeable Watchlist/Futures/Options/Commodity
+      // tab selector (REQUIREMENTS.md §2b). Equity, Forex, and IPOs were
+      // removed from scope (REQUIREMENTS.md §2's removal note).
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/market',
+            builder: (BuildContext context, GoRouterState state) {
+              return const MarketScreen();
+            },
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'detail',
+                builder: (BuildContext context, GoRouterState state) {
+                  final instrument = state.extra as Instrument?;
+                  if (instrument == null) {
+                    return const Scaffold(
+                      body: Center(child: Text('Instrument details not found')),
+                    );
+                  }
+                  return InstrumentDetailScreen(instrument: instrument);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
 
-    // Live Calls — now fully scoped per REQUIREMENTS.md §5a, no longer a
-    // ComingSoonScreen placeholder.
-    GoRoute(
-      path: '/live-calls',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const LiveCallsScreen();
-      },
-    ),
+      // Branch 3: Courses tab
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/courses',
+            builder: (BuildContext context, GoRouterState state) {
+              return const CoursesScreen();
+            },
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'detail',
+                builder: (BuildContext context, GoRouterState state) {
+                  final course = state.extra as Course?;
+                  if (course == null) {
+                    return const Scaffold(
+                      body: Center(child: Text('Course details not found')),
+                    );
+                  }
+                  return CourseDetailScreen(course: course);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
 
-    // Top-level placeholder routes pending requirements finalization after client discussion.
-    // Do not build out real features for these until product decisions are locked in.
-    //
-    // NOTE: IPOs no longer has a standalone route here — it's now the Market
-    // tab's IPOs sub-tab (REQUIREMENTS.md §2a/§2b), reached via
-    // marketTabRequestProvider (see Home's IPOs quick action).
-    // Market tab's pinned "Orders" button (REQUIREMENTS.md §2b). Whether
-    // this should combine Order Book + Position Book into one screen, or
-    // stay as two separate destinations, is an open question pending client
-    // confirmation — placeholder until that's resolved.
-    GoRoute(
-      path: '/orders',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Orders');
-      },
-    ),
-    // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b).
-    GoRoute(
-      path: '/portfolio',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Portfolio');
-      },
-    ),
-    // Certifications — now fully scoped, no longer a ComingSoonScreen
-    // placeholder. Lists every course whose certificate has been admin-approved.
-    GoRoute(
-      path: '/certifications',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const CertificationsScreen();
-      },
-    ),
-    // Notification inbox is not yet built — the top bar's Notification icon
-    // (all tabs except Market) opens this placeholder in the meantime.
-    GoRoute(
-      path: '/notifications',
-      parentNavigatorKey: _rootNavigatorKey,
-      builder: (BuildContext context, GoRouterState state) {
-        return const ComingSoonScreen(title: 'Notifications');
-      },
-    ),
-  ],
-);
+      // Branch 4: News tab
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/news',
+            builder: (BuildContext context, GoRouterState state) {
+              return const NewsScreen();
+            },
+            routes: <RouteBase>[
+              GoRoute(
+                path: 'detail',
+                builder: (BuildContext context, GoRouterState state) {
+                  final news = state.extra as News?;
+                  if (news == null) {
+                    return const Scaffold(
+                      body: Center(child: Text('News details not found')),
+                    );
+                  }
+                  return NewsDetailScreen(news: news);
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  // Top-level Auth routes (outside shell)
+  GoRoute(
+    path: '/login',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const LoginScreen();
+    },
+  ),
+  GoRoute(
+    path: '/signup',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const SignupScreen();
+    },
+  ),
+  GoRoute(
+    path: '/otp',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final args = state.extra as OtpScreenArgs;
+      return OtpScreen(args: args);
+    },
+  ),
+  GoRoute(
+    path: '/forgot-password',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ForgotPasswordScreen();
+    },
+  ),
+  GoRoute(
+    path: '/reset-password',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final args = state.extra as ResetPasswordArgs;
+      return ResetPasswordScreen(args: args);
+    },
+  ),
+
+  // Top-level routes outside the shell navigation structure
+  GoRoute(
+    path: '/wallet',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const WalletScreen();
+    },
+  ),
+  GoRoute(
+    path: '/profile',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ProfileScreen();
+    },
+  ),
+
+  // Live Calls — now fully scoped per REQUIREMENTS.md §5a, no longer a
+  // ComingSoonScreen placeholder.
+  GoRoute(
+    path: '/live-calls',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const LiveCallsScreen();
+    },
+  ),
+
+  // Top-level placeholder routes pending requirements finalization after client discussion.
+  // Do not build out real features for these until product decisions are locked in.
+  //
+  // NOTE: IPOs no longer has a standalone route here — it's now the Market
+  // tab's IPOs sub-tab (REQUIREMENTS.md §2a/§2b), reached via
+  // marketTabRequestProvider (see Home's IPOs quick action).
+  // Market tab's pinned "Orders" button (REQUIREMENTS.md §2b). Whether
+  // this should combine Order Book + Position Book into one screen, or
+  // stay as two separate destinations, is an open question pending client
+  // confirmation — placeholder until that's resolved.
+  GoRoute(
+    path: '/orders',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ComingSoonScreen(title: 'Orders');
+    },
+  ),
+  // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b).
+  GoRoute(
+    path: '/portfolio',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ComingSoonScreen(title: 'Portfolio');
+    },
+  ),
+  // Certifications — now fully scoped, no longer a ComingSoonScreen
+  // placeholder. Lists every course whose certificate has been admin-approved.
+  GoRoute(
+    path: '/certifications',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const CertificationsScreen();
+    },
+  ),
+  // Notification inbox is not yet built — the top bar's Notification icon
+  // (all tabs except Market) opens this placeholder in the meantime.
+  GoRoute(
+    path: '/notifications',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ComingSoonScreen(title: 'Notifications');
+    },
+  ),
+];

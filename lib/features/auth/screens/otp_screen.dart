@@ -1,36 +1,50 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/network/api_exception.dart';
 import '../models/otp_purpose_model.dart';
+import '../models/otp_screen_args_model.dart';
+import '../models/reset_password_args_model.dart';
+import '../providers/auth_provider.dart';
 
-/// OTP verification screen for confirming user registration or password reset (Phase 1 UI skeleton).
+/// OTP verification screen for confirming user registration or password reset.
 ///
-/// Accepts an optional [purpose] parameter ([OtpPurpose.signup] vs [OtpPurpose.passwordReset]).
-/// Branching after OTP verification:
-/// - Signup: navigates to main shell via `context.go('/home')`.
-/// - Password Reset: navigates to [ResetPasswordScreen] via `context.push('/reset-password')`.
-class OtpScreen extends StatefulWidget {
-  /// The authentication context for which OTP is being verified.
-  final OtpPurpose purpose;
+/// Branches on [args.purpose]:
+/// - Signup: calls `POST /register/verify-otp` for real
+///   (`API_DOC_from_backend.md` §5.3), which logs the user in — navigates to
+///   `/home` on success.
+/// - Password Reset: there's no separate "verify code" endpoint (§5.8 checks
+///   the code and sets the new password together), so this screen just
+///   carries the code forward to [ResetPasswordScreen] via `context.push`.
+class OtpScreen extends ConsumerStatefulWidget {
+  /// Navigation arguments — purpose, identifier, and (for signup) the
+  /// original signup payload, needed to resend a fresh code.
+  final OtpScreenArgs args;
 
   /// Constructs an [OtpScreen] widget.
-  const OtpScreen({
-    super.key,
-    this.purpose = OtpPurpose.signup,
-  });
+  const OtpScreen({super.key, required this.args});
 
   @override
-  State<OtpScreen> createState() => _OtpScreenState();
+  ConsumerState<OtpScreen> createState() => _OtpScreenState();
 }
 
-class _OtpScreenState extends State<OtpScreen> {
+class _OtpScreenState extends ConsumerState<OtpScreen> {
+  /// The backend generates 6-digit codes for both signup and password-reset
+  /// OTPs — see `API_DOC_from_backend.md` §3's example (`"482913"`).
+  static const _codeLength = 6;
+
   final List<TextEditingController> _controllers =
-      List.generate(4, (_) => TextEditingController());
-  final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
+      List.generate(_codeLength, (_) => TextEditingController());
+  final List<FocusNode> _focusNodes =
+      List.generate(_codeLength, (_) => FocusNode());
 
   int _resendSeconds = 30;
   Timer? _timer;
+  bool _isSubmitting = false;
+  bool _isResending = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -65,9 +79,38 @@ class _OtpScreenState extends State<OtpScreen> {
     });
   }
 
-  /// Resets and restarts the resend OTP countdown.
-  void _onResendOtpPressed() {
-    if (_resendSeconds == 0) {
+  String get _enteredCode => _controllers.map((c) => c.text).join();
+
+  /// Resends a fresh code. For signup, re-submits the original registration
+  /// (the doc's own recovery path for a dead code: "request a brand new
+  /// one" — see `API_DOC_from_backend.md` §5.3). For password reset, simply
+  /// calls `POST /forgot-password/otp` again (§5.7).
+  Future<void> _onResendOtpPressed() async {
+    if (_resendSeconds > 0 || _isResending) return;
+
+    final signupPayload = widget.args.signupPayload;
+    if (widget.args.purpose == OtpPurpose.signup && signupPayload == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Please sign up again to receive a new code.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isResending = true;
+      _errorMessage = null;
+    });
+
+    try {
+      if (widget.args.purpose == OtpPurpose.signup) {
+        await ref.read(authProvider.notifier).signUp(signupPayload!);
+      } else {
+        await ref
+            .read(authProvider.notifier)
+            .requestPasswordResetOtp(widget.args.identifier);
+      }
+      if (!mounted) return;
       _startResendCountdown();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -75,25 +118,57 @@ class _OtpScreenState extends State<OtpScreen> {
           duration: Duration(seconds: 2),
         ),
       );
+    } on ApiException catch (e) {
+      setState(() => _errorMessage = e.message);
+    } finally {
+      if (mounted) setState(() => _isResending = false);
     }
   }
 
   /// Handles OTP Verify button press.
   ///
-  /// PHASE 1 NOTE:
-  /// - If signup: executes [context.go('/home')] to enter app shell.
-  /// - If passwordReset: executes [context.push('/reset-password')] to set a new password.
-  /// Phase 2 will validate entered code against backend / default mock "1111".
-  void _onVerifyPressed() {
-    if (widget.purpose == OtpPurpose.signup) {
+  /// Signup: verifies the code for real and logs the user in.
+  /// Password Reset: nothing to verify yet — carries the code forward.
+  Future<void> _onVerifyPressed() async {
+    if (_isSubmitting) return;
+    final code = _enteredCode;
+    if (code.length != _codeLength) {
+      setState(() => _errorMessage = 'Enter all $_codeLength digits');
+      return;
+    }
+
+    if (widget.args.purpose != OtpPurpose.signup) {
+      context.push(
+        '/reset-password',
+        extra:
+            ResetPasswordArgs(identifier: widget.args.identifier, code: code),
+      );
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+      _errorMessage = null;
+    });
+
+    try {
+      await ref.read(authProvider.notifier).verifySignupOtp(
+            phoneNumber: widget.args.identifier,
+            code: code,
+          );
+      if (!mounted) return;
       context.go('/home');
-    } else {
-      context.push('/reset-password');
+    } on ApiException catch (e) {
+      setState(() => _errorMessage = e.firstErrorFor('code') ?? e.message);
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSignup = widget.args.purpose == OtpPurpose.signup;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Verify OTP'),
@@ -110,22 +185,26 @@ class _OtpScreenState extends State<OtpScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                widget.purpose == OtpPurpose.signup
-                    ? 'We sent a 4-digit code to your registered mobile number.'
-                    : 'Enter the 4-digit verification code to reset your password.',
+                isSignup
+                    ? 'We sent a 6-digit code to your registered mobile number.'
+                    : 'Enter the 6-digit verification code to reset your password.',
                 style: TextStyle(
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
+                  color: Theme.of(context)
+                      .textTheme
+                      .bodyMedium
+                      ?.color
+                      ?.withValues(alpha: 0.7),
                 ),
               ),
               const SizedBox(height: 32),
 
-              // 4 Digit Input Boxes
+              // 6 Digit Input Boxes
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(4, (index) {
+                children: List.generate(_codeLength, (index) {
                   return SizedBox(
-                    width: 56,
-                    height: 64,
+                    width: 44,
+                    height: 60,
                     child: TextField(
                       controller: _controllers[index],
                       focusNode: _focusNodes[index],
@@ -133,7 +212,7 @@ class _OtpScreenState extends State<OtpScreen> {
                       textAlign: TextAlign.center,
                       maxLength: 1,
                       style: const TextStyle(
-                        fontSize: 24,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
                       inputFormatters: [
@@ -141,24 +220,45 @@ class _OtpScreenState extends State<OtpScreen> {
                       ],
                       decoration: const InputDecoration(
                         counterText: '',
+                        // Default OutlineInputBorder content padding eats
+                        // most of a 44px-wide box, pushing the digit off to
+                        // one side — isDense + zero padding lets it center
+                        // in the box regardless of how narrow it is.
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(vertical: 12),
                         border: OutlineInputBorder(),
                       ),
                       onChanged: (value) {
-                        if (value.isNotEmpty && index < 3) {
-                          FocusScope.of(context).requestFocus(_focusNodes[index + 1]);
+                        if (value.isNotEmpty && index < _codeLength - 1) {
+                          FocusScope.of(context)
+                              .requestFocus(_focusNodes[index + 1]);
                         } else if (value.isEmpty && index > 0) {
-                          FocusScope.of(context).requestFocus(_focusNodes[index - 1]);
+                          FocusScope.of(context)
+                              .requestFocus(_focusNodes[index - 1]);
                         }
                       },
                     ),
                   );
                 }),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
+
+              if (_errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16.0),
+                  child: Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                        color: Colors.red,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
 
               // Verify Button
               ElevatedButton(
-                onPressed: _onVerifyPressed,
+                onPressed: _isSubmitting ? null : _onVerifyPressed,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -167,10 +267,18 @@ class _OtpScreenState extends State<OtpScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text(
-                  'Verify OTP',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text(
+                        'Verify OTP',
+                        style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
               ),
               const SizedBox(height: 24),
 
@@ -189,9 +297,9 @@ class _OtpScreenState extends State<OtpScreen> {
                     )
                   else
                     GestureDetector(
-                      onTap: _onResendOtpPressed,
+                      onTap: _isResending ? null : _onResendOtpPressed,
                       child: Text(
-                        'Resend OTP',
+                        _isResending ? 'Sending…' : 'Resend OTP',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Theme.of(context).colorScheme.primary,

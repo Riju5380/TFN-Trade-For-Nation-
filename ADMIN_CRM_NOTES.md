@@ -58,14 +58,16 @@ new.xlsx`), "CRM Admin" rows for each module.
 - IPOs are in scope as a Market segment (see `REQUIREMENTS.md` §2a)
 
 ## 6. Live Calls
-- Admin dashboard lets admin add/edit business phone numbers under dynamic
-  categories (Intraday, Short Term, Mid Term, Long Term, Forex, Commodity,
-  Options, etc.) — categories and numbers are both admin-editable, not
-  hardcoded
+- Admin dashboard lets admin post messages to the Live Calls feed — a short
+  header (title) plus a small description each time (previously scoped as
+  admin-managed phone-number categories with a "Call" button; the client
+  changed the plan, so the phone-dial approach is no longer part of this
+  feature)
+- Each message shows the time it was published, in newest-first order
 - Admin controls the access condition: available to users with an active
   course purchase, or who've recharged their virtual wallet (exact
   threshold still unclear — flagged as an open question in
-  `REQUIREMENTS.md` §5a / Open Questions #7)
+  `REQUIREMENTS.md` §5a / Open Questions #5)
 
 ---
 

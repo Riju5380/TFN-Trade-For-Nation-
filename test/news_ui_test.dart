@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/news/screens/news_screen.dart';
+import 'helpers/fake_auth.dart';
 
 /// Automated widget test for Phase 1 News tab UI with search and dynamic category filtering.
 void main() {
@@ -10,8 +11,9 @@ void main() {
       'News feed list, search bar, dynamic category chips, composed filtering, and detail view test',
       (WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: TfnApp(),
+      ProviderScope(
+        overrides: loggedInAuthOverrides(),
+        child: const TfnApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -39,7 +41,8 @@ void main() {
 
     // Forex news headline should be visible; RBI headline should NOT be visible
     expect(
-      find.text('USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
+      find.text(
+          'USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
       findsOneWidget,
     );
     expect(headline1Finder, findsNothing);
@@ -50,14 +53,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
+      find.text(
+          'USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
       findsOneWidget,
     );
 
     // Enter non-matching search text "Gold" while Forex chip is selected
     await tester.enterText(find.byType(TextField), 'Gold');
     await tester.pumpAndSettle();
-    expect(find.text('No news items match your search or filter.'), findsOneWidget);
+    expect(find.text('No news items match your search or filter.'),
+        findsOneWidget);
 
     // 6. Reset search via clear button
     final clearButtonFinder = find.byIcon(Icons.clear);
@@ -67,7 +72,8 @@ void main() {
 
     // Forex news should reappear
     expect(
-      find.text('USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
+      find.text(
+          'USD/INR Forex Outlook: Rupee Holds Firm Ahead of US Fed Rate Decision'),
       findsOneWidget,
     );
 

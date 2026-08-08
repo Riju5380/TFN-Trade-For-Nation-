@@ -25,7 +25,8 @@ class CommodityScreen extends ConsumerWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
-          child: Text('No commodities match "$searchQuery".', textAlign: TextAlign.center),
+          child: Text('No commodities match "$searchQuery".',
+              textAlign: TextAlign.center),
         ),
       );
     }

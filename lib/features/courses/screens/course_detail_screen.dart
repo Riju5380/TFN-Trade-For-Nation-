@@ -25,7 +25,8 @@ class CourseDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final courses = ref.watch(coursesProvider);
-    final liveCourse = courses.firstWhere((c) => c.id == course.id, orElse: () => course);
+    final liveCourse =
+        courses.firstWhere((c) => c.id == course.id, orElse: () => course);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -41,7 +42,8 @@ class CourseDetailScreen extends ConsumerWidget {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: theme.colorScheme.surfaceContainerHigh,
-                  child: Icon(Icons.broken_image, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                  child: Icon(Icons.broken_image,
+                      size: 48, color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -51,57 +53,65 @@ class CourseDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0, vertical: 3.0),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(4.0),
                     ),
                     child: Text(
                       liveCourse.category,
-                      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary),
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: theme.colorScheme.primary),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(liveCourse.title, style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 4),
-                  Text('by ${liveCourse.instructor}', style: theme.textTheme.bodyMedium),
+                  Text('by ${liveCourse.instructor}',
+                      style: theme.textTheme.bodyMedium),
                   const SizedBox(height: 8),
-                  RatingStars(rating: liveCourse.rating, reviewCount: liveCourse.reviewCount),
+                  RatingStars(
+                      rating: liveCourse.rating,
+                      reviewCount: liveCourse.reviewCount),
                   const Divider(height: 32),
-                  Text(liveCourse.description, style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+                  Text(liveCourse.description,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
                   const SizedBox(height: 24),
-
                   if (liveCourse.isPurchased && liveCourse.isCompleted) ...[
                     CertificateCard(
                       approved: liveCourse.certificateApproved,
-                      onToggleDemoApproval: () =>
-                          ref.read(coursesProvider.notifier).toggleCertificateApproval(liveCourse.id),
+                      onToggleDemoApproval: () => ref
+                          .read(coursesProvider.notifier)
+                          .toggleCertificateApproval(liveCourse.id),
                     ),
                     const SizedBox(height: 24),
                   ],
-
-                  _SectionHeader(title: 'Modules (${liveCourse.modules.length})'),
+                  _SectionHeader(
+                      title: 'Modules (${liveCourse.modules.length})'),
                   ...liveCourse.modules.map(
                     (module) => ModuleTile(
                       module: module,
                       onToggle: liveCourse.isPurchased
-                          ? () => ref.read(coursesProvider.notifier).toggleModuleCompletion(liveCourse.id, module.id)
+                          ? () => ref
+                              .read(coursesProvider.notifier)
+                              .toggleModuleCompletion(liveCourse.id, module.id)
                           : null,
                     ),
                   ),
                   const SizedBox(height: 16),
-
                   _SectionHeader(title: 'Exams (${liveCourse.exams.length})'),
                   ...liveCourse.exams.map(
                     (exam) => ListTile(
-                      leading: Icon(exam.passed ? Icons.check_circle_rounded : Icons.quiz_outlined),
+                      leading: Icon(exam.passed
+                          ? Icons.check_circle_rounded
+                          : Icons.quiz_outlined),
                       title: Text(exam.title),
                       subtitle: Text('${exam.questionCount} questions'),
                       trailing: exam.passed ? const Text('Passed') : null,
                     ),
                   ),
                   const SizedBox(height: 16),
-
                   if (liveCourse.reviews.isNotEmpty) ...[
                     const _SectionHeader(title: 'Ratings & Reviews'),
                     ...liveCourse.reviews.map(
@@ -125,8 +135,11 @@ class CourseDetailScreen extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: FilledButton(
-                  onPressed: () => ref.read(coursesProvider.notifier).purchaseCourse(liveCourse.id),
-                  child: Text('Buy Course — ₹${liveCourse.price.toStringAsFixed(0)}'),
+                  onPressed: () => ref
+                      .read(coursesProvider.notifier)
+                      .purchaseCourse(liveCourse.id),
+                  child: Text(
+                      'Buy Course — ₹${liveCourse.price.toStringAsFixed(0)}'),
                 ),
               ),
             ),

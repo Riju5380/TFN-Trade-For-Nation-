@@ -170,7 +170,8 @@ class Course {
   }
 
   /// Whether every module in the course has been completed.
-  bool get isCompleted => modules.isNotEmpty && modules.every((m) => m.completed);
+  bool get isCompleted =>
+      modules.isNotEmpty && modules.every((m) => m.completed);
 
   /// Returns a copy of this course with the given fields replaced.
   Course copyWith({

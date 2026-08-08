@@ -42,7 +42,8 @@ class InstrumentListItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isWatchlisted = ref.watch(watchlistProvider).contains(instrument.symbol);
+    final isWatchlisted =
+        ref.watch(watchlistProvider).contains(instrument.symbol);
     final isPositive = instrument.isPositive;
     final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
     final changeSign = isPositive ? '+' : '';
@@ -57,18 +58,27 @@ class InstrumentListItem extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(4, 10, 14, 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+            border: Border.all(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
           ),
           child: Row(
             children: [
               IconButton(
                 icon: Icon(
-                  isWatchlisted ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: isWatchlisted ? colorScheme.primary : colorScheme.onSurfaceVariant,
+                  isWatchlisted
+                      ? Icons.star_rounded
+                      : Icons.star_border_rounded,
+                  color: isWatchlisted
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
                 ),
-                tooltip: isWatchlisted ? 'Remove from watchlist' : 'Add to watchlist',
+                tooltip: isWatchlisted
+                    ? 'Remove from watchlist'
+                    : 'Add to watchlist',
                 visualDensity: VisualDensity.compact,
-                onPressed: () => ref.read(watchlistProvider.notifier).toggle(instrument.symbol),
+                onPressed: () => ref
+                    .read(watchlistProvider.notifier)
+                    .toggle(instrument.symbol),
               ),
               Expanded(
                 child: Column(
@@ -88,14 +98,16 @@ class InstrumentListItem extends ConsumerWidget {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
                             color: colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             instrument.segment.label,
-                            style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.primary),
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: colorScheme.primary),
                           ),
                         ),
                       ],
@@ -123,7 +135,8 @@ class InstrumentListItem extends ConsumerWidget {
                   const SizedBox(height: 2),
                   Text(
                     '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
-                    style: theme.textTheme.labelSmall?.copyWith(color: changeColor),
+                    style: theme.textTheme.labelSmall
+                        ?.copyWith(color: changeColor),
                   ),
                 ],
               ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
+import 'helpers/fake_auth.dart';
 
 /// Automated widget test for the Phase 1 Market tab: the Watchlist/Futures/
 /// Options/IPOs/Commodity sub-tabs, shared search bar, watchlist star
@@ -13,8 +14,9 @@ void main() {
     'Market tab sub-tabs, search, watchlist toggle, order flow, and IPO apply flow all work',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        const ProviderScope(
-          child: TfnApp(),
+        ProviderScope(
+          overrides: loggedInAuthOverrides(),
+          child: const TfnApp(),
         ),
       );
       await tester.pumpAndSettle();
@@ -45,7 +47,8 @@ void main() {
 
       // 4. Star an instrument to add it to the watchlist, then verify it
       // shows up under the Watchlist sub-tab.
-      final relianceCard = find.widgetWithText(InstrumentListItem, 'RELIANCE24DECFUT');
+      final relianceCard =
+          find.widgetWithText(InstrumentListItem, 'RELIANCE24DECFUT');
       final starIcon = find.descendant(
         of: relianceCard,
         matching: find.byIcon(Icons.star_border_rounded),
@@ -64,7 +67,8 @@ void main() {
       // 5. Tap the instrument (not the star) to open its detail screen.
       await tester.tap(find.text('RELIANCE24DECFUT'));
       await tester.pumpAndSettle();
-      expect(find.text('Reliance Industries Futures — Dec Expiry'), findsOneWidget);
+      expect(find.text('Reliance Industries Futures — Dec Expiry'),
+          findsOneWidget);
       expect(find.text('High'), findsOneWidget);
       expect(find.text('(TradingView integration — Phase 5)'), findsOneWidget);
 
@@ -107,13 +111,15 @@ void main() {
       await tester.ensureVisible(find.text('IPOs'));
       await tester.tap(find.text('IPOs'));
       await tester.pumpAndSettle();
-      expect(find.text('Northgate Renewables Ltd.'), findsOneWidget); // status: open
+      expect(find.text('Northgate Renewables Ltd.'),
+          findsOneWidget); // status: open
 
       // Only the open IPO's "Apply" button is enabled — tap it.
       await tester.tap(find.widgetWithText(OutlinedButton, 'Apply'));
       await tester.pumpAndSettle();
       expect(find.text('Lots'), findsOneWidget);
-      await tester.tap(find.widgetWithText(ElevatedButton, 'SUBMIT APPLICATION'));
+      await tester
+          .tap(find.widgetWithText(ElevatedButton, 'SUBMIT APPLICATION'));
       await tester.pumpAndSettle();
       expect(find.text('Application Submitted (Demo)'), findsOneWidget);
       await tester.tap(find.text('OK'));
@@ -126,7 +132,8 @@ void main() {
         find.byType(ListView),
         const Offset(0, -150),
       );
-      expect(find.text('Sundari Textiles Ltd.'), findsOneWidget); // status: upcoming
+      expect(find.text('Sundari Textiles Ltd.'),
+          findsOneWidget); // status: upcoming
 
       // 11. Commodity sub-tab.
       await tester.ensureVisible(find.text('Commodity'));

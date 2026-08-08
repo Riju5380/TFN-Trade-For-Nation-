@@ -40,7 +40,8 @@ class CourseCard extends StatelessWidget {
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => Container(
                   color: theme.colorScheme.surfaceContainerHigh,
-                  child: Icon(Icons.broken_image, size: 48, color: theme.colorScheme.onSurfaceVariant),
+                  child: Icon(Icons.broken_image,
+                      size: 48, color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
             ),
@@ -50,14 +51,16 @@ class CourseCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8.0, vertical: 3.0),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(4.0),
                     ),
                     child: Text(
                       course.category,
-                      style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary),
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: theme.colorScheme.primary),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -65,7 +68,10 @@ class CourseCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(course.instructor, style: theme.textTheme.bodySmall),
                   const SizedBox(height: 8),
-                  if (course.isPurchased) _buildProgressRow(context) else _buildPriceRow(context),
+                  if (course.isPurchased)
+                    _buildProgressRow(context)
+                  else
+                    _buildPriceRow(context),
                 ],
               ),
             ),
@@ -106,7 +112,8 @@ class CourseCard extends StatelessWidget {
           child: LinearProgressIndicator(value: progress / 100, minHeight: 6),
         ),
         const SizedBox(height: 4),
-        Text('${progress.toStringAsFixed(0)}% complete', style: theme.textTheme.bodySmall),
+        Text('${progress.toStringAsFixed(0)}% complete',
+            style: theme.textTheme.bodySmall),
       ],
     );
   }

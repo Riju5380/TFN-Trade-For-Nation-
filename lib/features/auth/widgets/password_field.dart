@@ -53,7 +53,9 @@ class _PasswordFieldState extends State<PasswordField> {
         border: const OutlineInputBorder(),
         suffixIcon: IconButton(
           icon: Icon(
-            _obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+            _obscureText
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
           ),
           tooltip: _obscureText ? 'Show password' : 'Hide password',
           onPressed: _toggleVisibility,

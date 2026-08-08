@@ -30,7 +30,8 @@ enum ChatAccess {
 /// in the app yet, so Phase 1 models this as a plain toggle defaulting to
 /// [ChatAccess.locked]. This lets [ChatFeedScreen] demonstrate all three
 /// states without real backend data.
-final chatAccessProvider = StateProvider<ChatAccess>((ref) => ChatAccess.locked);
+final chatAccessProvider =
+    StateProvider<ChatAccess>((ref) => ChatAccess.locked);
 
 /// Holds the global chat feed's messages.
 ///
@@ -58,6 +59,7 @@ class ChatMessagesNotifier extends StateNotifier<List<ChatMessage>> {
 }
 
 /// Provider exposing the global Community Chat feed and its post action.
-final chatMessagesProvider = StateNotifierProvider<ChatMessagesNotifier, List<ChatMessage>>((ref) {
+final chatMessagesProvider =
+    StateNotifierProvider<ChatMessagesNotifier, List<ChatMessage>>((ref) {
   return ChatMessagesNotifier();
 });

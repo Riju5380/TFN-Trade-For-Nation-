@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'helpers/fake_auth.dart';
 
 /// Automated widget test for the Phase 1 shell navigation skeleton.
 ///
@@ -12,18 +13,22 @@ import 'package:tfn/app.dart';
 void main() {
   testWidgets('Shell navigation tab switching and top bar routing test',
       (WidgetTester tester) async {
-    // Build TfnApp inside ProviderScope
+    // Build TfnApp inside ProviderScope, already logged in so it lands on
+    // the shell (Home) instead of the /login gate.
     await tester.pumpWidget(
-      const ProviderScope(
-        child: TfnApp(),
+      ProviderScope(
+        overrides: loggedInAuthOverrides(),
+        child: const TfnApp(),
       ),
     );
     await tester.pumpAndSettle();
 
     // 1. Verify initial tab is Home Screen, with Notification (not Wallet) in the top bar.
-    // Greeting varies with time of day, so match any of the 4 possible greetings.
+    // Greeting varies with time of day, so match any of the 4 possible
+    // greetings; the name comes from the logged-in fake user (helpers/fake_auth.dart).
     expect(
-      find.textContaining(RegExp(r'^Good (morning|afternoon|evening|night), Trader 👋🏻$')),
+      find.textContaining(RegExp(
+          r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$')),
       findsOneWidget,
     );
     expect(find.byTooltip('Notifications'), findsOneWidget);
@@ -53,7 +58,8 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
     await tester.pumpAndSettle();
     expect(
-      find.text('RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
+      find.text(
+          'RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
       findsOneWidget,
     );
 
@@ -71,6 +77,7 @@ void main() {
     // 7. Profile is present on every tab, including Market.
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Profile Screen'), findsOneWidget);
+    expect(find.text('Priya Singh'), findsOneWidget);
+    expect(find.text('Log Out'), findsOneWidget);
   });
 }

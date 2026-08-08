@@ -176,6 +176,7 @@ class OrderEntryNotifier extends StateNotifier<OrderEntryState> {
 
 /// Riverpod provider for managing order entry UI state in trading forms.
 final orderEntryProvider =
-    StateNotifierProvider.autoDispose<OrderEntryNotifier, OrderEntryState>((ref) {
+    StateNotifierProvider.autoDispose<OrderEntryNotifier, OrderEntryState>(
+        (ref) {
   return OrderEntryNotifier();
 });

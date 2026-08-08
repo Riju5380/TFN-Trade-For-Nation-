@@ -2,70 +2,151 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'helpers/fake_auth.dart';
 
-/// Automated widget test for Phase 1 Authentication screens UI.
+/// Matches Home's time-of-day-dependent greeting, used here just to confirm
+/// the app landed on Home after a successful login/signup. The name comes
+/// from the logged-in fake user — see helpers/fake_auth.dart.
+final _homeGreeting = find.textContaining(
+    RegExp(r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$'));
+
 void main() {
-  testWidgets('Auth screens rendering and navigation preview test',
+  testWidgets(
+      'Unauthenticated app launch lands on Login, and requires Terms acceptance to submit',
       (WidgetTester tester) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: TfnApp(),
+      ProviderScope(
+        overrides: loggedOutAuthOverrides(),
+        child: const TfnApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    // 1. Navigate to Profile screen via persistent top bar icon
-    await tester.tap(find.byTooltip('Profile'));
-    await tester.pumpAndSettle();
-    expect(find.text('🛠️ Phase 1 Auth Preview'), findsOneWidget);
+    // With no persisted session, the router's redirect sends the app
+    // straight to /login — no more Phase 1 Profile-screen shortcut.
+    expect(find.text('Welcome Back'), findsOneWidget);
 
-    // 2. Open Login Screen from Profile screen preview section
-    await tester.tap(find.text('Login'));
+    final textFields = find.byType(TextField);
+    await tester.enterText(textFields.at(0), 'raj@example.com');
+    await tester.enterText(textFields.at(1), 'Password123!');
+
+    // Login is gated on the Terms & Conditions checkbox (client-side only —
+    // /login has no such field).
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log In'));
+    await tester.pumpAndSettle();
+    expect(find.text('You must accept the Terms & Conditions to continue'),
+        findsOneWidget);
+
+    await tester.tap(find.byType(Checkbox).at(1));
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Log In'));
+    await tester.pumpAndSettle();
+
+    expect(_homeGreeting, findsOneWidget);
+  });
+
+  testWidgets('Forgot password -> OTP -> Reset password flow returns to Login',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: loggedOutAuthOverrides(),
+        child: const TfnApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Welcome Back'), findsOneWidget);
-    expect(find.text('Email Address'), findsOneWidget);
 
-    // 3. Switch login method to Phone
-    await tester.tap(find.text('Phone'));
-    await tester.pumpAndSettle();
-    expect(find.text('+91'), findsOneWidget);
-    expect(find.text('Phone Number'), findsOneWidget);
-
-    // 4. Open Forgot Password from Login
+    // 1. Open Forgot Password from Login
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
     expect(find.text('Reset your Password'), findsOneWidget);
 
-    // 5. Submit Forgot Password request -> navigates to OTP screen with OtpPurpose.passwordReset
+    // 2. Submit Forgot Password request -> calls POST /forgot-password/otp
+    //    (faked) -> navigates to OTP screen with OtpPurpose.passwordReset
+    await tester.enterText(find.byType(TextField).first, 'raj@example.com');
     await tester.tap(find.text('Send Reset Request'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.text('Enter Verification Code'), findsOneWidget);
 
-    // 6. Verify OTP for password reset -> navigates to ResetPasswordScreen
+    // 3. Enter a code and Verify -> there's no separate verify-code
+    //    endpoint for password reset, so this just forwards to Reset Password.
+    final otpBoxes = find.byType(TextField);
+    for (var i = 0; i < 6; i++) {
+      await tester.enterText(otpBoxes.at(i), '${i + 1}');
+    }
     await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     expect(find.text('Create New Password'), findsOneWidget);
 
-    // 7. Test Empty Password Validation
+    // 4. Empty password validation
     await tester.tap(find.widgetWithText(ElevatedButton, 'Reset Password'));
     await tester.pumpAndSettle();
     expect(find.text('Password cannot be empty'), findsOneWidget);
 
-    // 8. Test Mismatched Password Validation
+    // 5. Mismatched password validation
     await tester.enterText(find.byType(TextField).first, 'Password123');
     await tester.enterText(find.byType(TextField).last, 'Password321');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Reset Password'));
     await tester.pumpAndSettle();
     expect(find.text('Passwords do not match'), findsOneWidget);
 
-    // 9. Enter Matching Passwords and Submit -> Navigates to Login with SnackBar
+    // 6. Matching passwords -> calls POST /forgot-password/reset (faked,
+    //    succeeds) -> back to Login with a confirmation SnackBar. Per the
+    //    API doc, the user is NOT auto-logged-in after a reset.
     await tester.enterText(find.byType(TextField).last, 'Password123');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Reset Password'));
     await tester.pumpAndSettle();
 
     expect(find.text('Welcome Back'), findsOneWidget);
-    expect(find.text('Password reset successful. Please log in.'), findsOneWidget);
+    expect(
+        find.text('Password reset successful. Please log in.'), findsOneWidget);
+  });
+
+  testWidgets('Signup -> OTP verify logs the user in and lands on Home',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: loggedOutAuthOverrides(),
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create your TFN Account'), findsOneWidget);
+
+    // Fields in build order: phone, email, full name, username, password,
+    // confirm password.
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '9876543210');
+    await tester.enterText(fields.at(1), 'raj@example.com');
+    await tester.enterText(fields.at(2), 'Raj Patel');
+    await tester.enterText(
+        fields.at(3), 'raj_patel'); // doesn't contain "taken" -> available
+    await tester.enterText(fields.at(4), 'Password123!');
+    await tester.enterText(fields.at(5), 'Password123!');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+
+    // POST /register (faked, succeeds) -> navigates to OTP screen for signup.
+    final signUpButton = find.widgetWithText(ElevatedButton, 'Sign Up');
+    await tester.ensureVisible(signUpButton);
+    await tester.tap(signUpButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter Verification Code'), findsOneWidget);
+    expect(
+        find.text('We sent a 6-digit code to your registered mobile number.'),
+        findsOneWidget);
+
+    // POST /register/verify-otp (faked, succeeds) -> this logs the user in
+    // for real, so the router sends the app straight to Home.
+    final otpBoxes = find.byType(TextField);
+    for (var i = 0; i < 6; i++) {
+      await tester.enterText(otpBoxes.at(i), '${i + 1}');
+    }
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
+    await tester.pumpAndSettle();
+
+    expect(_homeGreeting, findsOneWidget);
   });
 }

@@ -21,7 +21,8 @@ class _IpoApplySheetState extends State<IpoApplySheet> {
   int _lots = 1;
 
   /// Estimated application amount at the price band's upper bound.
-  double get _estimatedAmount => widget.ipo.priceBandMax * widget.ipo.lotSize * _lots;
+  double get _estimatedAmount =>
+      widget.ipo.priceBandMax * widget.ipo.lotSize * _lots;
 
   /// Increments the number of lots applied for.
   void _incrementLots() => setState(() => _lots++);
@@ -62,7 +63,8 @@ class _IpoApplySheetState extends State<IpoApplySheet> {
     final colorScheme = theme.colorScheme;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20.0),
@@ -111,12 +113,14 @@ class _IpoApplySheetState extends State<IpoApplySheet> {
               Text(
                 'Estimated amount: ₹${_estimatedAmount.toStringAsFixed(0)} '
                 '(${_lots * widget.ipo.lotSize} shares at upper price band)',
-                style: theme.textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
               ElevatedButton(
                 onPressed: _onSubmit,
-                style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
+                style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16)),
                 child: const Text('SUBMIT APPLICATION'),
               ),
             ],

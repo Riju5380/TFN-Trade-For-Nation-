@@ -28,13 +28,16 @@ class OrderSheet extends ConsumerStatefulWidget {
 }
 
 class _OrderSheetState extends ConsumerState<OrderSheet> {
-  final TextEditingController _quantityController = TextEditingController(text: '1');
+  final TextEditingController _quantityController =
+      TextEditingController(text: '1');
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(orderEntryProvider.notifier).initialize(widget.instrument, widget.initialIsBuy);
+      ref
+          .read(orderEntryProvider.notifier)
+          .initialize(widget.instrument, widget.initialIsBuy);
     });
   }
 
@@ -79,7 +82,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final primaryColor = state.isBuy ? colorScheme.primary : colorScheme.error;
-    final onPrimaryColor = state.isBuy ? colorScheme.onPrimary : colorScheme.onError;
+    final onPrimaryColor =
+        state.isBuy ? colorScheme.onPrimary : colorScheme.onError;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -113,7 +117,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       children: [
                         Text(
                           widget.instrument.symbol,
-                          style: theme.textTheme.titleMedium?.copyWith(fontFamily: 'JetBrainsMono'),
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontFamily: 'JetBrainsMono'),
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
@@ -152,18 +157,24 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                 ],
                 selected: {state.isBuy},
                 onSelectionChanged: (Set<bool> selection) {
-                  ref.read(orderEntryProvider.notifier).setBuySell(selection.first);
+                  ref
+                      .read(orderEntryProvider.notifier)
+                      .setBuySell(selection.first);
                 },
                 style: ButtonStyle(
                   backgroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return state.isBuy ? colorScheme.primary : colorScheme.error;
+                      return state.isBuy
+                          ? colorScheme.primary
+                          : colorScheme.error;
                     }
                     return null;
                   }),
                   foregroundColor: WidgetStateProperty.resolveWith((states) {
                     if (states.contains(WidgetState.selected)) {
-                      return state.isBuy ? colorScheme.onPrimary : colorScheme.onError;
+                      return state.isBuy
+                          ? colorScheme.onPrimary
+                          : colorScheme.onError;
                     }
                     return null;
                   }),
@@ -181,14 +192,18 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                     label: const Text('Intraday (MIS)'),
                     selected: state.productType == ProductType.intraday,
                     onSelected: (_) {
-                      ref.read(orderEntryProvider.notifier).setProductType(ProductType.intraday);
+                      ref
+                          .read(orderEntryProvider.notifier)
+                          .setProductType(ProductType.intraday);
                     },
                   ),
                   ChoiceChip(
                     label: const Text('Delivery (CNC)'),
                     selected: state.productType == ProductType.delivery,
                     onSelected: (_) {
-                      ref.read(orderEntryProvider.notifier).setProductType(ProductType.delivery);
+                      ref
+                          .read(orderEntryProvider.notifier)
+                          .setProductType(ProductType.delivery);
                     },
                   ),
                 ],
@@ -200,7 +215,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Order Type',
                   border: OutlineInputBorder(),
-                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  contentPadding:
+                      EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<OrderType>(
@@ -234,7 +250,9 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                     ],
                     onChanged: (OrderType? newType) {
                       if (newType != null) {
-                        ref.read(orderEntryProvider.notifier).setOrderType(newType);
+                        ref
+                            .read(orderEntryProvider.notifier)
+                            .setOrderType(newType);
                       }
                     },
                   ),
@@ -290,7 +308,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                   children: [
                     Expanded(
                       child: TextFormField(
-                        initialValue: (widget.instrument.price * (state.isBuy ? 1.02 : 0.98))
+                        initialValue: (widget.instrument.price *
+                                (state.isBuy ? 1.02 : 0.98))
                             .toStringAsFixed(2),
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
@@ -302,7 +321,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: TextFormField(
-                        initialValue: (widget.instrument.price * (state.isBuy ? 0.98 : 1.02))
+                        initialValue: (widget.instrument.price *
+                                (state.isBuy ? 0.98 : 1.02))
                             .toStringAsFixed(2),
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
@@ -327,10 +347,13 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       Checkbox(
                         value: state.isGtt,
                         onChanged: (val) {
-                          ref.read(orderEntryProvider.notifier).toggleGtt(val ?? false);
+                          ref
+                              .read(orderEntryProvider.notifier)
+                              .toggleGtt(val ?? false);
                         },
                       ),
-                      Text('GTT (Good Till Triggered)', style: theme.textTheme.bodyMedium),
+                      Text('GTT (Good Till Triggered)',
+                          style: theme.textTheme.bodyMedium),
                     ],
                   ),
                   Row(
@@ -339,10 +362,13 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       Checkbox(
                         value: state.isAmo,
                         onChanged: (val) {
-                          ref.read(orderEntryProvider.notifier).toggleAmo(val ?? false);
+                          ref
+                              .read(orderEntryProvider.notifier)
+                              .toggleAmo(val ?? false);
                         },
                       ),
-                      Text('AMO (After Market)', style: theme.textTheme.bodyMedium),
+                      Text('AMO (After Market)',
+                          style: theme.textTheme.bodyMedium),
                     ],
                   ),
                 ],

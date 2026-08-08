@@ -61,7 +61,8 @@ class _DemoAccessSelector extends ConsumerWidget {
             child: SegmentedButton<ChatAccess>(
               segments: const [
                 ButtonSegment(value: ChatAccess.locked, label: Text('Locked')),
-                ButtonSegment(value: ChatAccess.blocked, label: Text('Blocked')),
+                ButtonSegment(
+                    value: ChatAccess.blocked, label: Text('Blocked')),
                 ButtonSegment(value: ChatAccess.active, label: Text('Active')),
               ],
               selected: {access},
@@ -87,13 +88,16 @@ class _ActiveFeed extends ConsumerWidget {
       children: [
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
             itemCount: messages.length,
-            itemBuilder: (context, index) => MessageBubble(message: messages[index]),
+            itemBuilder: (context, index) =>
+                MessageBubble(message: messages[index]),
           ),
         ),
         MessageInputBar(
-          onSend: (text) => ref.read(chatMessagesProvider.notifier).postMessage(text),
+          onSend: (text) =>
+              ref.read(chatMessagesProvider.notifier).postMessage(text),
         ),
       ],
     );
@@ -120,18 +124,21 @@ class _BlockedState extends StatelessWidget {
                 color: theme.colorScheme.errorContainer.withValues(alpha: 0.3),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.block_rounded, size: 64, color: theme.colorScheme.error),
+              child: Icon(Icons.block_rounded,
+                  size: 64, color: theme.colorScheme.error),
             ),
             const SizedBox(height: 24),
             Text(
               "You've been blocked",
-              style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             Text(
               'An admin has restricted your access to Community Chat.',
-              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
           ],

@@ -32,7 +32,10 @@ class CoursesNotifier extends StateNotifier<List<Course>> {
   void purchaseCourse(String courseId) {
     state = [
       for (final course in state)
-        if (course.id == courseId) course.copyWith(isPurchased: true) else course,
+        if (course.id == courseId)
+          course.copyWith(isPurchased: true)
+        else
+          course,
     ];
   }
 
@@ -44,7 +47,10 @@ class CoursesNotifier extends StateNotifier<List<Course>> {
           course.copyWith(
             modules: [
               for (final module in course.modules)
-                if (module.id == moduleId) module.copyWith(completed: !module.completed) else module,
+                if (module.id == moduleId)
+                  module.copyWith(completed: !module.completed)
+                else
+                  module,
             ],
           )
         else
@@ -69,16 +75,23 @@ class CoursesNotifier extends StateNotifier<List<Course>> {
 }
 
 /// Provider exposing the full course catalog and its mutation actions.
-final coursesProvider = StateNotifierProvider<CoursesNotifier, List<Course>>((ref) {
+final coursesProvider =
+    StateNotifierProvider<CoursesNotifier, List<Course>>((ref) {
   return CoursesNotifier();
 });
 
 /// Courses available to purchase — excludes anything already purchased.
 final exploreCoursesProvider = Provider<List<Course>>((ref) {
-  return ref.watch(coursesProvider).where((course) => !course.isPurchased).toList();
+  return ref
+      .watch(coursesProvider)
+      .where((course) => !course.isPurchased)
+      .toList();
 });
 
 /// Courses the user has already purchased.
 final purchasedCoursesProvider = Provider<List<Course>>((ref) {
-  return ref.watch(coursesProvider).where((course) => course.isPurchased).toList();
+  return ref
+      .watch(coursesProvider)
+      .where((course) => course.isPurchased)
+      .toList();
 });

@@ -65,13 +65,18 @@ class QuickActionBlock extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final Color backgroundColor = filled ? colorScheme.primary : colorScheme.surface;
-    final Color foregroundColor = filled ? colorScheme.onPrimary : colorScheme.onSurface;
-    final Color subtitleColor =
-        filled ? colorScheme.onPrimary.withValues(alpha: 0.85) : colorScheme.onSurfaceVariant;
-    final Color effectiveIconColor = filled ? colorScheme.onPrimary : (iconColor ?? colorScheme.primary);
-    final Color iconBackground =
-        filled ? colorScheme.onPrimary.withValues(alpha: 0.16) : effectiveIconColor.withValues(alpha: 0.12);
+    final Color backgroundColor =
+        filled ? colorScheme.primary : colorScheme.surface;
+    final Color foregroundColor =
+        filled ? colorScheme.onPrimary : colorScheme.onSurface;
+    final Color subtitleColor = filled
+        ? colorScheme.onPrimary.withValues(alpha: 0.85)
+        : colorScheme.onSurfaceVariant;
+    final Color effectiveIconColor =
+        filled ? colorScheme.onPrimary : (iconColor ?? colorScheme.primary);
+    final Color iconBackground = filled
+        ? colorScheme.onPrimary.withValues(alpha: 0.16)
+        : effectiveIconColor.withValues(alpha: 0.12);
 
     final bool useRowLayout = filled || horizontal;
 
@@ -88,11 +93,14 @@ class QuickActionBlock extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: filled
                 ? null
-                : Border.all(color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+                : Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
           ),
           child: useRowLayout
-              ? _buildRowContent(theme, foregroundColor, subtitleColor, iconBackground, effectiveIconColor)
-              : _buildTileContent(theme, foregroundColor, subtitleColor, iconBackground, effectiveIconColor),
+              ? _buildRowContent(theme, foregroundColor, subtitleColor,
+                  iconBackground, effectiveIconColor)
+              : _buildTileContent(theme, foregroundColor, subtitleColor,
+                  iconBackground, effectiveIconColor),
         ),
       ),
     );
@@ -163,7 +171,10 @@ class QuickActionBlock extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: (filled ? theme.textTheme.titleMedium : theme.textTheme.titleSmall)?.copyWith(
+                style: (filled
+                        ? theme.textTheme.titleMedium
+                        : theme.textTheme.titleSmall)
+                    ?.copyWith(
                   color: foregroundColor,
                   fontWeight: filled ? FontWeight.w700 : FontWeight.w600,
                 ),
@@ -175,7 +186,9 @@ class QuickActionBlock extends StatelessWidget {
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: filled
                         ? subtitleColor
-                        : (highlightSubtitle ? theme.colorScheme.primary : subtitleColor),
+                        : (highlightSubtitle
+                            ? theme.colorScheme.primary
+                            : subtitleColor),
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -192,10 +205,12 @@ class QuickActionBlock extends StatelessWidget {
               color: iconBackground,
               shape: BoxShape.circle,
             ),
-            child: Icon(Icons.arrow_forward_rounded, size: 18, color: effectiveIconColor),
+            child: Icon(Icons.arrow_forward_rounded,
+                size: 18, color: effectiveIconColor),
           )
         else if (trailingIcon != null)
-          Icon(trailingIcon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+          Icon(trailingIcon,
+              size: 20, color: theme.colorScheme.onSurfaceVariant),
       ],
     );
   }
