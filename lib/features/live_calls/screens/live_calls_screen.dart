@@ -7,7 +7,9 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/tfn_app_bar.dart';
 import '../models/admin_message_model.dart';
 import '../providers/live_calls_provider.dart';
 import '../widgets/admin_message_card.dart';
@@ -17,35 +19,13 @@ import '../widgets/admin_message_card.dart';
 class LiveCallsScreen extends ConsumerWidget {
   /// Constructs a [LiveCallsScreen].
   const LiveCallsScreen({super.key});
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasAccess = ref.watch(liveCallsAccessProvider);
     final messages = ref.watch(liveCallMessagesProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Live Calls'),
-        actions: [
-          // Phase 1 placeholder only: real access comes from auth (course
-          // purchase, Phase 2) and wallet (top-up, Phase 5) state, neither of
-          // which exists yet. This toggle lets both UI states be demoed
-          // until that real eligibility check is wired in.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Row(
-              children: [
-                const Text('Demo access', style: TextStyle(fontSize: 12)),
-                Switch(
-                  value: hasAccess,
-                  onChanged: (value) =>
-                      ref.read(liveCallsAccessProvider.notifier).state = value,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      appBar: const TfnAppBar(pageTitle: 'Live Calls'),
       body: hasAccess ? _MessageList(messages: messages) : const _LockedState(),
     );
   }

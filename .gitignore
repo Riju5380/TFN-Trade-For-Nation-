@@ -6,6 +6,7 @@
 *.swp
 .buildlog/
 .history
+.DS_Store
 
 
 
@@ -117,3 +118,5 @@ app.*.symbols
 !**/ios/**/default.perspectivev3
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 !/dev/ci/**/Gemfile.lock
+# MSG91 OTP widget secrets (see otp_secrets.example.json)
+otp_secrets.json

@@ -1,83 +1,94 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tfn/features/courses/providers/courses_provider.dart';
+import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/courses/screens/certifications_screen.dart';
-import 'package:tfn/mock_data/courses.dart';
+import 'helpers/fake_auth.dart';
+import 'helpers/fake_courses.dart';
 
 /// Automated widget test for the Certifications screen (REQUIREMENTS.md §6):
-/// only courses with an admin-approved certificate should appear here.
+/// `GET /certificates` never returns a still-pending certificate, but does
+/// return both approved and rejected ones — this screen has no separate
+/// pending state to filter out, just those two outcomes to render.
 void main() {
-  Widget buildTestApp() {
-    return const ProviderScope(
-      child: MaterialApp(home: CertificationsScreen()),
+  /// Builds the screen against a pre-authenticated [ProviderContainer].
+  ///
+  /// Unlike `courses_ui_test.dart` (which pumps the real `TfnApp`, whose
+  /// splash screen calls `restoreSession()`), this screen is pumped
+  /// standalone — so the session must be restored explicitly, before the
+  /// widget tree (and its `certificatesProvider`'s one-shot initial fetch)
+  /// is ever built, otherwise that fetch runs with no token and never retries.
+  Future<Widget> buildTestApp(FakeCourseRepository repo) async {
+    final container = ProviderContainer(overrides: [
+      ...loggedInAuthOverrides(),
+      ...coursesOverrides(repository: repo),
+    ]);
+    await container.read(authProvider.notifier).restoreSession();
+    return UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: CertificationsScreen()),
     );
   }
 
-  testWidgets('Shows the empty state when no certificates are approved yet',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
+  testWidgets('Shows the empty state when there are no approved certificates',
+      (tester) async {
+    final repo = FakeCourseRepository();
+    await tester.pumpWidget(await buildTestApp(repo));
     await tester.pumpAndSettle();
 
-    // course_1 is pre-purchased and fully completed (mock_data) but its
-    // certificate starts un-approved, so it should NOT appear here yet.
     expect(find.text('No certificates yet'), findsOneWidget);
     expect(find.text('Equity Trading Fundamentals'), findsNothing);
   });
 
-  testWidgets(
-      'Approving a certificate makes it appear on the Certifications page',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
-    await tester.pumpAndSettle();
-
-    final container = ProviderScope.containerOf(
-        tester.element(find.byType(CertificationsScreen)));
-    container
-        .read(coursesProvider.notifier)
-        .toggleCertificateApproval('course_1');
+  testWidgets('Lists every approved certificate the backend returns',
+      (tester) async {
+    final repo = FakeCourseRepository()..certificates = [testCertificate];
+    await tester.pumpWidget(await buildTestApp(repo));
     await tester.pumpAndSettle();
 
     expect(find.text('No certificates yet'), findsNothing);
     expect(find.text('Equity Trading Fundamentals'), findsOneWidget);
-    expect(
-        find.textContaining(
-            mockCourses.firstWhere((c) => c.id == 'course_1').instructor),
-        findsOneWidget);
-
-    // Revoking approval removes it again.
-    container
-        .read(coursesProvider.notifier)
-        .toggleCertificateApproval('course_1');
-    await tester.pumpAndSettle();
-    expect(find.text('Equity Trading Fundamentals'), findsNothing);
-    expect(find.text('No certificates yet'), findsOneWidget);
+    expect(find.text('TFN-2026-000042'), findsOneWidget);
   });
 
   testWidgets(
-      'Tapping the disabled Download button does nothing and does not throw',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
+      'Shows a mix of approved and rejected certificates distinctly',
+      (tester) async {
+    final repo = FakeCourseRepository()
+      ..certificates = [testCertificate, testRejectedCertificate];
+    await tester.pumpWidget(await buildTestApp(repo));
     await tester.pumpAndSettle();
 
-    final container = ProviderScope.containerOf(
-        tester.element(find.byType(CertificationsScreen)));
-    container
-        .read(coursesProvider.notifier)
-        .toggleCertificateApproval('course_1');
+    expect(find.text('Equity Trading Fundamentals'), findsOneWidget);
+    expect(find.text('TFN-2026-000042'), findsOneWidget);
+
+    expect(find.text('Options Trading 101'), findsOneWidget);
+    expect(
+      find.text('Score does not match your submitted exam attempt.'),
+      findsOneWidget,
+    );
+    // The rejected tile has no downloadable file, so it isn't tappable.
+    final rejectedTile =
+        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Options Trading 101'));
+    expect(rejectedTile.onTap, isNull);
+  });
+
+  testWidgets(
+      'Pull-to-refresh re-fetches the certificate list, even from '
+      'the empty state', (tester) async {
+    final repo = FakeCourseRepository();
+    await tester.pumpWidget(await buildTestApp(repo));
     await tester.pumpAndSettle();
 
-    final downloadButton = tester.widget<IconButton>(find.byType(IconButton));
-    expect(downloadButton.onPressed, isNull);
+    expect(find.text('No certificates yet'), findsOneWidget);
 
-    // Tapping falls through to whatever sits behind the disabled button —
-    // there must be nothing there that reacts (e.g. no navigation attempt),
-    // so the tile and screen stay exactly as they were.
-    await tester.tap(find.byIcon(Icons.download_rounded), warnIfMissed: false);
+    // Simulate an admin approving a certificate between the initial load and
+    // a pull-to-refresh.
+    repo.certificates = [testCertificate];
+    await tester.fling(
+        find.byType(RefreshIndicator), const Offset(0, 300), 1000);
     await tester.pumpAndSettle();
 
-    expect(tester.takeException(), isNull);
-    expect(find.byType(CertificationsScreen), findsOneWidget);
     expect(find.text('Equity Trading Fundamentals'), findsOneWidget);
   });
 }

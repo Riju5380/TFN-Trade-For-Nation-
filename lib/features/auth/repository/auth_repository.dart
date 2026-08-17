@@ -18,7 +18,7 @@ class AuthSession {
   /// The now-authenticated user.
   final User user;
 
-  /// The Bearer token — see `API_DOC_from_backend.md` §4.
+  /// The Bearer token — see `FLUTTER_APP_API_GUIDE.md` §4.
   final String token;
 
   /// Constructs an [AuthSession].
@@ -27,7 +27,7 @@ class AuthSession {
 
 /// Everything the Auth screens need from the backend.
 ///
-/// One method per endpoint documented in `API_DOC_from_backend.md` §5.1–5.6.
+/// One method per endpoint documented in `FLUTTER_APP_API_GUIDE.md` §5.1–5.6.
 abstract class AuthRepository {
   /// `GET /check-username` (§5.1) — no auth required.
   Future<bool> checkUsernameAvailability(String username);
@@ -35,9 +35,15 @@ abstract class AuthRepository {
   /// `POST /register` (§5.2) — creates an unverified account; no token yet.
   Future<void> signUp(SignupPayload payload);
 
-  /// `POST /register/verify-otp` (§5.3) — logs the user in for the first time.
-  Future<AuthSession> verifySignupOtp(
-      {required String phoneNumber, required String code});
+  /// `POST /register/verify-otp` (§5.3) — logs the user in for the first
+  /// time. Signup is always phone, so [accessToken] is the token MSG91's
+  /// widget already confirmed correct — the backend independently
+  /// re-verifies it with MSG91 itself before trusting it (see
+  /// `FLUTTER_APP_API_GUIDE.md` §3).
+  Future<AuthSession> verifySignupOtp({
+    required String phoneNumber,
+    required String accessToken,
+  });
 
   /// `POST /login` (§5.4).
   Future<AuthSession> login({
@@ -56,11 +62,16 @@ abstract class AuthRepository {
   /// `POST /forgot-password/otp` (§5.7).
   Future<void> requestPasswordResetOtp(String identifier);
 
-  /// `POST /forgot-password/reset` (§5.8) — checks the code and sets the new
-  /// password in one call; the user is not automatically logged in after.
+  /// `POST /forgot-password/reset` (§5.8) — sets the new password. Exactly
+  /// one of [code] (email identifier — MSG91's widget is phone-only, so
+  /// email always uses this, checked by the backend itself) or
+  /// [accessToken] (phone identifier via MSG91, independently re-verified
+  /// by the backend) must be provided. The user is not automatically
+  /// logged in after.
   Future<void> resetPassword({
     required String identifier,
-    required String code,
+    String? code,
+    String? accessToken,
     required String password,
     required String passwordConfirmation,
   });
@@ -94,11 +105,13 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> verifySignupOtp(
-      {required String phoneNumber, required String code}) async {
+  Future<AuthSession> verifySignupOtp({
+    required String phoneNumber,
+    required String accessToken,
+  }) async {
     final json = await _client.post('/register/verify-otp', body: {
       'phone_number': phoneNumber,
-      'code': code,
+      'access_token': accessToken,
     });
     return AuthSession(
       user: User.fromJson(json['user'] as Map<String, dynamic>),
@@ -145,13 +158,15 @@ class ApiAuthRepository implements AuthRepository {
   @override
   Future<void> resetPassword({
     required String identifier,
-    required String code,
+    String? code,
+    String? accessToken,
     required String password,
     required String passwordConfirmation,
   }) async {
     await _client.post('/forgot-password/reset', body: {
       'identifier': identifier,
-      'code': code,
+      if (code != null) 'code': code,
+      if (accessToken != null) 'access_token': accessToken,
       'password': password,
       'password_confirmation': passwordConfirmation,
     });

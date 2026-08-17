@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/otp/otp_provider_exception.dart';
+import '../../../core/otp/otp_provider_service.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
@@ -18,8 +20,13 @@ enum ResetMethod {
 
 /// Forgot Password screen for requesting password reset instructions.
 ///
-/// Calls `POST /forgot-password/otp` (`API_DOC_from_backend.md` §5.7), then
-/// navigates to [OtpScreen] via `context.push('/otp')`.
+/// Always calls `POST /forgot-password/otp` (`FLUTTER_APP_API_GUIDE.md`
+/// §5.7) first. For a **phone** identifier, also triggers a real OTP send
+/// via [OtpProviderService] (MSG91's widget is phone/SMS-only — see §3) and
+/// carries the resulting request ID forward. For an **email** identifier,
+/// MSG91 is never involved — the backend's own code (from §5.7) is what the
+/// user types on the next screen. Either way, navigates to [OtpScreen] via
+/// `context.push('/otp')`.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   /// Constructs a [ForgotPasswordScreen] widget.
   const ForgotPasswordScreen({super.key});
@@ -32,7 +39,9 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final TextEditingController _identifierController = TextEditingController();
 
-  ResetMethod _resetMethod = ResetMethod.email;
+  /// Email-based OTP verification is temporarily disabled (see notice in
+  /// [build]) — password reset always starts on the phone method now.
+  ResetMethod _resetMethod = ResetMethod.phone;
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',
     name: 'India',
@@ -57,8 +66,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   /// Handles submit password reset request.
   ///
-  /// Calls `POST /forgot-password/otp`, then navigates to OTP verification
-  /// with [OtpPurpose.passwordReset].
+  /// Calls `POST /forgot-password/otp` unconditionally, then — only for a
+  /// phone identifier — triggers the real OTP send via [OtpProviderService]
+  /// before navigating to OTP verification with [OtpPurpose.passwordReset].
+  /// An email identifier skips MSG91 entirely.
   Future<void> _onSubmitPressed() async {
     if (_isSubmitting) return;
 
@@ -70,15 +81,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     final identifier = _identifier;
     try {
       await ref.read(authProvider.notifier).requestPasswordResetOtp(identifier);
+      final reqId = _resetMethod == ResetMethod.phone
+          ? await ref.read(otpProviderServiceProvider).sendOtp(identifier)
+          : null;
       if (!mounted) return;
       context.push(
         '/otp',
         extra: OtpScreenArgs(
-            purpose: OtpPurpose.passwordReset, identifier: identifier),
+          purpose: OtpPurpose.passwordReset,
+          identifier: identifier,
+          reqId: reqId,
+        ),
       );
     } on ApiException catch (e) {
       setState(
           () => _errorMessage = e.firstErrorFor('identifier') ?? e.message);
+    } on OtpProviderException catch (e) {
+      setState(() => _errorMessage = e.message);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -113,13 +132,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Reset Method Selector (Email vs Phone)
+              // Reset Method Selector (Email vs Phone) — Email is disabled,
+              // see notice below.
               SegmentedButton<ResetMethod>(
                 segments: const [
                   ButtonSegment<ResetMethod>(
                     value: ResetMethod.email,
                     label: Text('Email'),
                     icon: Icon(Icons.email_outlined),
+                    enabled: false,
                   ),
                   ButtonSegment<ResetMethod>(
                     value: ResetMethod.phone,
@@ -134,6 +155,33 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     _identifierController.clear();
                   });
                 },
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.info_outline, size: 18, color: Colors.amber),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Email OTP verification is temporarily disabled. '
+                        'Please use your registered mobile number to verify '
+                        'and reset your password.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
 

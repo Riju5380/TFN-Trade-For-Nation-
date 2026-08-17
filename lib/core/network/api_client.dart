@@ -1,5 +1,5 @@
 /// Thin HTTP wrapper for talking to the backend described in
-/// `API_DOC_from_backend.md`.
+/// `FLUTTER_APP_API_GUIDE.md`.
 library;
 
 import 'dart:convert';
@@ -76,6 +76,7 @@ class ApiClient {
           ? {}
           : rawErrors.map((field, messages) =>
               MapEntry(field, List<String>.from(messages as List))),
+      retryAfterSeconds: int.tryParse(response.headers['retry-after'] ?? ''),
     );
   }
 }

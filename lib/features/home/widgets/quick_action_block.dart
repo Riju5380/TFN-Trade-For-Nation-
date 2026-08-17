@@ -66,7 +66,7 @@ class QuickActionBlock extends StatelessWidget {
     final colorScheme = theme.colorScheme;
 
     final Color backgroundColor =
-        filled ? colorScheme.primary : colorScheme.surface;
+        filled ? colorScheme.primary : theme.cardColor;
     final Color foregroundColor =
         filled ? colorScheme.onPrimary : colorScheme.onSurface;
     final Color subtitleColor = filled

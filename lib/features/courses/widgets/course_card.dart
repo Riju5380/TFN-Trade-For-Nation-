@@ -9,8 +9,8 @@ import 'rating_stars.dart';
 
 /// Displays a single [Course] as a tappable card.
 ///
-/// Shows the price + rating for Explore courses, or a progress bar for
-/// Purchased courses (driven by [course.isPurchased]).
+/// Shows the price + rating for Explore courses, or a progress row for
+/// Purchased courses (driven by [Course.hasAccess]).
 class CourseCard extends StatelessWidget {
   /// The course this card represents.
   final Course course;
@@ -24,6 +24,7 @@ class CourseCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final thumbnailUrl = course.thumbnailUrl;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12.0),
@@ -35,40 +36,44 @@ class CourseCard extends StatelessWidget {
           children: [
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: Image.network(
-                course.thumbnailUrl,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  color: theme.colorScheme.surfaceContainerHigh,
-                  child: Icon(Icons.broken_image,
-                      size: 48, color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ),
+              child: thumbnailUrl == null
+                  ? _buildThumbnailFallback(theme)
+                  : Image.network(
+                      thumbnailUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _buildThumbnailFallback(theme),
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.all(12.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8.0, vertical: 3.0),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(4.0),
+                  if (course.category != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8.0, vertical: 3.0),
+                      decoration: BoxDecoration(
+                        color:
+                            theme.colorScheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
+                      child: Text(
+                        course.category!.name,
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: theme.colorScheme.primary),
+                      ),
                     ),
-                    child: Text(
-                      course.category,
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: theme.colorScheme.primary),
-                    ),
-                  ),
                   const SizedBox(height: 6),
                   Text(course.title, style: theme.textTheme.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(course.instructor, style: theme.textTheme.bodySmall),
+                  if (course.instructorName.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(course.instructorName,
+                        style: theme.textTheme.bodySmall),
+                  ],
                   const SizedBox(height: 8),
-                  if (course.isPurchased)
+                  if (course.hasAccess)
                     _buildProgressRow(context)
                   else
                     _buildPriceRow(context),
@@ -81,15 +86,26 @@ class CourseCard extends StatelessWidget {
     );
   }
 
+  /// Placeholder shown when a course has no thumbnail, or its image failed
+  /// to load.
+  Widget _buildThumbnailFallback(ThemeData theme) {
+    return Container(
+      color: theme.colorScheme.surfaceContainerHigh,
+      child: Icon(Icons.broken_image,
+          size: 48, color: theme.colorScheme.onSurfaceVariant),
+    );
+  }
+
   /// Price + rating row shown on Explore course cards.
   Widget _buildPriceRow(BuildContext context) {
     final theme = Theme.of(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        RatingStars(rating: course.rating, reviewCount: course.reviewCount),
+        RatingStars(
+            rating: course.averageRating, reviewCount: course.ratingCount),
         Text(
-          '₹${course.price.toStringAsFixed(0)}',
+          course.isFree ? 'Free' : '₹${course.price.toStringAsFixed(0)}',
           style: theme.textTheme.titleSmall?.copyWith(
             fontFamily: 'JetBrainsMono',
             color: theme.colorScheme.primary,
@@ -99,10 +115,23 @@ class CourseCard extends StatelessWidget {
     );
   }
 
-  /// Progress bar row shown on Purchased course cards.
+  /// Progress row shown on Purchased course cards.
+  ///
+  /// `GET /courses` (the list endpoint backing this card) never returns
+  /// [Course.courseProgressPercent] — that field only comes from
+  /// `GET /courses/{id}` — so a real percentage isn't available here; show
+  /// a "Continue learning" hint instead of a fake/stale progress bar.
   Widget _buildProgressRow(BuildContext context) {
     final theme = Theme.of(context);
-    final progress = course.progressPercent;
+    final progress = course.courseProgressPercent;
+
+    if (progress == null) {
+      return Text(
+        'Continue learning →',
+        style: theme.textTheme.bodySmall
+            ?.copyWith(color: theme.colorScheme.primary),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

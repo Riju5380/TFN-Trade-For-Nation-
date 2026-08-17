@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/widgets/tfn_app_bar.dart';
 import '../models/top_bar_config.dart';
 
-/// Dynamic top app bar displayed inside the shell navigation scaffold.
+/// Top app bar displayed inside the shell navigation scaffold.
 ///
-/// Title and action icons are driven by [kTopBarConfigs], keyed by
-/// [currentIndex], rather than a hardcoded per-tab switch — this keeps
-/// [DynamicTopBar] a single reusable widget even as tabs are added, removed,
-/// or reordered. Profile is shown on every tab; Wallet only on Market;
+/// Reuses [TfnAppBar] for the static logo + "TFN" / "trade for nation"
+/// branding (identical on every tab, per Srijit's ask that the bar read as
+/// fixed app branding rather than a per-tab page title) and adds only the
+/// action icons that vary by tab, driven by [kTopBarConfigs] keyed on
+/// [currentIndex]. Profile is shown on every tab; Wallet only on Market;
 /// Notification on every other tab (per REQUIREMENTS.md's Navigation
 /// Structure section).
 class DynamicTopBar extends StatelessWidget implements PreferredSizeWidget {
@@ -21,14 +23,13 @@ class DynamicTopBar extends StatelessWidget implements PreferredSizeWidget {
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+  Size get preferredSize => const Size.fromHeight(64);
 
   @override
   Widget build(BuildContext context) {
     final config = kTopBarConfigs[currentIndex];
 
-    return AppBar(
-      title: Text(config.title),
+    return TfnAppBar(
       actions: [
         if (config.showWallet)
           IconButton(

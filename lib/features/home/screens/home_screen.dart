@@ -13,7 +13,7 @@ import '../widgets/quick_action_block.dart';
 /// greeting, a featured Virtual Trading banner, a full-width Courses row,
 /// a two-column Live Calls/News row, a half-width IPOs card, a full-width
 /// Community Chat row, and a half-width Certifications card.
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   /// Constructs a [HomeScreen] quick-action launcher widget.
   const HomeScreen({super.key});
 
@@ -36,38 +36,90 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  /// Drives the greeting's fade-on-scroll: opacity is derived from
+  /// [_scrollController]'s offset (full scroll range needed to fully fade),
+  /// so the greeting fades out as the user scrolls up and away from it, and
+  /// fades back in on returning to the top.
+  final ScrollController _scrollController = ScrollController();
+
+  /// Distance (in pixels) the user must scroll before the greeting is fully
+  /// faded out.
+  static const double _greetingFadeDistance = 60.0;
+
+  double _greetingOpacity = 1.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_updateGreetingOpacity);
+  }
+
+  void _updateGreetingOpacity() {
+    final opacity =
+        (1 - _scrollController.offset / _greetingFadeDistance).clamp(0.0, 1.0);
+    if (opacity != _greetingOpacity) {
+      setState(() => _greetingOpacity = opacity);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Real course progress (if any course is in progress) drives the Courses
-    // card subtitle instead of a fabricated stat.
-    final purchasedCourses = ref.watch(purchasedCoursesProvider);
-    final inProgress = purchasedCourses.where((c) => !c.isCompleted).toList();
-    final coursesSubtitle = inProgress.isNotEmpty
-        ? '${inProgress.first.progressPercent.round()}% Complete'
+    // Whether the user has any purchased course drives the Courses card
+    // subtitle. `GET /courses` (backing purchasedCoursesProvider) never
+    // returns per-course progress — only `GET /courses/{id}` does — so this
+    // can't show a real "X% Complete" stat without fetching every purchased
+    // course's detail just for a home-screen hint; a generic nudge instead.
+    final hasPurchasedCourses = ref.watch(purchasedCoursesProvider).isNotEmpty;
+    final coursesSubtitle = hasPurchasedCourses
+        ? 'Continue where you left off'
         : 'Step-by-step masterclasses';
 
     // Real logged-in user's name (see auth_provider.dart); falls back to a
     // generic greeting on the off chance this renders before a user loads.
     final displayName = ref.watch(authProvider).user?.name ?? 'Trader';
-    final greeting = _greetingForHour(DateTime.now().hour);
+    final greeting = HomeScreen._greetingForHour(DateTime.now().hour);
 
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scrollController,
           padding: const EdgeInsets.all(16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '$greeting, $displayName 👋🏻',
-                style: theme.textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Ready to sharpen your strategy today?',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              // Extra breathing room above the greeting (beyond the scroll
+              // view's own padding) so its scroll-fade animation has clean
+              // space to play in, instead of feeling cramped against the bar.
+              const SizedBox(height: 20),
+              Opacity(
+                opacity: _greetingOpacity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$greeting, $displayName 👋🏻',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Ready to sharpen your strategy today?',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 50),
 
@@ -83,7 +135,7 @@ class HomeScreen extends ConsumerWidget {
                   onTap: () => context.go('/market'),
                 ),
               ),
-              const SizedBox(height: _gap),
+              const SizedBox(height: HomeScreen._gap),
 
               // Full-width Courses row
               SizedBox(
@@ -97,7 +149,7 @@ class HomeScreen extends ConsumerWidget {
                   onTap: () => context.go('/courses'),
                 ),
               ),
-              const SizedBox(height: _gap),
+              const SizedBox(height: HomeScreen._gap),
 
               // Live Calls / News two-column row
               IntrinsicHeight(
@@ -111,7 +163,7 @@ class HomeScreen extends ConsumerWidget {
                         onTap: () => context.push('/live-calls'),
                       ),
                     ),
-                    const SizedBox(width: _gap),
+                    const SizedBox(width: HomeScreen._gap),
                     Expanded(
                       child: QuickActionBlock(
                         label: 'News',
@@ -122,9 +174,9 @@ class HomeScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: _gap),
+              const SizedBox(height: HomeScreen._gap),
 
-              // IPOs half-width card
+              // IPOs / Certifications half-width card row
               Row(
                 children: [
                   Expanded(
@@ -140,11 +192,17 @@ class HomeScreen extends ConsumerWidget {
                       },
                     ),
                   ),
-                  const SizedBox(width: _gap),
-                  const Expanded(child: SizedBox()),
+                  const SizedBox(width: HomeScreen._gap),
+                  Expanded(
+                    child: QuickActionBlock(
+                      label: 'Certifications',
+                      icon: Icons.workspace_premium_rounded,
+                      onTap: () => context.push('/certifications'),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: _gap),
+              const SizedBox(height: HomeScreen._gap),
 
               // Full-width Community Chat row
               SizedBox(
@@ -160,21 +218,33 @@ class HomeScreen extends ConsumerWidget {
                   onTap: () => context.go('/community-chat'),
                 ),
               ),
-              const SizedBox(height: _gap),
+              const SizedBox(height: 40),
 
-              // Certifications half-width card
-              Row(
-                children: [
-                  Expanded(
-                    child: QuickActionBlock(
-                      label: 'Certifications',
-                      icon: Icons.workspace_premium_rounded,
-                      onTap: () => context.push('/certifications'),
+              // Faded "TFN" brand mark, AngelOne-style — scrollable content,
+              // not a fixed overlay, per Srijit's reference screenshot.
+              SizedBox(
+                width: double.infinity,
+                child: Column(
+                  children: [
+                    Text(
+                      'TFN',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.displayMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface
+                            .withValues(alpha: 0.16),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: _gap),
-                  const Expanded(child: SizedBox()),
-                ],
+                    Text(
+                      'trade for nation',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant
+                            .withValues(alpha: 0.24),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

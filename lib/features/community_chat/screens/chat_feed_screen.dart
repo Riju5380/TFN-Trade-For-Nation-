@@ -17,62 +17,21 @@ import '../widgets/unlock_prompt.dart';
 
 /// Displays the global chat feed, or a locked/blocked state, depending on
 /// the current user's [ChatAccess].
-class ChatFeedScreen extends ConsumerWidget {
+class ChatFeedScreen extends StatelessWidget {
   /// Constructs a [ChatFeedScreen].
   const ChatFeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final access = ref.watch(chatAccessProvider);
+  Widget build(BuildContext context) {
+    // Locked until Phase 3 wires real course-purchase-based access — no
+    // more demo toggle to preview Blocked/Active from the UI.
+    const access = ChatAccess.locked;
 
-    return Column(
-      children: [
-        const _DemoAccessSelector(),
-        Expanded(
-          child: switch (access) {
-            ChatAccess.locked => const UnlockPrompt(),
-            ChatAccess.blocked => const _BlockedState(),
-            ChatAccess.active => const _ActiveFeed(),
-          },
-        ),
-      ],
-    );
-  }
-}
-
-/// Phase 1 placeholder only: real access comes from course-purchase status
-/// (Phase 3) and admin block/unblock actions (backend-side, no ETA yet),
-/// neither of which exists in the app yet. This selector lets all three UI
-/// states be demoed until that real access check is wired in.
-class _DemoAccessSelector extends ConsumerWidget {
-  const _DemoAccessSelector();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final access = ref.watch(chatAccessProvider);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-      child: Row(
-        children: [
-          Text('Demo access:', style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(width: 8),
-          Expanded(
-            child: SegmentedButton<ChatAccess>(
-              segments: const [
-                ButtonSegment(value: ChatAccess.locked, label: Text('Locked')),
-                ButtonSegment(
-                    value: ChatAccess.blocked, label: Text('Blocked')),
-                ButtonSegment(value: ChatAccess.active, label: Text('Active')),
-              ],
-              selected: {access},
-              onSelectionChanged: (selection) =>
-                  ref.read(chatAccessProvider.notifier).state = selection.first,
-            ),
-          ),
-        ],
-      ),
-    );
+    return switch (access) {
+      ChatAccess.locked => const UnlockPrompt(),
+      ChatAccess.blocked => const _BlockedState(),
+      ChatAccess.active => const _ActiveFeed(),
+    };
   }
 }
 

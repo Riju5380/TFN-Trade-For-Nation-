@@ -1,6 +1,6 @@
 /// Backend API base URL configuration.
 ///
-/// See `API_DOC_from_backend.md` §2 for the full contract this app talks to.
+/// See `FLUTTER_APP_API_GUIDE.md` §2 for the full contract this app talks to.
 library;
 
 /// Central place for the backend API's base URL.

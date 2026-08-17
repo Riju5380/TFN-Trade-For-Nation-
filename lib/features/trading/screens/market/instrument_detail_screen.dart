@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
 import '../../widgets/order_sheet.dart';
 
@@ -43,9 +44,7 @@ class InstrumentDetailScreen extends StatelessWidget {
     final changeSign = isPositive ? '+' : '';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(instrument.symbol),
-      ),
+      appBar: TfnAppBar(pageTitle: instrument.symbol),
       body: SafeArea(
         child: Column(
           children: [

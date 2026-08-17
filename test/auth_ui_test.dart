@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/otp/otp_provider_exception.dart';
 import 'helpers/fake_auth.dart';
 
 /// Matches Home's time-of-day-dependent greeting, used here just to confirm
@@ -148,5 +149,136 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_homeGreeting, findsOneWidget);
+  });
+
+  testWidgets(
+      'Signup sends a real OTP via the provider, and Resend retries the '
+      'same request instead of re-registering',
+      (WidgetTester tester) async {
+    final otpProviderService = FakeOtpProviderService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides:
+            loggedOutAuthOverrides(otpProviderService: otpProviderService),
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '9876543210');
+    await tester.enterText(fields.at(1), 'raj@example.com');
+    await tester.enterText(fields.at(2), 'Raj Patel');
+    await tester.enterText(fields.at(3), 'raj_patel');
+    await tester.enterText(fields.at(4), 'Password123!');
+    await tester.enterText(fields.at(5), 'Password123!');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+
+    final signUpButton = find.widgetWithText(ElevatedButton, 'Sign Up');
+    await tester.ensureVisible(signUpButton);
+    await tester.tap(signUpButton);
+    await tester.pumpAndSettle();
+    expect(find.text('Enter Verification Code'), findsOneWidget);
+
+    // POST /register succeeded, then the app sent a real OTP via the
+    // provider (not the backend's dead stub) to the full E.164 number.
+    expect(otpProviderService.lastSentIdentifier, '+919876543210');
+
+    // Advance past the 30s countdown, then Resend — this must call the
+    // provider's retryOtp for the same reqId, never POST /register again.
+    await tester.pump(const Duration(seconds: 31));
+    await tester.tap(find.text('Resend OTP'));
+    await tester.pumpAndSettle();
+
+    expect(otpProviderService.retryCount, 1);
+    expect(find.text('A new OTP code has been sent.'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Forgot password by email never touches the MSG91 provider — plain '
+      'code submitted directly to the backend',
+      (WidgetTester tester) async {
+    final otpProviderService = FakeOtpProviderService();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides:
+            loggedOutAuthOverrides(otpProviderService: otpProviderService),
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Forgot password?'));
+    await tester.pumpAndSettle();
+
+    // Email is the default Reset Method — no need to switch segments.
+    await tester.enterText(find.byType(TextField).first, 'raj@example.com');
+    await tester.tap(find.text('Send Reset Request'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter Verification Code'), findsOneWidget);
+
+    // The MSG91 provider was never called for an email identifier.
+    expect(otpProviderService.lastSentIdentifier, isNull);
+
+    final otpBoxes = find.byType(TextField);
+    for (var i = 0; i < 6; i++) {
+      await tester.enterText(otpBoxes.at(i), '${i + 1}');
+    }
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
+    await tester.pumpAndSettle();
+
+    // Verify never called the provider either — the typed code went
+    // straight through to Reset Password unchecked.
+    expect(otpProviderService.lastVerifiedOtp, isNull);
+    expect(find.text('Create New Password'), findsOneWidget);
+  });
+
+  testWidgets('OTP screen shows the provider\'s error when the code is wrong',
+      (WidgetTester tester) async {
+    final otpProviderService = FakeOtpProviderService()
+      ..verifyOtpError =
+          const OtpProviderException('That code is incorrect or has expired.');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides:
+            loggedOutAuthOverrides(otpProviderService: otpProviderService),
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sign up'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '9876543210');
+    await tester.enterText(fields.at(1), 'raj@example.com');
+    await tester.enterText(fields.at(2), 'Raj Patel');
+    await tester.enterText(fields.at(3), 'raj_patel');
+    await tester.enterText(fields.at(4), 'Password123!');
+    await tester.enterText(fields.at(5), 'Password123!');
+    await tester.ensureVisible(find.byType(Checkbox));
+    await tester.tap(find.byType(Checkbox));
+
+    final signUpButton = find.widgetWithText(ElevatedButton, 'Sign Up');
+    await tester.ensureVisible(signUpButton);
+    await tester.tap(signUpButton);
+    await tester.pumpAndSettle();
+
+    final otpBoxes = find.byType(TextField);
+    for (var i = 0; i < 6; i++) {
+      await tester.enterText(otpBoxes.at(i), '${i + 1}');
+    }
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('That code is incorrect or has expired.'),
+        findsOneWidget);
+    // Still on the OTP screen — verification never reached the backend.
+    expect(find.text('Enter Verification Code'), findsOneWidget);
   });
 }

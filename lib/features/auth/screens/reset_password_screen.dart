@@ -8,13 +8,16 @@ import '../widgets/password_field.dart';
 
 /// Screen allowing users to define a new password following OTP entry.
 ///
-/// Calls `POST /forgot-password/reset` (`API_DOC_from_backend.md` §5.8),
-/// which checks the code and sets the new password in one request — this is
-/// the first point the entered code is actually validated. On success,
-/// returns the user to [LoginScreen] via `context.go('/login')` (the doc
-/// confirms the user is not automatically logged in after a reset).
+/// Calls `POST /forgot-password/reset` (`FLUTTER_APP_API_GUIDE.md` §5.8)
+/// with the new password, plus whichever of [ResetPasswordArgs.code]
+/// (email — checked by the backend itself) or
+/// [ResetPasswordArgs.accessToken] (phone — already verified by MSG91 on
+/// the previous screen, independently re-checked by the backend) is set.
+/// On success, returns the user to [LoginScreen] via `context.go('/login')`
+/// (the doc confirms the user is not automatically logged in after a reset).
 class ResetPasswordScreen extends ConsumerStatefulWidget {
-  /// The identifier (email/phone) and code carried from the OTP screen.
+  /// The identifier (email/phone) and confirmed code/access-token carried
+  /// from the OTP screen.
   final ResetPasswordArgs args;
 
   /// Constructs a [ResetPasswordScreen] widget.
@@ -42,9 +45,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   /// Validates password inputs, then calls `POST /forgot-password/reset`.
   ///
-  /// A wrong/expired/locked-out code (all three look identical per the doc)
-  /// surfaces here as a 422 — the error points the user back to the OTP
-  /// screen's Resend action, since there's no way to tell those cases apart.
+  /// The code was already verified on the OTP screen, so a 422 here is
+  /// almost always a password-rule failure, not a bad code.
   Future<void> _onResetPasswordPressed() async {
     if (_isSubmitting) return;
 
@@ -69,6 +71,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       await ref.read(authProvider.notifier).resetPassword(
             identifier: widget.args.identifier,
             code: widget.args.code,
+            accessToken: widget.args.accessToken,
             password: newPassword,
             passwordConfirmation: confirmPassword,
           );
@@ -82,8 +85,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       );
     } on ApiException catch (e) {
       setState(() {
-        _errorMessage =
-            '${e.firstErrorFor('code') ?? e.message} Go back and tap "Resend OTP" for a new code.';
+        _errorMessage = e.message;
       });
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

@@ -34,10 +34,13 @@ import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/community_chat/screens/chat_feed_screen.dart';
-import '../../features/courses/models/course_model.dart';
+import '../../features/courses/models/course_content_args.dart';
 import '../../features/courses/screens/certifications_screen.dart';
 import '../../features/courses/screens/course_detail_screen.dart';
 import '../../features/courses/screens/courses_screen.dart';
+import '../../features/courses/screens/document_viewer_screen.dart';
+import '../../features/courses/screens/exam_screen.dart';
+import '../../features/courses/screens/video_player_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/live_calls/screens/live_calls_screen.dart';
 import '../../features/news/models/news_model.dart';
@@ -170,20 +173,6 @@ final List<RouteBase> _routes = <RouteBase>[
             builder: (BuildContext context, GoRouterState state) {
               return const MarketScreen();
             },
-            routes: <RouteBase>[
-              GoRoute(
-                path: 'detail',
-                builder: (BuildContext context, GoRouterState state) {
-                  final instrument = state.extra as Instrument?;
-                  if (instrument == null) {
-                    return const Scaffold(
-                      body: Center(child: Text('Instrument details not found')),
-                    );
-                  }
-                  return InstrumentDetailScreen(instrument: instrument);
-                },
-              ),
-            ],
           ),
         ],
       ),
@@ -196,20 +185,6 @@ final List<RouteBase> _routes = <RouteBase>[
             builder: (BuildContext context, GoRouterState state) {
               return const CoursesScreen();
             },
-            routes: <RouteBase>[
-              GoRoute(
-                path: 'detail',
-                builder: (BuildContext context, GoRouterState state) {
-                  final course = state.extra as Course?;
-                  if (course == null) {
-                    return const Scaffold(
-                      body: Center(child: Text('Course details not found')),
-                    );
-                  }
-                  return CourseDetailScreen(course: course);
-                },
-              ),
-            ],
           ),
         ],
       ),
@@ -222,24 +197,51 @@ final List<RouteBase> _routes = <RouteBase>[
             builder: (BuildContext context, GoRouterState state) {
               return const NewsScreen();
             },
-            routes: <RouteBase>[
-              GoRoute(
-                path: 'detail',
-                builder: (BuildContext context, GoRouterState state) {
-                  final news = state.extra as News?;
-                  if (news == null) {
-                    return const Scaffold(
-                      body: Center(child: Text('News details not found')),
-                    );
-                  }
-                  return NewsDetailScreen(news: news);
-                },
-              ),
-            ],
           ),
         ],
       ),
     ],
+  ),
+
+  // Detail screens reached by pushing from within a tab (Course Detail,
+  // Instrument Detail, News Detail) are declared at the root level, NOT
+  // nested under their tab's `StatefulShellBranch` — nesting them there
+  // would render each screen's own app bar underneath `MainShellScreen`'s
+  // `DynamicTopBar` (two stacked top bars) and keep the bottom nav bar
+  // showing behind a full-screen detail view, neither of which is wanted.
+  GoRoute(
+    path: '/market/detail',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final instrument = state.extra as Instrument?;
+      if (instrument == null) {
+        return const Scaffold(
+          body: Center(child: Text('Instrument details not found')),
+        );
+      }
+      return InstrumentDetailScreen(instrument: instrument);
+    },
+  ),
+  GoRoute(
+    path: '/courses/:id',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final courseId = int.parse(state.pathParameters['id']!);
+      return CourseDetailScreen(courseId: courseId);
+    },
+  ),
+  GoRoute(
+    path: '/news/detail',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final news = state.extra as News?;
+      if (news == null) {
+        return const Scaffold(
+          body: Center(child: Text('News details not found')),
+        );
+      }
+      return NewsDetailScreen(news: news);
+    },
   ),
 
   // Top-level Auth routes (outside shell)
@@ -294,6 +296,36 @@ final List<RouteBase> _routes = <RouteBase>[
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
       return const ProfileScreen();
+    },
+  ),
+
+  // Exam-taking — a focused, no-bottom-nav flow reached from an unlocked
+  // ExamCard on a course's detail screen (§9.2: at most one exam per course).
+  GoRoute(
+    path: '/exams/:id',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final examId = int.parse(state.pathParameters['id']!);
+      return ExamScreen(examId: examId);
+    },
+  ),
+  // Video/document module-content viewers. Not ID-addressable content in
+  // their own right (no deep-link use case), so a transient `extra` args
+  // object is the right fit here — same convention as `/otp`.
+  GoRoute(
+    path: '/course-content/video',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final args = state.extra as CourseContentArgs;
+      return VideoPlayerScreen(args: args);
+    },
+  ),
+  GoRoute(
+    path: '/course-content/document',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final args = state.extra as CourseContentArgs;
+      return DocumentViewerScreen(args: args);
     },
   ),
 

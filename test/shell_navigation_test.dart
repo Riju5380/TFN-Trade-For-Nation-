@@ -54,12 +54,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Explore Courses'), findsOneWidget);
 
-    // 5. Tap News tab destination
+    // 5. Tap News tab destination — the feed itself is now real, fetched
+    //    data (no dummy headline to assert on), so check the screen's
+    //    static search bar instead, same way Market's checks lean on a
+    //    static element rather than fetched data where one exists.
     await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
     await tester.pumpAndSettle();
     expect(
-      find.text(
-          'RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
+      find.text('Search loaded articles by title or content...'),
       findsOneWidget,
     );
 

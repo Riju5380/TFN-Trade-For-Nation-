@@ -1,7 +1,7 @@
 /// Riverpod provider for the app's authentication session.
 ///
 /// Replaces the Phase 1 in-memory `displayName` stand-in with a real session
-/// backed by `AuthRepository` (see `API_DOC_from_backend.md`) and persisted
+/// backed by `AuthRepository` (see `FLUTTER_APP_API_GUIDE.md`) and persisted
 /// via `SessionStorage`.
 library;
 
@@ -65,7 +65,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       : super(const AuthState.unknown());
 
   /// A stand-in device label sent as `device_name` on login — see
-  /// `API_DOC_from_backend.md` §5.4. Only used to label the token; no
+  /// `FLUTTER_APP_API_GUIDE.md` §5.4. Only used to label the token; no
   /// "manage your devices" screen exists yet to show it.
   String get _deviceName => 'TFN Flutter App (${Platform.operatingSystem})';
 
@@ -94,12 +94,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// (duplicate email/username/phone, weak password, terms not accepted).
   Future<void> signUp(SignupPayload payload) => _repository.signUp(payload);
 
-  /// Confirms the signup OTP, which logs the user in for real — the token
-  /// this returns never expires, so it's always persisted.
+  /// Reports the signup OTP as verified — [accessToken] is what MSG91's
+  /// `verifyOTP` handed back after confirming the code was correct (see
+  /// `otp_screen.dart`); the backend independently re-verifies it with
+  /// MSG91 before logging the user in for real (`FLUTTER_APP_API_GUIDE.md`
+  /// §3). The token this returns never expires, so it's always persisted.
   Future<void> verifySignupOtp(
-      {required String phoneNumber, required String code}) async {
-    final session =
-        await _repository.verifySignupOtp(phoneNumber: phoneNumber, code: code);
+      {required String phoneNumber, required String accessToken}) async {
+    final session = await _repository.verifySignupOtp(
+        phoneNumber: phoneNumber, accessToken: accessToken);
     await _sessionStorage.saveToken(session.token);
     state = AuthState(
         status: AuthStatus.authenticated,
@@ -144,17 +147,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> requestPasswordResetOtp(String identifier) =>
       _repository.requestPasswordResetOtp(identifier);
 
-  /// Submits the reset code + new password together (the backend verifies
-  /// the code as part of this same call — see `API_DOC_from_backend.md` §5.8).
+  /// Submits the new password together with either [code] (email — checked
+  /// by the backend itself) or [accessToken] (phone via MSG91 — the backend
+  /// independently re-verifies it), whichever the OTP screen resolved for
+  /// this [identifier].
   Future<void> resetPassword({
     required String identifier,
-    required String code,
+    String? code,
+    String? accessToken,
     required String password,
     required String passwordConfirmation,
   }) {
     return _repository.resetPassword(
       identifier: identifier,
       code: code,
+      accessToken: accessToken,
       password: password,
       passwordConfirmation: passwordConfirmation,
     );

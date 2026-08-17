@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/otp/otp_provider_exception.dart';
+import '../../../core/otp/otp_provider_service.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
@@ -18,14 +20,14 @@ enum LoginMethod {
 }
 
 /// The one login error the API doc says needs distinct handling — see
-/// `API_DOC_from_backend.md` §5.4's table of three 422 causes, only
+/// `FLUTTER_APP_API_GUIDE.md` §5.4's table of three 422 causes, only
 /// distinguishable by exact message text.
 const _unverifiedPhoneMessage =
     'Verify your phone number with the OTP sent at signup before logging in.';
 
 /// Login screen supporting Email or Phone login modes.
 ///
-/// Calls `POST /login` (`API_DOC_from_backend.md` §5.4) and navigates to
+/// Calls `POST /login` (`FLUTTER_APP_API_GUIDE.md` §5.4) and navigates to
 /// `/home` on success — the router's `redirect` (see `app_router.dart`)
 /// also enforces this once [authProvider]'s status flips.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -97,12 +99,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final loginError = e.firstErrorFor('login');
       if (loginError == _unverifiedPhoneMessage &&
           _selectedMethod == LoginMethod.phone) {
-        if (!mounted) return;
-        context.push(
-          '/otp',
-          extra: OtpScreenArgs(
-              purpose: OtpPurpose.signup, identifier: _identifier),
-        );
+        try {
+          // No OTP has been sent yet for this attempt — trigger one before
+          // handing off to the OTP screen.
+          final reqId =
+              await ref.read(otpProviderServiceProvider).sendOtp(_identifier);
+          if (!mounted) return;
+          context.push(
+            '/otp',
+            extra: OtpScreenArgs(
+              purpose: OtpPurpose.signup,
+              identifier: _identifier,
+              reqId: reqId,
+            ),
+          );
+        } on OtpProviderException catch (otpError) {
+          setState(() => _errorMessage = otpError.message);
+        }
         return;
       }
       setState(() => _errorMessage = loginError ?? e.message);

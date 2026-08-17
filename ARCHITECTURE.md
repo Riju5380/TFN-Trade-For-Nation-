@@ -112,12 +112,15 @@ lib/
 │   │   ├── models/                 # Course, Module, Exam, Certificate
 │   │   └── repository/
 │   │
-│   ├── news/
+│   ├── news/                       # Real API — see NEWS_API_APP_DEVELOPER_GUIDE.md
 │   │   ├── screens/
-│   │   ├── widgets/
-│   │   ├── providers/             # news_filter_provider.dart (search + category state)
-│   │   ├── models/                 # News, NewsType
-│   │   └── repository/
+│   │   ├── widgets/                # news_card.dart, news_category_chips.dart
+│   │   ├── providers/              # news_provider.dart (paginated feed StateNotifier),
+│   │   │                          # news_categories_provider.dart (FutureProvider),
+│   │   │                          # news_filter_provider.dart (search text only — category
+│   │   │                          # selection lives in the feed provider, always a re-fetch)
+│   │   ├── models/                 # News, NewsCategory, NewsPage
+│   │   └── repository/             # news_repository.dart — real calls to the Laravel API
 │   │
 │   └── profile/
 │       ├── screens/

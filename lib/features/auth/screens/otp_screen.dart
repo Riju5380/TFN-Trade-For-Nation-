@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/otp/otp_provider_exception.dart';
+import '../../../core/otp/otp_provider_service.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../models/reset_password_args_model.dart';
@@ -11,16 +13,22 @@ import '../providers/auth_provider.dart';
 
 /// OTP verification screen for confirming user registration or password reset.
 ///
-/// Branches on [args.purpose]:
-/// - Signup: calls `POST /register/verify-otp` for real
-///   (`API_DOC_from_backend.md` §5.3), which logs the user in — navigates to
-///   `/home` on success.
-/// - Password Reset: there's no separate "verify code" endpoint (§5.8 checks
-///   the code and sets the new password together), so this screen just
-///   carries the code forward to [ResetPasswordScreen] via `context.push`.
+/// Branches on whether [OtpScreenArgs.reqId] is set:
+/// - Set (always true for signup/login-retry, phone-only; true for
+///   password-reset when the phone method was chosen): the typed code is
+///   verified against MSG91 directly ([OtpProviderService.verifyOtp]),
+///   which returns an access token forwarded to the backend — the backend
+///   independently re-verifies it with MSG91 (`FLUTTER_APP_API_GUIDE.md`
+///   §3). Signup reports it to `POST /register/verify-otp`, which logs the
+///   user in — navigates to `/home`. Password Reset carries the token
+///   forward to [ResetPasswordScreen].
+/// - `null` (password-reset by email only — MSG91's widget is phone/SMS-only):
+///   the typed code is submitted as-is, unchecked here, to
+///   [ResetPasswordScreen] — the backend checks it in one call at
+///   `POST /forgot-password/reset`.
 class OtpScreen extends ConsumerStatefulWidget {
-  /// Navigation arguments — purpose, identifier, and (for signup) the
-  /// original signup payload, needed to resend a fresh code.
+  /// Navigation arguments — purpose, identifier, and (for phone identifiers)
+  /// the MSG91 request ID for the code that was already sent.
   final OtpScreenArgs args;
 
   /// Constructs an [OtpScreen] widget.
@@ -31,8 +39,9 @@ class OtpScreen extends ConsumerStatefulWidget {
 }
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
-  /// The backend generates 6-digit codes for both signup and password-reset
-  /// OTPs — see `API_DOC_from_backend.md` §3's example (`"482913"`).
+  /// Every code in this app is 6 digits, whether typed for MSG91 or for the
+  /// backend's own Stub-mode/email codes — see `FLUTTER_APP_API_GUIDE.md`
+  /// §3's example (`"482913"`).
   static const _codeLength = 6;
 
   final List<TextEditingController> _controllers =
@@ -46,9 +55,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   bool _isResending = false;
   String? _errorMessage;
 
+  /// The MSG91 request ID for the current code, or `null` for an email
+  /// identifier (which never goes through MSG91 at all) — starts as
+  /// whatever [OtpScreenArgs.reqId] carried in.
+  String? _reqId;
+
   @override
   void initState() {
     super.initState();
+    _reqId = widget.args.reqId;
     _startResendCountdown();
   }
 
@@ -81,21 +96,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   String get _enteredCode => _controllers.map((c) => c.text).join();
 
-  /// Resends a fresh code. For signup, re-submits the original registration
-  /// (the doc's own recovery path for a dead code: "request a brand new
-  /// one" — see `API_DOC_from_backend.md` §5.3). For password reset, simply
-  /// calls `POST /forgot-password/otp` again (§5.7).
+  /// Resends the code. With a [_reqId] (phone), re-sends via
+  /// [OtpProviderService.retryOtp] for the same request ID — never a fresh
+  /// `POST /register`. Without one (email only), re-calls
+  /// `requestPasswordResetOtp` (`FLUTTER_APP_API_GUIDE.md` §5.7) for a
+  /// fresh backend-generated code.
   Future<void> _onResendOtpPressed() async {
     if (_resendSeconds > 0 || _isResending) return;
-
-    final signupPayload = widget.args.signupPayload;
-    if (widget.args.purpose == OtpPurpose.signup && signupPayload == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Please sign up again to receive a new code.')),
-      );
-      return;
-    }
 
     setState(() {
       _isResending = true;
@@ -103,8 +110,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
 
     try {
-      if (widget.args.purpose == OtpPurpose.signup) {
-        await ref.read(authProvider.notifier).signUp(signupPayload!);
+      final reqId = _reqId;
+      if (reqId != null) {
+        await ref.read(otpProviderServiceProvider).retryOtp(reqId);
       } else {
         await ref
             .read(authProvider.notifier)
@@ -114,10 +122,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       _startResendCountdown();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('A new OTP code has been sent to your phone.'),
+          content: Text('A new OTP code has been sent.'),
           duration: Duration(seconds: 2),
         ),
       );
+    } on OtpProviderException catch (e) {
+      setState(() => _errorMessage = e.message);
     } on ApiException catch (e) {
       setState(() => _errorMessage = e.message);
     } finally {
@@ -127,22 +137,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   /// Handles OTP Verify button press.
   ///
-  /// Signup: verifies the code for real and logs the user in.
-  /// Password Reset: nothing to verify yet — carries the code forward.
+  /// With a [_reqId] (phone): verifies the entered code against MSG91
+  /// first, then forwards the access token it returns — Signup reports it
+  /// to the backend, which logs the user in; Password Reset carries it to
+  /// [ResetPasswordScreen]. Without one (email only): the typed code is
+  /// forwarded to [ResetPasswordScreen] unchecked — the backend checks it
+  /// in one call at `POST /forgot-password/reset`.
   Future<void> _onVerifyPressed() async {
     if (_isSubmitting) return;
     final code = _enteredCode;
     if (code.length != _codeLength) {
       setState(() => _errorMessage = 'Enter all $_codeLength digits');
-      return;
-    }
-
-    if (widget.args.purpose != OtpPurpose.signup) {
-      context.push(
-        '/reset-password',
-        extra:
-            ResetPasswordArgs(identifier: widget.args.identifier, code: code),
-      );
       return;
     }
 
@@ -152,14 +157,42 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
 
     try {
+      final reqId = _reqId;
+      if (reqId == null) {
+        if (!mounted) return;
+        context.push(
+          '/reset-password',
+          extra: ResetPasswordArgs.withCode(
+              identifier: widget.args.identifier, code: code),
+        );
+        return;
+      }
+
+      final accessToken = await ref
+          .read(otpProviderServiceProvider)
+          .verifyOtp(reqId: reqId, otp: code);
+
+      if (widget.args.purpose != OtpPurpose.signup) {
+        if (!mounted) return;
+        context.push(
+          '/reset-password',
+          extra: ResetPasswordArgs.withAccessToken(
+              identifier: widget.args.identifier, accessToken: accessToken),
+        );
+        return;
+      }
+
       await ref.read(authProvider.notifier).verifySignupOtp(
             phoneNumber: widget.args.identifier,
-            code: code,
+            accessToken: accessToken,
           );
       if (!mounted) return;
       context.go('/home');
+    } on OtpProviderException catch (e) {
+      setState(() => _errorMessage = e.message);
     } on ApiException catch (e) {
-      setState(() => _errorMessage = e.firstErrorFor('code') ?? e.message);
+      setState(
+          () => _errorMessage = e.firstErrorFor('access_token') ?? e.message);
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }

@@ -23,7 +23,7 @@ final liveCallMessagesProvider = Provider<List<AdminMessage>>((ref) {
 /// Real eligibility is "has an active course purchase OR has topped up the
 /// virtual wallet" (exact wallet threshold still unconfirmed — see
 /// REQUIREMENTS.md Open Questions #5). Neither auth nor wallet logic exists
-/// yet (Phase 2/5), so Phase 1 models this as a plain toggle defaulting to
-/// "not eligible" — this lets [LiveCallsScreen] demonstrate both the locked
-/// and unlocked states without real backend data.
-final liveCallsAccessProvider = StateProvider<bool>((ref) => false);
+/// yet (Phase 2/5), so this is fixed at "not eligible" — no UI toggle to
+/// change it anymore, [_LockedState] is the only reachable state until a
+/// later phase wires the real check.
+final liveCallsAccessProvider = Provider<bool>((ref) => false);

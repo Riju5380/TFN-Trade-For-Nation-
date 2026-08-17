@@ -4,26 +4,616 @@
 > end of every session. This is the first file a new model/session should
 > read (after AGENTS.md) to know exactly what exists and what's next.
 
-## Current Phase: **Phase 1 — Screens (dummy data), with Phase 2 (Auth logic) pulled forward**
+## Current Phase: **Phase 1 — Screens (dummy data), with Phase 2 (Auth logic), Phase 3 (Courses logic), and Phase 4 (News logic) pulled forward**
 
 Auth logic (Phase 2) was jumped ahead of schedule, out of the usual one-phase-
 at-a-time order, because the backend dev delivered a verified API contract
-(`API_DOC_from_backend.md`) for it. Remaining Phase 1 screens (Order Book,
-Position Book, Portfolio, Options chain) are still outstanding.
+(now `FLUTTER_APP_API_GUIDE.md`, superseding the original `API_DOC_from_backend.md`)
+for it. News logic (Phase 4) was pulled forward the same way once
+`NEWS_API_APP_DEVELOPER_GUIDE.md` arrived, and Courses logic (Phase 3) the
+same way once the backend's Courses/Exams/Certificates endpoints landed
+(§5.12–5.20 of `FLUTTER_APP_API_GUIDE.md`, plus `COURSES_WORKFLOW.md`).
+Remaining Phase 1 screens (Order Book, Position Book, Portfolio, Options
+chain) are still outstanding.
 
 ## Overall Phase Status
 | Phase | Description                            | Status       |
 |-------|----------------------------------------|--------------|
 | 1     | All screens, dummy data                | In progress  |
 | 2     | Auth logic (signup/login/OTP/forgot)   | In progress — biometric login still not started |
-| 3     | Courses logic                          | Not started  |
-| 4     | News logic                             | Not started  |
+| 3     | Courses logic                          | In progress — browse/detail/rating/module progress/exam/certificates wired to the real API; free self-enroll and real Razorpay purchase/verify now wired too (see log below) — real Razorpay credentials still pending from the client, so purchases only work against the backend's Stub gateway today |
+| 4     | News logic                             | In progress — feed + categories wired to the real API; backend `image_url` bug found for admin-uploaded images (see log below); push notifications not started |
 | 5     | Paper trading logic                    | Not started  |
 | 6     | Testing, real API wiring, polish       | Not started  |
 
 ---
 
 ## Log
+
+### [Phase 3: Courses — real Razorpay purchase + free self-enroll; Certificates reject status] — 2026-08-13
+- Srijit dropped three backend handoff docs into a new `XXX_new_change/`
+  folder: an updated `FLUTTER_APP_API_GUIDE.md`, `PHASE2_COURSES_SECTION_GUIDE.md`,
+  and `RAZORPAY_PAYMENT_GATEWAY_GUIDE.md` — merged the guide into the root
+  copy, moved the two new guides to the repo root, and deleted the folder
+  (same pattern as the earlier V2 guide merge).
+- **Free vs. paid courses**: every course now returns a server-computed
+  `is_free` boolean (`Course.isFree` — always branch off this, never
+  `price == 0` client-side, per the guide's own warning). Free courses
+  self-enroll via `POST /courses/{id}/enroll` (§5.21), no payment; priced
+  courses go through a real two-step Razorpay flow: `POST
+  /courses/{id}/purchase` (§5.22, creates an order) → Razorpay Checkout →
+  `POST /course-purchases/{id}/verify` (§5.23).
+- Replaced `CourseDetailNotifier.mockPurchase()` (a local-only optimistic
+  patch, since no purchase endpoint existed before this) with real
+  `enroll()` and `purchase()` methods in `course_detail_provider.dart`. New
+  `CourseDetailState.isPurchasing`/`purchaseError` fields — a user
+  cancelling Checkout is treated as a quiet no-op (no error shown), a real
+  failure surfaces `purchaseError`.
+- New `lib/core/payments/razorpay_checkout_service.dart` (mirrors
+  `lib/core/otp/otp_provider_service.dart`'s interface + real-impl +
+  Riverpod-provider shape): wraps the `razorpay_flutter` plugin's
+  callback-based `Razorpay` class in a `Future`-returning
+  `RazorpayCheckoutService.checkout()`, with a `RazorpayCheckoutResult`
+  that distinguishes success / user-cancelled / real-failure. Added the
+  `razorpay_flutter` (1.4.5) dependency.
+- `course_repository.dart`: added `enrollFree`, `purchaseCourse`,
+  `verifyPurchase` to `CourseRepository`/`ApiCourseRepository`, removed the
+  now-stale "no purchaseCourse method" doc comment. New
+  `CoursePurchaseOrder` model in `course_model.dart` for the purchase
+  endpoint's response shape (nullable `orderId` signals "already has
+  access, nothing to check out" per the guide).
+- `course_detail_screen.dart`'s `_BuyButton` now branches on `course.isFree`
+  ("Enroll — Free" vs. "Buy Course — ₹X"), shows a spinner while
+  `isPurchasing`, and surfaces `purchaseError` inline. `course_card.dart`
+  shows a "Free" label instead of "₹0".
+- **Certificates**: `GET /certificates` (§5.11) changed — Revoke/Reissue
+  are gone; a still-pending certificate can now be **rejected** by an admin
+  (with a `rejection_reason`), and rejected rows now appear in this list
+  (previously only approved rows were ever returned). `Certificate.issuedAt`/
+  `approvedAt`/`fileUrl` are now nullable, added `status`/`rejectionReason`.
+  `certifications_screen.dart`'s tile renders a rejected certificate
+  distinctly (its reason, no tap action, no file) instead of assuming every
+  row is an approved, downloadable one.
+- Tests: added `testFreeCourse`/`testFreeCourseDetail`/`testRejectedCertificate`
+  fixtures and `enrollFree`/`purchaseCourse`/`verifyPurchase` fakes to
+  `test/helpers/fake_courses.dart`; new `test/helpers/fake_payments.dart`
+  (`FakeRazorpayCheckoutService`, mirroring `FakeOtpProviderService`).
+  Rewrote the old "buying a course" widget test for the new async
+  purchase+verify flow (using the fake checkout service, not the real SDK —
+  can't run in `flutter test`), added a free-enroll widget test, and
+  replaced the old `mockPurchase` provider-level test with `enroll`/
+  `purchase` ones (including a cancelled-checkout case). Added a mixed
+  approved/rejected case to `certifications_ui_test.dart`.
+- Ran `flutter analyze` (0 new issues — same 3 pre-existing infos/warnings
+  unrelated to this change) and `flutter test` (35 of 36 pass — same
+  pre-existing, unrelated `auth_ui_test.dart` "Forgot password by email..."
+  failure flagged in every session since it first appeared).
+- **Confirmed with Srijit: Paper Trading's parallel subscription-payment
+  flow** (same guide, §5.24–5.26 — `/paper-trading/subscribe` +
+  `/paper-trading/subscriptions/{id}/verify`, structurally identical to the
+  course-purchase flow) **is explicitly out of scope for this pass** — Paper
+  Trading is Phase 5 and hasn't started; only Courses was wired up now.
+- **Not yet done** (needs Srijit + the connected device): real Razorpay
+  credentials are still pending from the client, so the backend runs the
+  Stub gateway — free enroll is fully testable end-to-end today, but tapping
+  "Buy Course" will hand the Razorpay Checkout SDK a stub (non-`rzp_...`)
+  key and is expected to fail to open correctly; that's a backend-side gap,
+  not an app regression. Also worth an on-device check of the Purchased
+  Courses tab against the course Srijit already manually enrolled via the
+  Admin panel, now that `Course.fromJson` requires `is_free` in the response.
+- NEXT: on-device verification per the above; real Razorpay credentials
+  from the client before the paid flow is truly end-to-end testable; a
+  Paper Trading subscription pass once Phase 5 starts; same longer-standing
+  items as prior entries — biometric login, remaining Phase 1 trading
+  screens, client sign-off on Equity/Forex/IPO.
+
+### [Phase 3: Courses logic — real API wiring, exams, certificates, video/PDF playback] — 2026-08-12
+- Merged the backend's updated `FLUTTER_APP_API_GUIDE_V2.md` (Courses/Exams/
+  Certificates endpoints, §5.12–5.20 + §9) into `FLUTTER_APP_API_GUIDE.md`
+  and deleted the V2 file — single source of truth again. Resolved
+  REQUIREMENTS.md's Open Question #2 (per-module vs. final exam): confirmed
+  one Final Exam per course, no more per-module exams going forward.
+- Rewrote `features/courses/models/course_model.dart` with real `fromJson`
+  parsing (`Course`, `CourseCategory`, `CourseModule`, `ModuleContent`,
+  `CourseExam`, `ExamQuestion`/`ExamOption`/`ExamAnswer`/`ExamAttempt`,
+  `Certificate`) — ids are now `int` (were `String`), and `ModuleContent`
+  gained a `payloadKind` getter (link/document/notes/none) derived from
+  which payload field is populated, per the API doc's explicit warning not
+  to switch on the open-ended `content_type` string.
+- New `repository/course_repository.dart` (`CourseRepository` +
+  `ApiCourseRepository`), mirroring `auth_repository.dart`/`news_repository.dart`'s
+  shape — one method per endpoint. No `purchaseCourse` method: no such
+  endpoint exists yet (blocked on payment gateway credentials, same gap
+  Paper Trading's subscription flow has).
+- Rewired providers: `courses_provider.dart` (real paginated feed with
+  debounced server-side search — Courses' `?q=` is real, unlike News'
+  client-side-only search), new `course_categories_provider.dart`,
+  `course_detail_provider.dart` (fetch/rate/completeModule/mockPurchase),
+  `course_exams_provider.dart`, `exam_attempt_provider.dart`, and a rewritten
+  `certificates_provider.dart` (`.autoDispose`, since there's no push
+  notification for admin approval — polls on natural refresh points per
+  `COURSES_WORKFLOW.md`).
+- Screens: `courses_screen.dart` (server search/filter, ID-based nav),
+  `course_detail_screen.dart` (real progress/rating/exam section, dropped
+  the old Ratings & Reviews list — no such endpoint exists, only an
+  aggregate rating + a write-only rate action), new `exam_screen.dart`
+  (`/exams/:id`), new `video_player_screen.dart` (`video_player` + `chewie`,
+  HLS via CloudFront/MediaConvert) and `document_viewer_screen.dart`
+  (`flutter_pdfview`, also reused for certificate PDFs), rewritten
+  `certifications_screen.dart` (real `GET /certificates` data).
+- Router: Courses detail route moved from `state.extra`-passed `Course`
+  objects to ID-based `/courses/:id` (always re-fetches fresh
+  `has_access`/progress); new top-level `/exams/:id`,
+  `/course-content/video`, `/course-content/document` routes.
+- "Buy Course" stays a local, session-only optimistic mock (`hasAccess`
+  patched on both the detail state and the shared feed list) — Razorpay is
+  explicitly *not* wired this pass, since there's no backend order-create/
+  verify endpoint to call yet.
+- Deleted `mock_data/courses.dart`, the old `courses_filter_provider.dart`,
+  and the old single-level `module_tile.dart` (replaced by
+  `module_section.dart` + `module_content_tile.dart`, since completion is
+  per-module now, not per content item).
+- Rewrote `test/courses_ui_test.dart` and `test/certifications_ui_test.dart`
+  against a new `test/helpers/fake_courses.dart` (`FakeCourseRepository`,
+  mirroring `fake_news.dart`'s shape). Found and fixed two real bugs during
+  this: (1) `CertificatesNotifier.fetch()` could crash with "used after
+  dispose" — `.autoDispose` + `ExamAttemptNotifier`'s invalidate-on-pass
+  recreates-then-disposes it when unwatched, now guarded with `mounted`
+  checks; (2) the Certifications empty state had no `RefreshIndicator` at
+  all, so a user with zero certificates could never pull-to-refresh to
+  check again — fixed. Also added `coursesOverrides()` to
+  `test/home_ui_test.dart`, which previously hit the real (mocked-400 in
+  tests) network path for its Certifications quick-action check.
+- Ran `flutter analyze` (0 issues, 2 pre-existing `deprecated_member_use`
+  infos from `RadioListTile.groupValue` unrelated to this change) and
+  `flutter test` (31 of 32 pass — same pre-existing, unrelated
+  `auth_ui_test.dart` failure noted in earlier entries).
+- NEXT: Razorpay purchase integration once the backend adds order-create/
+  verify endpoints; the Home screen's Courses card subtitle can no longer
+  show "X% Complete" (that field isn't on the `GET /courses` list shape,
+  only on detail) — currently a generic "Continue where you left off"
+  nudge, revisit if a real stat becomes available; consider fixing the
+  `RadioListTile` deprecation via a `RadioGroup` ancestor when convenient.
+
+### [Fixed: News Detail body text invisible in dark mode] — 2026-08-10
+- Srijit reported the article description/body text on the News Detail
+  screen wasn't visible in dark mode.
+- Root cause: `news_detail_screen.dart`'s `_NewsDetailBody` hardcoded
+  `color: Colors.black87` on the `news.content` `Text` — near-black text on
+  a near-black dark-mode background. Every other text style on this screen
+  (title, date) had no explicit color, so it correctly inherited the
+  theme's `onSurface`-derived default; this one line was the only
+  hardcoded, non-theme-aware color on the screen.
+- Fix: removed the hardcoded color, now uses
+  `Theme.of(context).colorScheme.onSurface` — correct in both themes,
+  matching how every other color on this screen already resolves.
+- Ran `flutter analyze` (0 issues) and `flutter test test/news_ui_test.dart`
+  (8 of 8 pass).
+- NEXT: same as the entries below.
+
+### [Dark theme: cards + bottom nav bar now a touch lighter than the background] — 2026-08-10
+- Srijit asked for dark mode's cards, and the bottom nav bar, to both use "a
+  very little light colour" instead of the flat `colorScheme.surface` they
+  shared with the background before.
+- `app_theme.dart`'s `AppTheme.dark` now passes `_darkColorScheme.surfaceContainerLow`
+  (0xFF1B1B1B — one step lighter than `surface`'s 0xFF131313) as both
+  `cardColor` and the new `navigationBarBackgroundColor` param, instead of
+  `colorScheme.surface` for both. `_buildTheme` gained that third
+  `navigationBarBackgroundColor` param (previously `NavigationBarThemeData`
+  hardcoded `colorScheme.surface` for both themes) so light and dark can
+  differ here — light's bottom bar stays exactly as it was
+  (`_lightColorScheme.surface`, untouched per Srijit's earlier "bottom bar
+  stays as-is" instruction for the topbar-matching change). Kept dark
+  cards' existing `cardHasBorder: true` outline on top of the new fill —
+  border + a lighter fill together read as "raised" more clearly than
+  either alone did.
+- Ran `flutter analyze` (0 issues) and `flutter test` (27 of 28 pass — same
+  pre-existing, unrelated `auth_ui_test.dart` failure as prior entries).
+- NEXT: same as the entries below.
+
+### [Light theme: cards now a slight tint of the background instead of pure white] — 2026-08-10
+- Follow-up to the two theme entries below: Srijit asked for the card color
+  to stop being flat pure white and instead carry a very slight tint of the
+  background color.
+- `app_theme.dart`'s light `cardColor` is now `Color.lerp(surfaceContainerLowest,
+  surfaceContainerLow, 0.12)` — a new `_lightCardTintAmount` constant — 12%
+  of the background tone blended into the previously pure-white card fill,
+  instead of a flat `surfaceContainerLowest`. Still clearly lighter than the
+  background (contrast/pop is preserved), just no longer stark white.
+  Dark theme untouched (its cards were never white to begin with).
+- Ran `flutter analyze` (0 issues) and `flutter test` (27 of 28 pass — same
+  pre-existing, unrelated `auth_ui_test.dart` failure as prior entries).
+- NEXT: same as the entries below.
+
+### [App-wide: top bar now matches the app background color] — 2026-08-10
+- Follow-up to the background/card contrast change below: Srijit asked for
+  the top bar to use the same color as the app background (confirmed this
+  means the new darker `scaffoldBackgroundColor`, not the white card color;
+  confirmed the bottom nav bar stays as it is — not part of this change).
+- `app_theme.dart`'s `appBarTheme.backgroundColor` now reads the same
+  `scaffoldBackgroundColor` param passed into `_buildTheme`, instead of the
+  separate `colorScheme.surface` it used before. In light mode this makes
+  the top bar blend into the body (both `surfaceContainerLow`) instead of
+  sitting at the old, slightly lighter tone; in dark mode this is a no-op
+  (`scaffoldBackgroundColor` there is still `colorScheme.surface`, the same
+  value the AppBar already used). Applies to every tab automatically since
+  they all share `dynamic_top_bar.dart`'s plain `AppBar()` (no
+  per-screen `backgroundColor` override to fight with) — checked
+  `instrument_detail_screen.dart`'s separate `AppBar` too, same inheritance.
+  Left Market's own internal header (`market_screen.dart`, a distinct
+  `surfaceContainerHigh` layer below the shell's top bar) untouched — not
+  what "topbars" referred to here.
+- Ran `flutter analyze` (0 issues) and `flutter test` (27 of 28 pass — same
+  pre-existing, unrelated `auth_ui_test.dart` failure as prior entries).
+- NEXT: same as the entries below.
+
+### [App-wide: light theme background darkened one step so cards visually pop] — 2026-08-10
+- Srijit asked for the light-mode app background to be "a little dark" so
+  cards look more enhanced. Root cause of the flat look: `app_theme.dart`'s
+  light theme previously set `scaffoldBackgroundColor` AND `CardTheme.color`
+  to the *same* token (`colorScheme.surface`), so cards only stood apart via
+  a subtle elevation shadow, never a fill-color difference.
+- `AppTheme._buildTheme` now takes explicit `scaffoldBackgroundColor`/
+  `cardColor` params instead of hardcoding `colorScheme.surface` for both.
+  Light theme: background = `surfaceContainerLow` (one step darker than the
+  old `surface`), cards = `surfaceContainerLowest` (pure white) — giving
+  cards a real fill-color lift, not just shadow. Dark theme is unchanged
+  (background/cards both stay `colorScheme.surface`, still relying on its
+  existing border-based card style) since Srijit only asked about light
+  mode. Also set the top-level `ThemeData.cardColor` (previously unset) to
+  the same value as `CardThemeData.color`, so custom "card-like" widgets
+  that aren't a literal `Card` can read `Theme.of(context).cardColor`
+  instead of duplicating light/dark-specific color logic themselves.
+- Updated the two custom card-like containers that had hardcoded
+  `colorScheme.surface` as their own fill — `quick_action_block.dart`
+  (Home's quick-action cards) and `instrument_list_item.dart` (Market's
+  instrument rows) — to read `theme.cardColor` instead, so they pick up the
+  new lighter-than-background fill in light mode automatically, without
+  changing dark mode's look (a naive `colorScheme.surfaceContainerLowest`
+  swap would have wrongly *darkened* these in dark mode, since M3's
+  container-tier direction inverts between light/dark ColorSchemes).
+  Left `message_input_bar.dart`'s `colorScheme.surface` alone — that's a
+  bottom toolbar/chrome element like the `AppBar`/`NavigationBar` (both
+  intentionally still on `colorScheme.surface`), not a card.
+- Ran `flutter analyze` (0 issues) and `flutter test` (27 of 28 pass — same
+  pre-existing, unrelated `auth_ui_test.dart` failure as prior entries, not
+  touched here).
+- NEXT: same as the entries below. Worth an on-device look to confirm the
+  new background/card contrast reads well against real content (not just
+  in isolation) — theme changes like this are easy to misjudge from code
+  alone.
+
+### [News Detail screen: minimal top bar + swipe between articles] — 2026-08-10
+- Srijit asked for a design change to `news_detail_screen.dart`: drop the
+  large "News Detail" `AppBar` title, keep just a small back arrow, and
+  lower the top bar's height; also add left/right swipe to move between
+  other articles without going back to the feed first.
+- `AppBar`: removed the `title` entirely (leaving just the auto-inferred
+  back arrow) and set `toolbarHeight: 40.0` (default is 56.0).
+- Swipe: `NewsDetailScreen` is now a `ConsumerStatefulWidget` wrapping a
+  `PageView.builder` over `filteredNewsProvider` — the same search/category-
+  filtered list the feed screen is currently showing, so swiping moves
+  through exactly what the user was browsing, not a separate snapshot. The
+  initially-tapped article (still passed via router `extra`, since there's
+  no `GET /news/{id}` endpoint) is only used once, in `initState`, to locate
+  its starting index for the `PageController` — a controller's
+  `initialPage` can't be changed after construction, and the list isn't
+  expected to change while this screen is open (search/category controls
+  live on the feed screen underneath). Falls back to showing just the
+  tapped article (no `PageView`) if the list is ever empty when this screen
+  opens.
+- Extracted the existing image/category/title/date/content column into a
+  private `_NewsDetailBody` widget so each `PageView` page renders one
+  article's content independently (was previously inlined directly in
+  `NewsDetailScreen.build`).
+- Updated `test/news_ui_test.dart`: the two detail-screen assertions that
+  checked for the now-removed "News Detail" title text now check for the
+  `PageView` + the `Icons.access_time` date-row icon instead (both unique to
+  the detail screen, since the feed screen underneath stays mounted and
+  could otherwise match on shared text). Added a new test — swiping the
+  `PageView` (via `tester.fling`, not `tester.drag`, since a plain drag
+  didn't reliably cross the page-turn velocity threshold) between the two
+  fake articles moves the visible content between them, checked via
+  `find.descendant(of: pageView, ...)` to avoid ambiguity with the feed
+  screen's own matching text underneath.
+- Ran `flutter analyze` (0 issues) and `flutter test` (27 of 28 pass — the
+  same pre-existing, unrelated `auth_ui_test.dart` failure flagged in the
+  entry below, not touched here).
+- NEXT: same as the entries below — the backend `image_url` fix, on-device
+  verification of pagination/pull-to-refresh, the pre-existing
+  `auth_ui_test.dart` failure, biometric login, remaining Phase 1 trading
+  screens, client sign-off on Equity/Forex/IPO.
+
+### [Found: backend returns a relative `image_url` for admin-uploaded News images — no app change made] — 2026-08-10
+- Srijit tested the News feature (previous log entry below) on a real device
+  against the live backend and reported the title image on an
+  admin-authored article ("Editor news", category "trading") renders as a
+  broken-image icon (screenshot confirmed the `errorBuilder` fallback in
+  `news_card.dart`/`news_detail_screen.dart` was actually firing — not a
+  layout issue).
+- **Root cause confirmed, backend-side, not a Flutter bug**: Srijit pulled
+  the real `image_url` value returned for that article —
+  `news/images/NnyyhMngpJ68LVy63gKrmcvjaM9nVWTwh0RY1z55.jpg` — a **relative
+  storage path with no scheme/host**, not the "absolute, ready-to-load URL"
+  `NEWS_API_APP_DEVELOPER_GUIDE.md` §3.1 documents and promises. `Image.network`
+  can't load a schemeless relative path, so it fails immediately, matching
+  the screenshot exactly. This is specifically the "(b) uploaded through the
+  Admin Panel" case the guide calls out — the backend's `NewsArticleResource`
+  is very likely returning the raw stored-path DB column for admin-uploaded
+  images instead of running it through `Storage::url()`/`asset()` (the
+  guide's own §3.1 example shape is `https://your-domain.com/storage/news/...`
+  — i.e. origin + `/storage/` + the stored path).
+- Ruled out platform/client causes before concluding this: checked
+  `AndroidManifest.xml` (has `INTERNET` permission, no cleartext block, no
+  `networkSecurityConfig`) and `ios/Runner/Info.plist` (no `NSAppTransportSecurity`
+  restriction) — neither would explain this regardless, since the failure is
+  a malformed URL, not a blocked one. Also confirmed no dart-define
+  override points the app at a different/local backend.
+- **Confirmed with Srijit: no client-side workaround added.** The app
+  already does exactly what the guide's own data-safety checklist asks
+  (null-checks `imageUrl`, has an `errorBuilder` fallback, applies zero
+  client-side URL rewriting) — the correct fix is the backend returning what
+  its own documented contract says it returns. Chose not to add a
+  guess-the-storage-URL client-side patch, since that would encode an
+  assumption about the backend's disk/URL structure that could be wrong or
+  need un-doing once the backend is fixed properly.
+- No `lib/` files changed this session — diagnosis + doc-only.
+- NEXT: hand the backend dev this exact repro (article "Editor news",
+  `image_url = "news/images/NnyyhMngpJ68LVy63gKrmcvjaM9nVWTwh0RY1z55.jpg"`) —
+  `NewsArticleResource` (or wherever `image_url` is assembled) needs to run
+  admin-uploaded `image` paths through `Storage::url()`/`asset()` before
+  returning them. Once fixed, re-open "Editor news" on-device to confirm.
+  Same outstanding items as the entry below otherwise (on-device
+  verification of pagination/pull-to-refresh/category re-fetch, the
+  pre-existing unrelated `auth_ui_test.dart` failure, biometric login,
+  remaining Phase 1 trading screens, client sign-off on Equity/Forex/IPO).
+
+### [News logic (Phase 4) wired to the real backend] — 2026-08-10
+- Srijit handed over `NEWS_API_APP_DEVELOPER_GUIDE.md` — a verified contract
+  for two Sanctum-authed Laravel endpoints (`GET /news`, `GET /news-categories`)
+  — and asked to build out News for real. Same pattern as the Auth pull-forward:
+  jumped News from Phase 1 dummy data straight to Phase 4, replacing the mock
+  provider with a real `repository/` layer mirroring `auth_repository.dart`.
+- **Model rework** (`news_model.dart`): `News` now matches the real API shape
+  (`id: int`, `title`, `content`, `imageUrl`/`category`/`publishedAt` all
+  nullable) — dropped `NewsType`/`thumbnailUrl`/`description` naming entirely,
+  since the backend confirmed News never carries video (Decisions Log item
+  18). Added `NewsCategory` (`id`, `name`) and `NewsPage` (the first
+  pagination model in this app, parsed from Laravel's `data`/`links`/`meta`
+  paginator envelope).
+- **New `repository/news_repository.dart`**: abstract `NewsRepository` +
+  `ApiNewsRepository` + `newsRepositoryProvider`, copying
+  `auth_repository.dart`'s exact two-part pattern over `ApiClient`.
+- **Providers reworked**: `news_provider.dart` is now a `StateNotifier`
+  (`NewsFeedState`/`NewsFeedNotifier`) handling pagination
+  (`loadInitial`/`loadMore`/`refresh`) and category selection
+  (`selectCategory`) — category filtering always triggers a fresh
+  `?category_id=` fetch, never a client-side filter, per the API guide. A
+  401 during any fetch logs the session out via `authProvider`, reusing the
+  app's existing session-expired flow instead of a News-specific error
+  screen. New `news_categories_provider.dart` (`FutureProvider`) replaces the
+  old client-derived-from-articles category list with a real
+  `GET /news-categories` call. `news_filter_provider.dart` trimmed to search-
+  text only — **confirmed scope with Srijit**: search filters only
+  already-loaded articles (there's no backend `?q=` endpoint yet), with a
+  small on-screen hint clarifying that limitation.
+- **Screens rebuilt**: extracted `NewsCard`/`NewsCategoryChips` out of
+  `news_screen.dart` into a new `widgets/` folder (matching Courses'
+  convention). `news_screen.dart` gained the app's first infinite-scroll
+  implementation (`ScrollController` near the list's end triggers
+  `loadMore`) plus pull-to-refresh, loading/error/empty states. Every article
+  render checks `imageUrl`/`category`/`publishedAt` for `null` before
+  rendering that part (falling back to "Date unavailable" for the
+  documented `null published_at` edge case), per the guide's data-safety
+  checklist. `news_detail_screen.dart` dropped the video-placeholder branch
+  entirely and applies the same null-safety fallbacks — it still receives
+  the full `News` object via router `extra` since there's no
+  `GET /news/{id}` endpoint to re-fetch by id.
+- **Tests**: new `test/helpers/fake_news.dart` (`FakeNewsRepository` +
+  `newsOverrides()`, mirroring `fake_auth.dart`). Rewrote
+  `test/news_ui_test.dart` — provider-level tests (pagination, category
+  re-fetch capture, 401 → logout, empty-page-is-not-an-error) plus widget
+  tests (rendering, chip tap, search, null-field safety, detail
+  navigation). Fixed 2 **pre-existing, unrelated** tests
+  (`shell_navigation_test.dart`, `home_ui_test.dart`) that asserted the old
+  dummy News headline text as a proxy for "we're on the News tab" — switched
+  both to check the screen's static search-bar hint instead, since the feed
+  content is now real fetched data with nothing fixed to assert on.
+- Deleted `lib/mock_data/news_items.dart` (no longer referenced anywhere),
+  per CONVENTIONS.md's Phase 1→real-logic rule.
+- Ran `flutter analyze` (0 issues) and `flutter test` — all News-related
+  suites pass (26 of 27 total). **One pre-existing, unrelated failure**
+  remains in `auth_ui_test.dart` ("Forgot password by email..." — an
+  identifier-formatting assertion) — confirmed via `git stash` that this
+  failure exists independent of this session's News changes (present in
+  uncommitted auth work from before this session started); flagging for a
+  future pass, not fixed here since it's out of News's scope.
+- **Not yet done** (needs Srijit + a real device): on-device verification
+  against the live backend (`https://tradefornation.tech/api/v1`, already
+  the default `ApiConfig.baseUrl`) — confirming a real article feed loads,
+  category chips re-fetch, infinite scroll reaches the last page, and
+  pull-to-refresh works end-to-end.
+- NEXT: on-device News verification against the real backend; fix the
+  pre-existing `auth_ui_test.dart` failure flagged above; same longer-
+  standing items as prior entries — biometric login, remaining Phase 1
+  trading screens, client sign-off on the Equity/Forex cut and IPO
+  reinstatement.
+
+### [Backend replied to the MSG91 handoff: no code bug, flipped to Widget mode, naming question resolved] — 2026-08-09
+- Srijit handed over `MSG91_OTP_INVESTIGATION_REPORT.md` — the backend dev's reply to
+  `MSG91_WIDGET_MODE_HANDOFF.md` (previous log entry below), written after an "OTP generate is
+  not working" report. Reviewed it against the actual app code; **found no bug and no logic
+  change needed** — the report confirms the app's `access_token` field/shape on
+  `/register/verify-otp` and `/forgot-password/reset` is exactly correct.
+- Key confirmations from the report: (1) the backend flipped its default from Stub to
+  `msg91_widget` mode on 09 Aug 2026; (2) the earlier "`access-token` vs `access_token`" open
+  question was never a real naming conflict — they're two unrelated API surfaces (MSG91's client
+  SDK response shape, vs. the app→backend field name) that happen to both involve a token; (3)
+  the SDK-response-key question is genuinely only answerable via MSG91's own Flutter SDK docs or
+  a live credentialed test, not from the backend's codebase.
+- Updated `MSG91_WIDGET_MODE_HANDOFF.md` to reflect the reply: marked the mode-switch and
+  server-side re-verification items as done (removed from "outstanding"), reframed the naming
+  question as resolved-but-still-open-on-our-side, and trimmed "what's outstanding" down to
+  credentials only (Widget ID + client-safe token for the app; Auth Key + Widget ID for the
+  backend's Settings) — the sole remaining blocker on either side.
+- Fixed a small stale/misleading comment in `lib/core/otp/otp_provider_service.dart`'s
+  `verifyOtp` — it previously pointed readers at `FLUTTER_APP_API_GUIDE.md` §3 to "confirm the
+  key name," but per the report that doc can't answer this; reworded to point at MSG91's own SDK
+  docs/a live test instead, and removed a now-inaccurate implication that the backend not being
+  in Widget mode was why this was unconfirmed (it now is — credentials are the actual blocker).
+- Ran `flutter analyze` (0 issues) — doc/comment-only pass, no functional code touched.
+- NEXT: whoever has MSG91 dashboard access creates the Widget and pulls the Widget ID + app
+  token (for us) and Auth Key (for the backend); once both sides have real credentials, run one
+  real signup and one real phone-based password reset together to confirm the whole path
+  end-to-end for the first time — including finally confirming the SDK's real access-token
+  response key. Same longer-standing items as prior entries otherwise.
+
+### [Fixed OTP integration to match the backend dev's real MSG91 contract; ADMIN_CRM_NOTES audited (no changes needed)] — 2026-08-09
+- Srijit handed over `FLUTTER_APP_API_GUIDE.md` — a newer, authoritative API doc from the
+  backend dev — and asked whether the app follows it, plus whether `ADMIN_CRM_NOTES.md` needed
+  updating. **`ADMIN_CRM_NOTES.md` needed no changes**: confirmed it's entirely about the separate
+  Admin CRM panel (admin login, course/news/chat moderation) with zero OTP/MSG91/auth-flow content.
+- **Found a real, significant mismatch**: the MSG91 integration built earlier this same day
+  (previous log entry below) sent the wrong field with the wrong value to the backend.
+  `FLUTTER_APP_API_GUIDE.md` §3 revealed the real target contract sends `access_token` — the
+  value MSG91's `verifyOTP` call hands back on success, which the backend **independently
+  re-verifies server-side with MSG91** — not the invented `verification_ref` (a blind-trust
+  self-report of the `reqId`) from the earlier pass. It also revealed email-based forgot-password
+  must **never** go through MSG91 at all (MSG91's widget is phone/SMS-only) — the earlier pass had
+  wrongly routed email through it too.
+- Confirmed with Srijit (who'd talked to the backend dev directly): the joint plan is to commit to
+  MSG91 for phone verification for real, not maintain a Stub/Widget toggle. This collapsed the fix
+  to one axis — phone (always MSG91) vs. email (always a plain `code`, checked by the backend
+  itself) — reusing `OtpScreenArgs.reqId`'s presence/absence as the single branch condition,
+  rather than introducing a separate mode concept.
+- `lib/core/otp/otp_provider_service.dart`: `verifyOtp` now returns `Future<String>` (the access
+  token), not `Future<void>` — extracted from a response key `'access-token'` (a best guess, not
+  yet empirically confirmed since Widget mode isn't live to test against; kept/extended the
+  `debugPrint` of the raw response to confirm or correct this the first real time it's tested).
+- `lib/features/auth/repository/auth_repository.dart` / `auth_provider.dart`:
+  `verifySignupOtp`/`resetPassword` now take `{String? code, String? accessToken}` instead of
+  `verificationRef`; body-building includes whichever is non-null as `code` or `access_token`.
+- `lib/features/auth/models/otp_screen_args_model.dart`: `reqId` is now nullable (`null` for an
+  email identifier). `reset_password_args_model.dart`: replaced the single `verificationRef` with
+  nullable `code`/`accessToken` plus `.withCode(...)`/`.withAccessToken(...)` named constructors
+  so the two can never accidentally both be set.
+- `forgot_password_screen.dart`: only calls the MSG91 provider's `sendOtp` when the Phone method
+  is selected; email skips MSG91 entirely (`reqId: null`). `otp_screen.dart`: `_onVerifyPressed`/
+  `_onResendOtpPressed` branch on `reqId != null` — non-null goes through MSG91 and forwards the
+  resulting access token; null (email-only) forwards the typed code directly, unchecked, matching
+  the backend's single-call check-and-set at `/forgot-password/reset`. `reset_password_screen.dart`
+  passes through whichever of `code`/`accessToken` the OTP screen resolved.
+- **Deleted `OTP_PROVIDER_HANDOFF.md`** (proposed the now-wrong `verification_ref` contract; never
+  sent to anyone). **Added `MSG91_WIDGET_MODE_HANDOFF.md`** — an accurate handoff confirming the
+  app's request shapes match the backend dev's own §3 spec, asking them to confirm the
+  `'access-token'` response-key assumption (their MSG91 research is deeper than what the client
+  SDK's own docs show), and listing what's outstanding on both sides (app needs MSG91 credentials;
+  backend needs to switch off Stub mode and wire server-side access-token re-verification) before
+  this is testable end-to-end.
+- Swept every stale `API_DOC_from_backend.md` citation across the auth/network code (identical
+  §-numbering, so a straight substitution) to `FLUTTER_APP_API_GUIDE.md`.
+- Also fixed, per Srijit's go-ahead on two minor gaps the audit surfaced: `ApiException` now has a
+  `retryAfterSeconds` field populated from the `Retry-After` header on 429 responses (previously
+  silently dropped) — no UI consumes it yet, this just makes the data available. Confirmed
+  News/Certificates are still 100% dummy data (Phase 1, unaffected) and username-availability
+  debounce (400ms) and phone-number formatting already matched the guide, no changes needed there.
+- `test/helpers/fake_auth.dart`: `FakeAuthRepository` methods take `{code, accessToken}`;
+  `FakeOtpProviderService.verifyOtp` returns a constant test access token. Added 1 new test to
+  `auth_ui_test.dart` confirming forgot-password-by-email never touches the MSG91 fake at all;
+  fixed 1 existing test's snackbar-text assertion (generic wording now, since resend is shared
+  logic across both branches). Ran `flutter analyze` (0 issues) and `flutter test` (all 21 suites
+  pass, up from 20).
+- **Still not end-to-end testable against the real backend** — it's still in Stub mode, so
+  `/register/verify-otp` and phone `/forgot-password/reset` will 422 on `access_token` until the
+  backend implements `MSG91_WIDGET_MODE_HANDOFF.md`'s requirements. This is expected, not a bug.
+- NEXT: get the backend dev to pick up `MSG91_WIDGET_MODE_HANDOFF.md` (credentials exchange +
+  backend-side Widget mode switch); once both sides are ready, a real on-device signup and
+  phone-based password reset to confirm the whole path end-to-end and empirically confirm the
+  `'access-token'` response key guess; same longer-standing items as prior entries — biometric
+  login, remaining Phase 1 trading screens, client sign-off on the Equity/Forex cut and IPO
+  reinstatement.
+
+### [Wired MSG91 (`sendotp_flutter_sdk`) as the real OTP provider for signup/login/forgot-password] — 2026-08-09
+- Srijit provided `mobile.txt` (MSG91's widget-based OTP SDK doc). Backend
+  currently has **no real SMS vendor at all** — §3's `StubOtpProvider` just
+  writes codes to `storage/logs/laravel.log`. This session wires MSG91 in as
+  that vendor, on the trust model Srijit chose: the app calls MSG91's SDK
+  directly (`sendOTP`/`verifyOTP`), and once MSG91 confirms the code, the app
+  reports success to the backend — the backend no longer independently
+  checks the code itself. Scope covers both signup verification AND
+  forgot-password reset.
+- Added `sendotp_flutter_sdk: ^0.0.2` to `pubspec.yaml`. Read the installed
+  package's actual source (`~/.pub-cache/hosted/pub.dev/sendotp_flutter_sdk-0.0.2`)
+  since `mobile.txt` never documented the SDK's response shape — confirmed
+  it hits `https://control.msg91.com/api/v5/widget/...` directly and returns
+  `{'type': 'success'|'error', 'message': '<reqId or error text>'}`.
+- New `lib/core/otp/` (mirrors `lib/core/network/`'s and
+  `lib/core/storage/session_storage.dart`'s existing patterns):
+  `otp_provider_config.dart` (widgetId/authToken via
+  `String.fromEnvironment`, sourced from a gitignored `otp_secrets.json` —
+  run with `flutter run --dart-define-from-file=otp_secrets.json`, see the
+  checked-in `otp_secrets.example.json`), `otp_provider_exception.dart`
+  (mirrors `api_exception.dart`), `otp_provider_service.dart`
+  (`OtpProviderService` interface + `Msg91OtpProviderService` + a
+  `otpProviderServiceProvider` Riverpod provider — overridable in tests
+  exactly like `authRepositoryProvider`/`sessionStorageProvider` already are).
+- **Backend contract change needed, drafted for the backend dev in the new
+  `OTP_PROVIDER_HANDOFF.md`:** `POST /register/verify-otp` and
+  `POST /forgot-password/reset` need their `code` field replaced with
+  `verification_ref` (MSG91's reqId, recorded for audit only — the backend
+  can no longer independently validate it). Flagged the residual security
+  tradeoff explicitly (a malicious client could fabricate `verification_ref`)
+  with mitigation recommendations (tighter per-account rate limiting; MSG91
+  also has a server-side verify API if this needs closing later). This is
+  **not yet implemented on the backend** — the app-side changes below will
+  422 against the real backend until the backend dev picks this up.
+- `otp_screen_args_model.dart`: dropped `signupPayload` (no longer needed —
+  resend no longer re-calls `/register`), added required `reqId`.
+  `reset_password_args_model.dart`: renamed `code` → `verificationRef`.
+  `auth_repository.dart`/`auth_provider.dart`: same rename throughout
+  `verifySignupOtp`/`resetPassword`.
+- `signup_screen.dart`: after `POST /register` succeeds, now calls
+  `otpProviderService.sendOtp(phoneNumber)` for a real send, forwarding the
+  `reqId`. `forgot_password_screen.dart`: keeps the existing
+  `POST /forgot-password/otp` call as an anti-enumeration existence check
+  (its own generated code goes unused now), then does the same real send.
+  **Found and fixed a related gap while implementing:** `login_screen.dart`'s
+  "signup was never verified" branch also pushes to the OTP screen but had
+  never sent an OTP at all before this session (it just showed a screen with
+  no code in flight) — now calls `sendOtp` there too before navigating.
+- `otp_screen.dart`: `_onVerifyPressed` now calls
+  `otpProviderService.verifyOtp(reqId, code)` first for **both** purposes
+  (password-reset previously verified nothing at all — this closes that
+  gap); resend calls `otpProviderService.retryOtp(reqId)` instead of
+  re-hitting `/register` or `/forgot-password/otp`. This was an important
+  correctness fix, not just a swap: once account-creation and OTP-sending
+  are decoupled, the old signup-resend path (re-calling `/register`) would
+  now 422 on duplicate fields since the account already exists.
+  `reset_password_screen.dart` forwards `verificationRef` instead of `code`;
+  removed its now-inapplicable "wrong/expired code" error copy.
+- `test/helpers/fake_auth.dart`: added `FakeOtpProviderService` (in-memory,
+  never touches MSG91's real platform-channel/network calls — same reason
+  `FakeSessionStorage` exists) and wired it into
+  `loggedOutAuthOverrides`/`loggedInAuthOverrides`. Renamed the fake
+  repository's `code` params to `verificationRef` to match. Added 2 new
+  tests to `auth_ui_test.dart`: signup's real-OTP-send + resend-calls-retry
+  (not re-register), and OTP-screen-shows-provider-error-on-wrong-code. The
+  3 pre-existing auth flow tests needed no changes — they only asserted
+  final navigation state, not the intermediate calls that changed.
+- Ran `flutter analyze` (0 issues) and `flutter test` (all 20 suites pass,
+  up from 18 — the 2 new tests above).
+- **Manual/external steps still needed before this works end-to-end** (not
+  done this session — needs Srijit and the backend dev): confirm MSG91
+  dashboard "Mobile Integration" setting is enabled per `mobile.txt`; create
+  a real `otp_secrets.json` locally; backend dev implements the
+  `OTP_PROVIDER_HANDOFF.md` change; then a real on-device signup/forgot-
+  password run to confirm an actual SMS arrives via MSG91 instead of the
+  backend's log file.
+- NEXT: get the backend dev to pick up `OTP_PROVIDER_HANDOFF.md`; do the
+  real on-device verification once both sides are ready; same longer-
+  standing items as prior entries — biometric login, remaining Phase 1
+  trading screens (Order Book/Position Book/Portfolio/Options chain),
+  client sign-off on the Equity/Forex cut and IPO reinstatement.
 
 ### [OTP screens fixed to 6 digits + real-device verification against the live backend] — 2026-08-08
 - Confirmed the production backend (`https://tradefornation.tech/api/v1`) is

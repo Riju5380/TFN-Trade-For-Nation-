@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/tfn_app_bar.dart';
 
 /// Top-level Wallet screen reachable from the persistent top bar icon across all tabs.
 ///
@@ -10,11 +11,9 @@ class WalletScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Wallet'),
-      ),
-      body: const Center(
+    return const Scaffold(
+      appBar: TfnAppBar(pageTitle: 'Wallet'),
+      body: Center(
         child: Text(
           'Wallet Screen',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),

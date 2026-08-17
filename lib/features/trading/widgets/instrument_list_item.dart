@@ -49,7 +49,7 @@ class InstrumentListItem extends ConsumerWidget {
     final changeSign = isPositive ? '+' : '';
 
     return Material(
-      color: colorScheme.surface,
+      color: theme.cardColor,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,

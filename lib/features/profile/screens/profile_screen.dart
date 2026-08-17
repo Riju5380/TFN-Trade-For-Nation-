@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/theme_mode_provider.dart';
+import '../../../core/widgets/tfn_app_bar.dart';
 import '../../auth/providers/auth_provider.dart';
 
 /// Top-level Profile screen reachable from the persistent top bar icon across all tabs.
@@ -22,9 +24,7 @@ class ProfileScreen extends ConsumerWidget {
     final user = ref.watch(authProvider).user;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile'),
-      ),
+      appBar: const TfnAppBar(pageTitle: 'Profile'),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -66,6 +66,8 @@ class ProfileScreen extends ConsumerWidget {
                   value: user.phoneNumber),
               const SizedBox(height: 24),
             ],
+            const _ThemeModeSelector(),
+            const SizedBox(height: 24),
             OutlinedButton.icon(
               onPressed: () => _onLogoutPressed(context, ref),
               icon: const Icon(Icons.logout),
@@ -79,6 +81,48 @@ class ProfileScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Lets the user pick Light, Dark, or System default, persisted via
+/// [themeModeProvider] so the choice is remembered across app restarts.
+class _ThemeModeSelector extends ConsumerWidget {
+  const _ThemeModeSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Appearance', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SegmentedButton<ThemeMode>(
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.system,
+              label: Text('System'),
+              icon: Icon(Icons.smartphone_outlined),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              label: Text('Light'),
+              icon: Icon(Icons.light_mode_outlined),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              label: Text('Dark'),
+              icon: Icon(Icons.dark_mode_outlined),
+            ),
+          ],
+          selected: {mode},
+          onSelectionChanged: (selection) => ref
+              .read(themeModeProvider.notifier)
+              .setThemeMode(selection.first),
+        ),
+      ],
     );
   }
 }

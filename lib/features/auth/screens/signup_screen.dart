@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/otp/otp_provider_exception.dart';
+import '../../../core/otp/otp_provider_service.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../models/signup_payload_model.dart';
@@ -12,9 +14,10 @@ import '../widgets/password_field.dart';
 
 /// Signup screen for new user registration.
 ///
-/// Calls `POST /register` (see `API_DOC_from_backend.md` §5.2), then
-/// navigates to [OtpScreen] via `context.push('/otp')` to verify the phone
-/// number and complete the signup.
+/// Calls `POST /register` (see `FLUTTER_APP_API_GUIDE.md` §5.2), then
+/// triggers a real OTP send via [OtpProviderService] and navigates to
+/// [OtpScreen] via `context.push('/otp')` to verify the phone number and
+/// complete the signup.
 class SignupScreen extends ConsumerStatefulWidget {
   /// Constructs a [SignupScreen] widget.
   const SignupScreen({super.key});
@@ -56,9 +59,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   /// Handles sign up button press.
   ///
-  /// Calls `POST /register` with the entered fields. On success, moves to
-  /// the OTP screen to verify the phone number — the account isn't usable
-  /// until that succeeds (`API_DOC_from_backend.md` §5.2/§5.3).
+  /// Calls `POST /register` with the entered fields, then triggers a real
+  /// OTP send via [OtpProviderService] and moves to the OTP screen — the
+  /// account isn't usable until that succeeds (`FLUTTER_APP_API_GUIDE.md`
+  /// §5.2/§5.3).
   Future<void> _onSignUpPressed() async {
     if (_isSubmitting) return;
 
@@ -97,13 +101,15 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     try {
       await ref.read(authProvider.notifier).signUp(payload);
+      final reqId =
+          await ref.read(otpProviderServiceProvider).sendOtp(phoneNumber);
       if (!mounted) return;
       context.push(
         '/otp',
         extra: OtpScreenArgs(
           purpose: OtpPurpose.signup,
           identifier: phoneNumber,
-          signupPayload: payload,
+          reqId: reqId,
         ),
       );
     } on ApiException catch (e) {
@@ -111,6 +117,11 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
         _fieldErrors = e.fieldErrors
             .map((field, messages) => MapEntry(field, messages.first));
         _formError = e.fieldErrors.isEmpty ? e.message : null;
+      });
+    } on OtpProviderException catch (e) {
+      setState(() {
+        _fieldErrors = {};
+        _formError = e.message;
       });
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

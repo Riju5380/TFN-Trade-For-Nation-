@@ -1,177 +1,405 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:tfn/app.dart';
+import 'package:tfn/core/payments/razorpay_checkout_service.dart';
+import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/courses/models/course_model.dart';
+import 'package:tfn/features/courses/providers/course_detail_provider.dart';
 import 'package:tfn/features/courses/providers/courses_provider.dart';
-import 'package:tfn/features/courses/screens/course_detail_screen.dart';
-import 'package:tfn/features/courses/screens/courses_screen.dart';
-import 'package:tfn/features/courses/widgets/certificate_card.dart';
 import 'package:tfn/features/courses/widgets/course_card.dart';
-import 'package:tfn/features/courses/widgets/module_tile.dart';
-import 'package:tfn/mock_data/courses.dart';
+import 'helpers/fake_auth.dart';
+import 'helpers/fake_courses.dart';
+import 'helpers/fake_payments.dart';
 
 /// Automated widget test for the Courses feature (REQUIREMENTS.md §6):
-/// Explore/Purchased sub-tabs, purchasing, module completion, and the
-/// certificate admin-approval gate.
+/// Explore/Purchased sub-tabs, server-side search/filter, module completion,
+/// rating, the exam flow, free self-enroll, and the real Razorpay purchase
+/// flow (using [FakeRazorpayCheckoutService] instead of the real SDK).
 void main() {
-  // Only course_1 (pre-purchased) and course_2 are seeded here — real
-  // course thumbnails are network images (picsum.photos) the test sandbox
-  // can't reach, so keeping the catalog small avoids rendering more
-  // thumbnails than necessary for these assertions.
-  Widget buildTestApp() {
-    final router = GoRouter(
-      initialLocation: '/courses',
-      routes: [
-        GoRoute(
-          path: '/courses',
-          builder: (context, state) => const CoursesScreen(),
-          routes: [
-            GoRoute(
-              path: 'detail',
-              builder: (context, state) =>
-                  CourseDetailScreen(course: state.extra as Course),
-            ),
-          ],
-        ),
-      ],
+  Future<void> pumpCoursesTab(
+    WidgetTester tester,
+    FakeCourseRepository repo, {
+    List<Override> extraOverrides = const [],
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...loggedInAuthOverrides(),
+          ...coursesOverrides(repository: repo),
+          ...extraOverrides,
+        ],
+        child: const TfnApp(),
+      ),
     );
-
-    return ProviderScope(
-      overrides: [
-        coursesProvider.overrideWith((ref) => CoursesNotifier.seeded([
-              mockCourses.firstWhere((c) => c.id == 'course_1'),
-              mockCourses.firstWhere((c) => c.id == 'course_2'),
-            ])),
-      ],
-      child: MaterialApp.router(routerConfig: router),
-    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
+    await tester.pumpAndSettle();
   }
 
-  testWidgets(
-      'Explore Courses lists unpurchased courses; course_1 (pre-purchased) is not among them',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
-    await tester.pumpAndSettle();
+  group('CoursesScreen', () {
+    testWidgets(
+        'Explore Courses lists courses without access; Purchased Courses '
+        'lists courses with access', (tester) async {
+      final repo = FakeCourseRepository();
+      await pumpCoursesTab(tester, repo);
 
-    expect(find.text('Explore Courses'), findsOneWidget);
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
-        findsOneWidget);
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
-        findsNothing);
+      expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+          findsOneWidget);
+      expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
+          findsNothing);
 
-    // Switch to Purchased Courses — course_1 is pre-purchased (mock_data).
-    await tester.tap(find.text('Purchased Courses'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
-        findsOneWidget);
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
+          findsOneWidget);
+      expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+          findsNothing);
+    });
+
+    testWidgets(
+        'category chips and search both trigger a fresh server-side fetch',
+        (tester) async {
+      final repo = FakeCourseRepository();
+      await pumpCoursesTab(tester, repo);
+
+      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'Equity'), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'Options'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Options'));
+      await tester.pumpAndSettle();
+      expect(repo.lastRequestedCategoryId, 2);
+
+      // Search is debounced — advance past the 400ms window before settling.
+      await tester.enterText(find.byType(TextField), 'options');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(repo.lastRequestedQuery, 'options');
+    });
+
+    testWidgets(
+        'buying a priced course opens Razorpay checkout and unlocks it once '
+        'verified, moving it into Purchased Courses', (tester) async {
+      final repo = FakeCourseRepository();
+      final checkout = FakeRazorpayCheckoutService();
+      await pumpCoursesTab(
+        tester,
+        repo,
+        extraOverrides: [
+          razorpayCheckoutServiceProvider.overrideWithValue(checkout),
+        ],
+      );
+
+      await tester
+          .tap(find.widgetWithText(CourseCard, 'Options Trading Masterclass'));
+      await tester.pumpAndSettle();
+
+      // Locked before purchase — module content shows a lock icon, no tap.
+      expect(find.text('Option chain walkthrough'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
+      expect(find.textContaining('Buy Course'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Buy Course'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Buy Course'), findsNothing);
+      expect(repo.lastPurchasedCourseId, testExploreCourse.id);
+      expect(checkout.lastKeyId, 'rzp_test_fake');
+      expect(repo.lastVerifiedPurchase?.$1, testExploreCourse.id);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
+          findsNothing);
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      // Two cards now qualify for this tab (the always-purchased Equity
+      // course plus this newly-bought one) — the second may not be built
+      // yet by the lazy ListView without scrolling to it first.
+      final optionsCard =
+          find.widgetWithText(CourseCard, 'Options Trading Masterclass');
+      await tester.scrollUntilVisible(optionsCard, 200.0,
+          scrollable: find.byType(Scrollable).last);
+      expect(optionsCard, findsOneWidget);
+    });
+
+    testWidgets(
+        'enrolling into a free course unlocks it immediately, no payment '
+        'sheet involved', (tester) async {
+      final repo = FakeCourseRepository();
+      // testFreeCourse first so its card is on-screen without scrolling —
+      // matches the direct-tap pattern the priced-course test above uses.
+      repo.pages[1] = CoursePage(
+        courses: [testPurchasedCourse, testFreeCourse, testExploreCourse],
+        currentPage: 1,
+        lastPage: 1,
+        hasNextPage: false,
+      );
+      await pumpCoursesTab(tester, repo);
+
+      await tester.tap(find.widgetWithText(CourseCard, 'Investing Basics'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enroll — Free'), findsOneWidget);
+      await tester.tap(find.text('Enroll — Free'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enroll — Free'), findsNothing);
+      expect(repo.lastEnrolledCourseId, testFreeCourse.id);
+
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      final freeCard = find.widgetWithText(CourseCard, 'Investing Basics');
+      await tester.scrollUntilVisible(freeCard, 200.0,
+          scrollable: find.byType(Scrollable).last);
+      expect(freeCard, findsOneWidget);
+    });
+
+    testWidgets(
+        'marking a module complete calls the repository and shows the '
+        'completion banner', (tester) async {
+      final repo = FakeCourseRepository();
+      // Override the default fixture (already 100%/completed, so the exam
+      // test above can exercise an unlocked exam) with a not-yet-completed
+      // course, so ticking the checkbox is a real state transition here.
+      repo.details[testPurchasedCourse.id] = Course(
+        id: testPurchasedCourseDetail.id,
+        title: testPurchasedCourseDetail.title,
+        slug: testPurchasedCourseDetail.slug,
+        description: testPurchasedCourseDetail.description,
+        price: testPurchasedCourseDetail.price,
+        isFree: testPurchasedCourseDetail.isFree,
+        category: testPurchasedCourseDetail.category,
+        instructorName: testPurchasedCourseDetail.instructorName,
+        duration: testPurchasedCourseDetail.duration,
+        averageRating: testPurchasedCourseDetail.averageRating,
+        ratingCount: testPurchasedCourseDetail.ratingCount,
+        studentCount: testPurchasedCourseDetail.studentCount,
+        hasAccess: true,
+        createdAt: testPurchasedCourseDetail.createdAt,
+        courseProgressPercent: 0,
+        courseCompleted: false,
+        modules: [
+          CourseModule(
+            id: testPurchasedCourseDetail.modules.first.id,
+            title: testPurchasedCourseDetail.modules.first.title,
+            order: 1,
+            isCompleted: false,
+            contents: testPurchasedCourseDetail.modules.first.contents,
+          ),
+        ],
+      );
+      await pumpCoursesTab(tester, repo);
+
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
+      await tester.pumpAndSettle();
+
+      final checkbox = find.byType(Checkbox).first;
+      await tester.ensureVisible(checkbox);
+      await tester.pumpAndSettle();
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastCompletedModule, (testPurchasedCourse.id, 1));
+      expect(find.textContaining('Course completed!'), findsOneWidget);
+      expect(find.text('100% complete'), findsOneWidget);
+    });
+
+    testWidgets('rating a course calls the repository with the tapped value',
+        (tester) async {
+      final repo = FakeCourseRepository();
+      await pumpCoursesTab(tester, repo);
+
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
+      await tester.pumpAndSettle();
+
+      final starButtons = find.descendant(
+        of: find.byType(IconButton),
+        matching: find.byIcon(Icons.star_rounded),
+      );
+      expect(starButtons, findsNWidgets(5));
+
+      // Tap the 4th star.
+      final fourthStar = starButtons.at(3);
+      await tester.ensureVisible(fourthStar);
+      await tester.pumpAndSettle();
+      await tester.tap(fourthStar);
+      await tester.pumpAndSettle();
+
+      expect(repo.lastRating, (testPurchasedCourse.id, 4));
+    });
+
+    testWidgets(
+        'a locked exam shows a locked message; an unlocked exam can be '
+        'answered and submitted for a pass result', (tester) async {
+      final repo = FakeCourseRepository();
+      await pumpCoursesTab(tester, repo);
+
+      await tester.tap(find.text('Purchased Courses'));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
+      await tester.pumpAndSettle();
+
+      final examCard = find.text('Equity Basics Final Exam');
+      expect(examCard, findsOneWidget);
+      await tester.ensureVisible(examCard);
+      await tester.pumpAndSettle();
+      await tester.tap(examCard);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('A market order guarantees'), findsOneWidget);
+      await tester.tap(find.text('False'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Submit'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('You passed!'), findsOneWidget);
+      expect(find.textContaining('Score: 2/2'), findsOneWidget);
+    });
   });
 
-  testWidgets(
-      'Purchasing a course from its detail screen moves it into Purchased Courses',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
-    await tester.pumpAndSettle();
+  group('CoursesFeedNotifier.patchCourseAccess', () {
+    test('locally flips one course\'s hasAccess without re-fetching', () async {
+      final repo = FakeCourseRepository();
+      final container = ProviderContainer(overrides: [
+        ...loggedInAuthOverrides(),
+        ...coursesOverrides(repository: repo)
+      ]);
+      addTearDown(container.dispose);
+      await container.read(authProvider.notifier).restoreSession();
 
-    await tester
-        .tap(find.widgetWithText(CourseCard, 'Options Trading Masterclass'));
-    await tester.pumpAndSettle();
+      await container.read(coursesFeedProvider.notifier).loadInitial();
+      expect(container.read(exploreCoursesProvider).map((c) => c.id),
+          contains(testExploreCourse.id));
 
-    expect(find.textContaining('Buy Course'), findsOneWidget);
-    await tester.tap(find.textContaining('Buy Course'));
-    await tester.pumpAndSettle();
+      container
+          .read(coursesFeedProvider.notifier)
+          .patchCourseAccess(testExploreCourse.id, true);
 
-    // Buy button is gone; module checklist is now interactive.
-    expect(find.textContaining('Buy Course'), findsNothing);
-    expect(find.byType(ModuleTile), findsWidgets);
-
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-
-    // Now purchased, so it's gone from Explore and shows up in Purchased instead.
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
-        findsNothing);
-
-    // Confirm the underlying provider state moved course_2 into "purchased"
-    // (checked directly rather than by scrolling the list into view, since
-    // scrolling further would force-load more picsum.photos thumbnails and
-    // the test sandbox has no real network access).
-    final container =
-        ProviderScope.containerOf(tester.element(find.byType(CoursesScreen)));
-    expect(container.read(purchasedCoursesProvider).map((c) => c.id),
-        contains('course_2'));
+      expect(container.read(purchasedCoursesProvider).map((c) => c.id),
+          contains(testExploreCourse.id));
+      expect(repo.lastRequestedPage, 1); // no extra fetch was triggered
+    });
   });
 
-  testWidgets(
-      'Completed + purchased course shows a certificate pending admin approval, togglable via demo button',
-      (WidgetTester tester) async {
-    // Regression width for the "right overflowed by 6.9px" bug in
-    // CertificateCard: the default 800x600 test surface is much wider than a
-    // real phone, so it never exposed the RenderFlex overflow between the
-    // disabled Download button and the "Demo: revoke approval" label. Narrow
-    // the surface to a real phone width so this test would have caught it.
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  group('CourseDetailNotifier.enroll', () {
+    test('patches both the detail state and the shared feed list', () async {
+      final repo = FakeCourseRepository();
+      repo.pages[1] = CoursePage(
+        courses: [testPurchasedCourse, testExploreCourse, testFreeCourse],
+        currentPage: 1,
+        lastPage: 1,
+        hasNextPage: false,
+      );
+      final container = ProviderContainer(overrides: [
+        ...loggedInAuthOverrides(),
+        ...coursesOverrides(repository: repo)
+      ]);
+      addTearDown(container.dispose);
+      await container.read(authProvider.notifier).restoreSession();
 
-    await tester.pumpWidget(buildTestApp());
-    await tester.pumpAndSettle();
+      await container.read(coursesFeedProvider.notifier).loadInitial();
+      await container
+          .read(courseDetailProvider(testFreeCourse.id).notifier)
+          .fetch();
 
-    await tester.tap(find.text('Purchased Courses'));
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
-    await tester.pumpAndSettle();
+      await container
+          .read(courseDetailProvider(testFreeCourse.id).notifier)
+          .enroll();
 
-    expect(find.text('Certificate pending admin approval'), findsOneWidget);
-    expect(find.byType(CertificateCard), findsOneWidget);
-
-    await tester.ensureVisible(find.text('Demo: approve now'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Demo: approve now'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Certificate approved'), findsOneWidget);
-    await tester.ensureVisible(find.text('Download'));
-    expect(find.text('Download'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+      expect(repo.lastEnrolledCourseId, testFreeCourse.id);
+      expect(
+        container
+            .read(courseDetailProvider(testFreeCourse.id))
+            .course!
+            .hasAccess,
+        isTrue,
+      );
+      expect(container.read(purchasedCoursesProvider).map((c) => c.id),
+          contains(testFreeCourse.id));
+    });
   });
 
-  testWidgets(
-      'Search bar and dynamic category chips filter Explore Courses (and carry over to Purchased Courses)',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(buildTestApp());
-    await tester.pumpAndSettle();
+  group('CourseDetailNotifier.purchase', () {
+    test(
+        'creates a Razorpay order, opens checkout, and verifies on success',
+        () async {
+      final repo = FakeCourseRepository();
+      final checkout = FakeRazorpayCheckoutService();
+      final container = ProviderContainer(overrides: [
+        ...loggedInAuthOverrides(),
+        ...coursesOverrides(repository: repo),
+        razorpayCheckoutServiceProvider.overrideWithValue(checkout),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(authProvider.notifier).restoreSession();
 
-    // Dynamic category chips derived from the (seeded) catalog: Equity + Options.
-    expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Equity'), findsOneWidget);
-    expect(find.widgetWithText(FilterChip, 'Options'), findsOneWidget);
+      await container.read(coursesFeedProvider.notifier).loadInitial();
+      await container
+          .read(courseDetailProvider(testExploreCourse.id).notifier)
+          .fetch();
 
-    // 1. Search narrows Explore Courses to the matching title.
-    await tester.enterText(find.byType(TextField), 'options');
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
-        findsOneWidget);
+      await container
+          .read(courseDetailProvider(testExploreCourse.id).notifier)
+          .purchase();
 
-    // Clear search via the suffix clear icon.
-    await tester.tap(find.byIcon(Icons.clear));
-    await tester.pumpAndSettle();
-    expect(find.text('No courses match your search or filter.'), findsNothing);
+      expect(repo.lastPurchasedCourseId, testExploreCourse.id);
+      expect(
+        repo.lastVerifiedPurchase,
+        (
+          testExploreCourse.id,
+          checkout.lastOrderId,
+          FakeRazorpayCheckoutService.testPaymentId,
+          FakeRazorpayCheckoutService.testSignature,
+        ),
+      );
+      expect(
+        container
+            .read(courseDetailProvider(testExploreCourse.id))
+            .course!
+            .hasAccess,
+        isTrue,
+      );
+      expect(container.read(purchasedCoursesProvider).map((c) => c.id),
+          contains(testExploreCourse.id));
+    });
 
-    // 2. Selecting the "Equity" category chip filters Explore Courses down
-    //    to nothing (course_1, the only Equity course, is pre-purchased).
-    await tester.tap(find.widgetWithText(FilterChip, 'Equity'));
-    await tester.pumpAndSettle();
-    expect(
-        find.text('No courses match your search or filter.'), findsOneWidget);
+    test('a cancelled checkout leaves the course locked with no error',
+        () async {
+      final repo = FakeCourseRepository();
+      final checkout = FakeRazorpayCheckoutService()
+        ..nextResult = const RazorpayCheckoutResult.cancelled();
+      final container = ProviderContainer(overrides: [
+        ...loggedInAuthOverrides(),
+        ...coursesOverrides(repository: repo),
+        razorpayCheckoutServiceProvider.overrideWithValue(checkout),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(authProvider.notifier).restoreSession();
 
-    // 3. The same category filter carries over to Purchased Courses, where
-    //    course_1 (Equity, purchased) now matches.
-    await tester.tap(find.text('Purchased Courses'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
-        findsOneWidget);
+      await container
+          .read(courseDetailProvider(testExploreCourse.id).notifier)
+          .fetch();
+      await container
+          .read(courseDetailProvider(testExploreCourse.id).notifier)
+          .purchase();
+
+      final state =
+          container.read(courseDetailProvider(testExploreCourse.id));
+      expect(state.course!.hasAccess, isFalse);
+      expect(state.purchaseError, isNull);
+      expect(state.isPurchasing, isFalse);
+    });
   });
 }

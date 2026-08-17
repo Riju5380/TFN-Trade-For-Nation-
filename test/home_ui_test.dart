@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/home/widgets/quick_action_block.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_courses.dart';
 
 /// Automated widget test for the Home screen quick-action launcher grid.
 void main() {
@@ -14,7 +15,10 @@ void main() {
     // the shell (Home) instead of the /login gate.
     await tester.pumpWidget(
       ProviderScope(
-        overrides: loggedInAuthOverrides(),
+        overrides: [
+          ...loggedInAuthOverrides(),
+          ...coursesOverrides(),
+        ],
         child: const TfnApp(),
       ),
     );
@@ -66,11 +70,12 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 4. Tap News -> switches tab to News tab
+    // 4. Tap News -> switches tab to News tab — the feed itself is now
+    //    real, fetched data (no dummy headline to assert on), so check the
+    //    screen's static search bar instead.
     await tapQuickAction('News');
     expect(
-      find.text(
-          'RBI Keeps Repo Rate Unchanged at 6.5%: What It Means for Traders'),
+      find.text('Search loaded articles by title or content...'),
       findsOneWidget,
     );
 

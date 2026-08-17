@@ -26,22 +26,49 @@ class AppTheme {
   static const String _bodyFontDark = 'Geist';
   static const String _monoFont = 'JetBrainsMono';
 
+  /// How much of the background tone bleeds into the light theme's card
+  /// color — just enough for cards to read as "a hint off-white" rather
+  /// than flat pure white, per Srijit's ask.
+  static const double _lightCardTintAmount = 0.12;
+
   /// "Emerald Graphite" — light theme.
+  ///
+  /// The scaffold background sits one step darker than the card fill
+  /// (`surfaceContainerLow` vs a near-white tint of it) rather than sharing
+  /// `colorScheme.surface` with cards like the dark theme does — this gives
+  /// cards a visible fill-color lift off the background (not just shadow),
+  /// which the flat original design didn't have.
   static ThemeData get light => _buildTheme(
         colorScheme: _lightColorScheme,
         headlineFont: _headlineFontLight,
         bodyFont: _bodyFontLight,
         cardElevation: 1,
         cardHasBorder: false,
+        scaffoldBackgroundColor: _lightColorScheme.surfaceContainerLow,
+        cardColor: Color.lerp(
+          _lightColorScheme.surfaceContainerLowest,
+          _lightColorScheme.surfaceContainerLow,
+          _lightCardTintAmount,
+        )!,
+        navigationBarBackgroundColor: _lightColorScheme.surface,
       );
 
   /// "Obsidian Emerald" — dark theme.
+  ///
+  /// Cards and the bottom nav bar both use `surfaceContainerLow` — a touch
+  /// lighter than the plain `surface` background, per Srijit's ask — rather
+  /// than sharing the background's exact color the way they did before.
+  /// Kept the existing `cardHasBorder: true` outline on top of that; the
+  /// two together read more clearly as "raised" than either alone did.
   static ThemeData get dark => _buildTheme(
         colorScheme: _darkColorScheme,
         headlineFont: _headlineFontDark,
         bodyFont: _bodyFontDark,
         cardElevation: 0,
         cardHasBorder: true,
+        scaffoldBackgroundColor: _darkColorScheme.surface,
+        cardColor: _darkColorScheme.surfaceContainerLow,
+        navigationBarBackgroundColor: _darkColorScheme.surfaceContainerLow,
       );
 
   static const _lightColorScheme = ColorScheme(
@@ -118,6 +145,9 @@ class AppTheme {
     required String bodyFont,
     required double cardElevation,
     required bool cardHasBorder,
+    required Color scaffoldBackgroundColor,
+    required Color cardColor,
+    required Color navigationBarBackgroundColor,
   }) {
     final textTheme = _buildTextTheme(colorScheme, headlineFont, bodyFont);
     final cardShape = RoundedRectangleBorder(
@@ -131,11 +161,14 @@ class AppTheme {
       useMaterial3: true,
       brightness: colorScheme.brightness,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: colorScheme.surface,
+      scaffoldBackgroundColor: scaffoldBackgroundColor,
+      cardColor: cardColor,
       fontFamily: bodyFont,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: colorScheme.surface,
+        // Same tone as the scaffold background, with no border/elevation,
+        // so the bar reads as fully seamless with the body underneath it.
+        backgroundColor: scaffoldBackgroundColor,
         foregroundColor: colorScheme.onSurface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -147,7 +180,7 @@ class AppTheme {
       ),
       navigationBarTheme: NavigationBarThemeData(
         height: 60,
-        backgroundColor: colorScheme.surface,
+        backgroundColor: navigationBarBackgroundColor,
         indicatorColor: colorScheme.primary.withValues(alpha: 0.14),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
@@ -171,7 +204,7 @@ class AppTheme {
         }),
       ),
       cardTheme: CardThemeData(
-        color: colorScheme.surface,
+        color: cardColor,
         elevation: cardElevation,
         surfaceTintColor: Colors.transparent,
         shadowColor: colorScheme.onSurface.withValues(alpha: 0.08),

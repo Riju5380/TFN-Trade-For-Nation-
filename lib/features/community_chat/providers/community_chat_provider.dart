@@ -1,6 +1,8 @@
 /// Riverpod providers for the Community Chat feature.
 ///
-/// Exposes the global message feed and the current user's access state.
+/// Exposes the global message feed. Access state ([ChatAccess]) is hardcoded
+/// to [ChatAccess.locked] in [ChatFeedScreen] until Phase 3 wires real
+/// course-purchase-based access — no provider needed for that yet.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,16 +24,6 @@ enum ChatAccess {
   /// Full read/post access to the global feed.
   active,
 }
-
-/// Whether/how the current user can access Community Chat.
-///
-/// Real access depends on course-purchase status (Phase 3 logic) and
-/// admin block/unblock actions (backend-side, no ETA yet) — neither exists
-/// in the app yet, so Phase 1 models this as a plain toggle defaulting to
-/// [ChatAccess.locked]. This lets [ChatFeedScreen] demonstrate all three
-/// states without real backend data.
-final chatAccessProvider =
-    StateProvider<ChatAccess>((ref) => ChatAccess.locked);
 
 /// Holds the global chat feed's messages.
 ///

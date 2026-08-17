@@ -1,0 +1,137 @@
+/// Widget for the Courses feature.
+///
+/// One content row inside a [ModuleSection] — a single item from a
+/// [CourseModule]'s `contents` list.
+library;
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../models/course_content_args.dart';
+import '../models/course_model.dart';
+
+/// Cosmetic icon lookup by [ModuleContent.contentType]'s raw label. Purely
+/// decorative — an unrecognized type (an Admin adding a new one) falls back
+/// gracefully to a generic icon rather than needing an app update.
+const Map<String, IconData> _iconsByContentType = {
+  'Video': Icons.play_circle_outline_rounded,
+  'Links': Icons.link_rounded,
+  'PDF': Icons.picture_as_pdf_outlined,
+  'Documents': Icons.description_outlined,
+  'Notes': Icons.notes_rounded,
+  'Quiz': Icons.quiz_outlined,
+};
+
+/// Displays one [ModuleContent] row: locked → lock icon, no tap. Unlocked →
+/// an icon for its [ModuleContent.contentType] and a tap action dispatched
+/// by [ModuleContent.payloadKind] — never by the raw type string, since an
+/// Admin can add new types without an app update (§9.1).
+class ModuleContentTile extends StatelessWidget {
+  /// The content item to display.
+  final ModuleContent content;
+
+  /// The owning course's id — carried into [CourseContentArgs] so the
+  /// video/document screen can offer a "Mark module complete" button.
+  final int courseId;
+
+  /// The owning module's id — see [courseId].
+  final int moduleId;
+
+  /// Constructs a [ModuleContentTile] for the given [content].
+  const ModuleContentTile({
+    super.key,
+    required this.content,
+    required this.courseId,
+    required this.moduleId,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final locked = content.locked;
+
+    return ListTile(
+      dense: true,
+      leading: Icon(
+        locked
+            ? Icons.lock_outline_rounded
+            : (_iconsByContentType[content.contentType] ??
+                Icons.article_outlined),
+        color: locked ? theme.colorScheme.onSurfaceVariant : null,
+      ),
+      title: Text(
+        content.title,
+        style: locked
+            ? theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)
+            : theme.textTheme.bodyMedium,
+      ),
+      onTap: locked ? null : () => _openContent(context),
+      trailing: content.payloadKind == ContentPayloadKind.notes && !locked
+          ? const Icon(Icons.expand_more_rounded)
+          : null,
+    );
+  }
+
+  void _openContent(BuildContext context) {
+    switch (content.payloadKind) {
+      case ContentPayloadKind.link:
+        context.push(
+          '/course-content/video',
+          extra: CourseContentArgs(
+            url: content.externalUrl!,
+            title: content.title,
+            courseId: courseId,
+            moduleId: moduleId,
+          ),
+        );
+      case ContentPayloadKind.document:
+        context.push(
+          '/course-content/document',
+          extra: CourseContentArgs(
+            url: content.documentUrl!,
+            title: content.title,
+            courseId: courseId,
+            moduleId: moduleId,
+          ),
+        );
+      case ContentPayloadKind.notes:
+        showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          builder: (context) =>
+              _NotesSheet(title: content.title, notes: content.notes!),
+        );
+      case ContentPayloadKind.none:
+        // Locked, or an unlinked "Quiz" placeholder row (§9.1) — nothing to
+        // open. onTap is already null for these, so this is unreachable.
+        break;
+    }
+  }
+}
+
+/// Bottom sheet showing a "Notes" content item's plain text.
+class _NotesSheet extends StatelessWidget {
+  final String title;
+  final String notes;
+
+  const _NotesSheet({required this.title, required this.notes});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 12),
+            Text(notes,
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.5)),
+          ],
+        ),
+      ),
+    );
+  }
+}

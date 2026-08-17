@@ -1,6 +1,6 @@
 /// Exception type for backend API errors.
 ///
-/// See `API_DOC_from_backend.md` §6 — every error response is JSON in one of
+/// See `FLUTTER_APP_API_GUIDE.md` §6 — every error response is JSON in one of
 /// a handful of shapes (422 validation, 401 unauthenticated, 429 rate-limited,
 /// 404/500 generic). This class normalizes all of them into one type so
 /// screens only need to branch on [statusCode] and [fieldErrors].
@@ -20,11 +20,16 @@ class ApiException implements Exception {
   /// (field name → list of messages), or empty for non-422 errors.
   final Map<String, List<String>> fieldErrors;
 
+  /// Seconds to wait before retrying, from a 429 response's `Retry-After`
+  /// header — `null` for any other status, or if a 429 somehow lacks it.
+  final int? retryAfterSeconds;
+
   /// Constructs an [ApiException].
   const ApiException({
     required this.statusCode,
     required this.message,
     this.fieldErrors = const {},
+    this.retryAfterSeconds,
   });
 
   /// The first validation message for [field], or `null` if there isn't one.

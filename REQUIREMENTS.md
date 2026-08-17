@@ -336,17 +336,34 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
 ---
 
 ## 7. News
-**Phase: 1 (UI) → Phase 4 (logic)**
+**Phase: 1 (UI) → Phase 4 (logic) — pulled forward like Auth's Phase 2, once
+`NEWS_API_APP_DEVELOPER_GUIDE.md` gave a verified backend contract.**
 
-- News feed: video, image, or description-only posts
+- News feed: image or description-only posts. **Video is confirmed never
+  part of this feature** (Decisions Log item 18 in the backend guide) — the
+  Phase 1 `NewsType.video` placeholder has been removed along with the
+  scope note below.
 - News comes from TWO sources on the admin side: (1) a news API feed that
   admin reviews and approves, and (2) news the admin authors directly
-  (video/image/text) — **this is an admin/backend distinction only; the
-  app doesn't need to know or care which source a given news item came
-  from, it just displays whatever the admin has approved/published**
-- Search bar at the top of the News screen
-- Below the search bar, dynamically-derived category shortcut chips + "All"
-- Push notifications for major/breaking news (optional toggle in profile settings)
+  (image/text) — **this is an admin/backend distinction only; the app
+  doesn't need to know or care which source a given news item came from, it
+  just displays whatever the admin has approved/published** (real, wired via
+  `GET /api/v1/news`).
+- Search bar at the top of the News screen — **confirmed scope for now**:
+  filters only the article(s) already fetched/loaded, not the backend's full
+  history, since there is no `?q=` search endpoint yet (would be a separate
+  backend feature request).
+- Below the search bar, category shortcut chips + "All" — **now backend-
+  derived** via `GET /api/v1/news-categories`, not client-derived from the
+  loaded article list. Selecting a chip always triggers a fresh fetch
+  (`?category_id=`), never a client-side filter.
+- Infinite scroll (paginated, 20/page) + pull-to-refresh, per the backend's
+  Laravel paginator envelope.
+- Push notifications for major/breaking news (optional toggle in profile
+  settings) — **not part of this pass**; the backend guide explicitly has no
+  push-related endpoints yet, this remains `Not started`.
+- Status: `In progress` — real API wired for the feed + categories; push
+  notifications `Not started`.
 - Status: `Not started`
 
 ---
@@ -396,7 +413,10 @@ Flutter app receives, even though the app never builds the admin UI itself.
    (e.g. TrueData, Global Datafeeds) is needed instead, which may require
    collecting PAN/KYC from every user — a real product decision, not just a
    cost line. Needs client discussion.
-2. Are exams per-module or one final exam per course, or both?
+2. ~~Are exams per-module or one final exam per course, or both?~~ **Resolved
+   12 Aug 2026** — confirmed by the backend: a course has exactly one exam
+   (its Final Exam); per-module exams and multiple exams per course are not
+   supported going forward (see `FLUTTER_APP_API_GUIDE.md` §9.2).
 3. Wallet package structure — fixed tiers or custom amount? Also now: does
    virtual balance reset/expire on a timer (see section 5)?
 4. Can a user top up the wallet multiple times, or one-time only?

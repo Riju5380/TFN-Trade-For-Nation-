@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'tfn_app_bar.dart';
 
 /// Reusable placeholder screen for features under development.
 ///
@@ -27,7 +28,7 @@ class ComingSoonScreen extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: showAppBar ? AppBar(title: Text(title)) : null,
+      appBar: showAppBar ? TfnAppBar(pageTitle: title) : null,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32.0),

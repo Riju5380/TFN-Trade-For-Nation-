@@ -1,0 +1,58 @@
+/// Widget for the Courses feature.
+///
+/// One module in a course's curriculum: a header row (title, description,
+/// mark-complete checkbox) plus its nested [ModuleContentTile] rows.
+/// Replaces the old flat `ModuleTile` now that completion happens at the
+/// module level (§5.20), not per content item.
+library;
+
+import 'package:flutter/material.dart';
+import '../models/course_model.dart';
+import 'module_content_tile.dart';
+
+/// Displays one [CourseModule]: header + expandable list of its [contents].
+class ModuleSection extends StatelessWidget {
+  /// The module to display.
+  final CourseModule module;
+
+  /// The owning course's id — passed down to each [ModuleContentTile].
+  final int courseId;
+
+  /// Called when the user taps the "mark complete" checkbox.
+  ///
+  /// `null` when the owning course hasn't been purchased yet, or while a
+  /// completion request for this module is already in flight — the
+  /// checkbox is disabled in both cases.
+  final VoidCallback? onMarkComplete;
+
+  /// Constructs a [ModuleSection] for the given [module].
+  const ModuleSection({
+    super.key,
+    required this.module,
+    required this.courseId,
+    this.onMarkComplete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ExpansionTile(
+      initiallyExpanded: true,
+      title: Text(module.title, style: theme.textTheme.titleSmall),
+      subtitle: module.description == null ? null : Text(module.description!),
+      trailing: Checkbox(
+        value: module.isCompleted,
+        onChanged: onMarkComplete == null ? null : (_) => onMarkComplete!(),
+      ),
+      children: [
+        for (final content in module.contents)
+          ModuleContentTile(
+            content: content,
+            courseId: courseId,
+            moduleId: module.id,
+          ),
+      ],
+    );
+  }
+}

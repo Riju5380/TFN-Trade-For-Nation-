@@ -4,6 +4,8 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tfn/core/network/api_exception.dart';
+import 'package:tfn/core/otp/otp_provider_exception.dart';
+import 'package:tfn/core/otp/otp_provider_service.dart';
 import 'package:tfn/core/storage/session_storage.dart';
 import 'package:tfn/features/auth/models/signup_payload_model.dart';
 import 'package:tfn/features/auth/models/user_model.dart';
@@ -56,7 +58,7 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> verifySignupOtp(
-      {required String phoneNumber, required String code}) async {
+      {required String phoneNumber, required String accessToken}) async {
     if (verifyOtpError != null) throw verifyOtpError!;
     return AuthSession(user: testUser, token: 'test-token');
   }
@@ -88,11 +90,60 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<void> resetPassword({
     required String identifier,
-    required String code,
+    String? code,
+    String? accessToken,
     required String password,
     required String passwordConfirmation,
   }) async {
     if (resetPasswordError != null) throw resetPasswordError!;
+  }
+}
+
+/// In-memory [OtpProviderService] fake — never touches the real MSG91 SDK's
+/// platform channels/network calls, same reason [FakeSessionStorage] exists.
+class FakeOtpProviderService implements OtpProviderService {
+  /// The reqId every successful [sendOtp] call returns.
+  static const testReqId = 'test-req-id';
+
+  /// The access token every successful [verifyOtp] call returns.
+  static const testAccessToken = 'test-access-token';
+
+  /// Set to make [sendOtp] throw instead of succeeding.
+  OtpProviderException? sendOtpError;
+
+  /// Set to make [retryOtp] throw instead of succeeding.
+  OtpProviderException? retryOtpError;
+
+  /// Set to make [verifyOtp] throw instead of succeeding.
+  OtpProviderException? verifyOtpError;
+
+  /// The identifier most recently passed to [sendOtp].
+  String? lastSentIdentifier;
+
+  /// The code most recently passed to [verifyOtp].
+  String? lastVerifiedOtp;
+
+  /// How many times [retryOtp] has been called.
+  int retryCount = 0;
+
+  @override
+  Future<String> sendOtp(String identifier) async {
+    lastSentIdentifier = identifier;
+    if (sendOtpError != null) throw sendOtpError!;
+    return testReqId;
+  }
+
+  @override
+  Future<void> retryOtp(String reqId) async {
+    retryCount++;
+    if (retryOtpError != null) throw retryOtpError!;
+  }
+
+  @override
+  Future<String> verifyOtp({required String reqId, required String otp}) async {
+    lastVerifiedOtp = otp;
+    if (verifyOtpError != null) throw verifyOtpError!;
+    return testAccessToken;
   }
 }
 
@@ -112,20 +163,30 @@ class FakeSessionStorage implements SessionStorage {
 }
 
 /// Provider overrides for a test that should start logged out (lands on `/login`).
-List<Override> loggedOutAuthOverrides({FakeAuthRepository? repository}) {
+List<Override> loggedOutAuthOverrides({
+  FakeAuthRepository? repository,
+  FakeOtpProviderService? otpProviderService,
+}) {
   return [
     authRepositoryProvider
         .overrideWithValue(repository ?? FakeAuthRepository()),
     sessionStorageProvider.overrideWithValue(FakeSessionStorage()),
+    otpProviderServiceProvider
+        .overrideWithValue(otpProviderService ?? FakeOtpProviderService()),
   ];
 }
 
 /// Provider overrides for a test that should start already logged in (lands on `/home`).
-List<Override> loggedInAuthOverrides({FakeAuthRepository? repository}) {
+List<Override> loggedInAuthOverrides({
+  FakeAuthRepository? repository,
+  FakeOtpProviderService? otpProviderService,
+}) {
   return [
     authRepositoryProvider
         .overrideWithValue(repository ?? FakeAuthRepository()),
     sessionStorageProvider
         .overrideWithValue(FakeSessionStorage()..token = 'test-token'),
+    otpProviderServiceProvider
+        .overrideWithValue(otpProviderService ?? FakeOtpProviderService()),
   ];
 }
