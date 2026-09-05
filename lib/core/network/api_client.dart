@@ -77,6 +77,7 @@ class ApiClient {
           : rawErrors.map((field, messages) =>
               MapEntry(field, List<String>.from(messages as List))),
       retryAfterSeconds: int.tryParse(response.headers['retry-after'] ?? ''),
+      body: decoded,
     );
   }
 }

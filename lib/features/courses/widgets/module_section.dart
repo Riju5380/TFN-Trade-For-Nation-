@@ -20,10 +20,18 @@ class ModuleSection extends StatelessWidget {
 
   /// Called when the user taps the "mark complete" checkbox.
   ///
-  /// `null` when the owning course hasn't been purchased yet, or while a
-  /// completion request for this module is already in flight — the
-  /// checkbox is disabled in both cases.
+  /// `null` when the owning course hasn't been purchased yet, while a
+  /// completion request for this module is already in flight, or while
+  /// [showConsumeHint] is true (the user hasn't opened every video/PDF in
+  /// this module yet) — the checkbox is disabled in all three cases.
   final VoidCallback? onMarkComplete;
+
+  /// Shows a small hint under the module's description explaining why the
+  /// checkbox is greyed out: the user has access and there's no request in
+  /// flight, but they haven't yet played every video to the end or
+  /// scrolled every PDF to its last page in this module (see
+  /// `CourseModule.allContentConsumed`).
+  final bool showConsumeHint;
 
   /// Constructs a [ModuleSection] for the given [module].
   const ModuleSection({
@@ -31,6 +39,7 @@ class ModuleSection extends StatelessWidget {
     required this.module,
     required this.courseId,
     this.onMarkComplete,
+    this.showConsumeHint = false,
   });
 
   @override
@@ -40,7 +49,24 @@ class ModuleSection extends StatelessWidget {
     return ExpansionTile(
       initiallyExpanded: true,
       title: Text(module.title, style: theme.textTheme.titleSmall),
-      subtitle: module.description == null ? null : Text(module.description!),
+      subtitle: (module.description == null && !showConsumeHint)
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (module.description != null) Text(module.description!),
+                if (showConsumeHint)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4.0),
+                    child: Text(
+                      'Open every video/PDF below to unlock "mark complete"',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+              ],
+            ),
       trailing: Checkbox(
         value: module.isCompleted,
         onChanged: onMarkComplete == null ? null : (_) => onMarkComplete!(),

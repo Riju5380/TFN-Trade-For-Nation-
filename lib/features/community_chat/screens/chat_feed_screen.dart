@@ -1,108 +1,132 @@
 /// Community Chat tab — the single global public chat feed.
 ///
-/// Per REQUIREMENTS.md §3: NOT private, invite-based groups — a single
-/// global room every eligible user posts into and sees the same feed of.
-/// Access is gated to users who've purchased a course; admin can block a
-/// specific user's access outright. Embedded as a bottom-nav tab body
-/// (`showAppBar: false` equivalent — no own AppBar), since [MainShellScreen]
-/// already renders the shared [DynamicTopBar] above it.
+/// Per REQUIREMENTS.md §3 and `COMMUNITY_CHAT_API_GUIDE.md`: a single global
+/// room, gated by one Admin-configurable access rule that applies
+/// identically to viewing and sending. Embedded as a bottom-nav tab body —
+/// no own AppBar, since the shell's `DynamicTopBar` already renders above
+/// it.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/app_inline_message.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../providers/community_chat_provider.dart';
+import '../widgets/chat_access_denied_view.dart';
 import '../widgets/message_bubble.dart';
 import '../widgets/message_input_bar.dart';
-import '../widgets/unlock_prompt.dart';
 
-/// Displays the global chat feed, or a locked/blocked state, depending on
-/// the current user's [ChatAccess].
-class ChatFeedScreen extends StatelessWidget {
+/// Displays the global chat feed, or a not-eligible/error/loading state,
+/// depending on [CommunityChatState].
+class ChatFeedScreen extends ConsumerWidget {
   /// Constructs a [ChatFeedScreen].
   const ChatFeedScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // Locked until Phase 3 wires real course-purchase-based access — no
-    // more demo toggle to preview Blocked/Active from the UI.
-    const access = ChatAccess.locked;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(communityChatProvider);
 
-    return switch (access) {
-      ChatAccess.locked => const UnlockPrompt(),
-      ChatAccess.blocked => const _BlockedState(),
-      ChatAccess.active => const _ActiveFeed(),
-    };
+    if (state.eligibility == ChatEligibility.unknown && state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (state.eligibility == ChatEligibility.notEligible) {
+      return ChatAccessDeniedView(requirement: state.accessRequirement);
+    }
+
+    if (state.loadError != null && state.messages.isEmpty) {
+      return AppInlineMessage(
+        message: state.loadError!,
+        icon: Icons.error_outline_rounded,
+        onRetry: () => ref.read(communityChatProvider.notifier).refresh(),
+      );
+    }
+
+    return const _ActiveFeed();
   }
 }
 
-/// Scrollable message feed + composer for users with active chat access.
-class _ActiveFeed extends ConsumerWidget {
+/// Scrollable message feed + composer for an eligible user.
+class _ActiveFeed extends ConsumerStatefulWidget {
   const _ActiveFeed();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final messages = ref.watch(chatMessagesProvider);
+  ConsumerState<_ActiveFeed> createState() => _ActiveFeedState();
+}
+
+class _ActiveFeedState extends ConsumerState<_ActiveFeed> {
+  final _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  /// Triggers loading an older page once the user scrolls near the end of
+  /// the reversed list — visually, near the top, where the oldest-loaded
+  /// message currently sits.
+  void _onScroll() {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 200) {
+      ref.read(communityChatProvider.notifier).loadOlder();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(communityChatProvider);
+    final currentUserId = ref.watch(authProvider).user?.id;
+    final messages = state.messages;
 
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-            itemCount: messages.length,
-            itemBuilder: (context, index) =>
-                MessageBubble(message: messages[index]),
-          ),
+          child: messages.isEmpty
+              ? const Center(child: Text('No messages yet — say hello!'))
+              : ListView.builder(
+                  controller: _scrollController,
+                  reverse: true,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12.0, vertical: 8.0),
+                  itemCount: messages.length + (state.isLoadingOlder ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index >= messages.length) {
+                      return const Padding(
+                        padding: EdgeInsets.all(12.0),
+                        child: Center(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        ),
+                      );
+                    }
+                    final message = messages[index];
+                    return MessageBubble(
+                      message: message,
+                      isMe: message.userId == currentUserId,
+                    );
+                  },
+                ),
         ),
         MessageInputBar(
+          enabled: !state.isRestricted,
+          disabledMessage: state.restrictionMessage,
+          errorText: state.sendError,
+          isSending: state.isSending,
           onSend: (text) =>
-              ref.read(chatMessagesProvider.notifier).postMessage(text),
+              ref.read(communityChatProvider.notifier).sendMessage(text),
         ),
       ],
-    );
-  }
-}
-
-/// Shown to users the admin has blocked from Community Chat.
-class _BlockedState extends StatelessWidget {
-  const _BlockedState();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24.0),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer.withValues(alpha: 0.3),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.block_rounded,
-                  size: 64, color: theme.colorScheme.error),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              "You've been blocked",
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'An admin has restricted your access to Community Chat.',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -9,7 +9,9 @@ import 'package:tfn/features/courses/providers/course_detail_provider.dart';
 import 'package:tfn/features/courses/providers/courses_provider.dart';
 import 'package:tfn/features/courses/widgets/course_card.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_courses.dart';
+import 'helpers/fake_live_calls.dart';
 import 'helpers/fake_payments.dart';
 
 /// Automated widget test for the Courses feature (REQUIREMENTS.md §6):
@@ -27,6 +29,8 @@ void main() {
         overrides: [
           ...loggedInAuthOverrides(),
           ...coursesOverrides(repository: repo),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
           ...extraOverrides,
         ],
         child: const TfnApp(),
@@ -204,6 +208,26 @@ void main() {
       final checkbox = find.byType(Checkbox).first;
       await tester.ensureVisible(checkbox);
       await tester.pumpAndSettle();
+
+      // The module's one content item (a video) hasn't been opened yet, so
+      // the checkbox must be disabled — see `CourseModule.allContentConsumed`.
+      expect(tester.widget<Checkbox>(checkbox).onChanged, isNull);
+      expect(find.textContaining('Open every video/PDF below'), findsOneWidget);
+
+      // Simulate the video screen reporting "played to the end" (exercising
+      // real video playback isn't practical in a widget test — that
+      // detection itself is covered by `_checkForCompletion`'s own logic in
+      // `video_player_screen.dart`, this test is only about the gating).
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TfnApp)),
+        listen: false,
+      );
+      container
+          .read(courseDetailProvider(testPurchasedCourse.id).notifier)
+          .markContentConsumed(1);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Checkbox>(checkbox).onChanged, isNotNull);
       await tester.tap(checkbox);
       await tester.pumpAndSettle();
 
@@ -400,6 +424,26 @@ void main() {
       expect(state.course!.hasAccess, isFalse);
       expect(state.purchaseError, isNull);
       expect(state.isPurchasing, isFalse);
+    });
+  });
+
+  group('CourseModule.allContentConsumed', () {
+    test('a module with one openable video is gated until it is consumed',
+        () {
+      final module = testPurchasedCourseDetail.modules.first;
+      expect(module.contents.single.payloadKind, ContentPayloadKind.link);
+
+      expect(module.allContentConsumed(const {}), isFalse);
+      expect(module.allContentConsumed({module.contents.single.id}), isTrue);
+    });
+
+    test('a module with only locked content is vacuously consumed', () {
+      // testExploreCourseDetail's one module has a single locked item —
+      // payloadKind is `none` for locked content, so there's nothing to
+      // gate on (see CourseModule.allContentConsumed's own doc comment).
+      final module = testExploreCourseDetail.modules.first;
+      expect(module.contents.single.payloadKind, ContentPayloadKind.none);
+      expect(module.allContentConsumed(const {}), isTrue);
     });
   });
 }

@@ -20,11 +20,19 @@ class CourseContentArgs {
   /// The specific module id to mark complete, if [courseId] is set.
   final int? moduleId;
 
+  /// The specific content item id within that module — set alongside
+  /// [courseId]/[moduleId] so the video/document screen can report "this
+  /// content item was fully consumed" (video played to the end, PDF
+  /// scrolled to its last page) back to `CourseDetailNotifier`, gating the
+  /// module's "mark complete" checkbox/button.
+  final int? contentId;
+
   /// Constructs [CourseContentArgs].
   const CourseContentArgs({
     required this.url,
     required this.title,
     this.courseId,
     this.moduleId,
+    this.contentId,
   });
 }

@@ -7,6 +7,8 @@ import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/news/models/news_model.dart';
 import 'package:tfn/features/news/providers/news_provider.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
+import 'helpers/fake_live_calls.dart';
 import 'helpers/fake_news.dart';
 
 /// Builds a [ProviderContainer] wired to a logged-in session (so a Bearer
@@ -137,7 +139,9 @@ void main() {
         ProviderScope(
           overrides: [
             ...loggedInAuthOverrides(),
+            ...communityChatOverrides(),
             ...newsOverrides(repository: repo),
+            ...liveCallsOverrides(),
           ],
           child: const TfnApp(),
         ),
@@ -216,7 +220,9 @@ void main() {
         ProviderScope(
           overrides: [
             ...loggedInAuthOverrides(),
+            ...communityChatOverrides(),
             ...newsOverrides(repository: repo),
+            ...liveCallsOverrides(),
           ],
           child: const TfnApp(),
         ),
@@ -291,7 +297,9 @@ void main() {
         ProviderScope(
           overrides: [
             ...loggedInAuthOverrides(),
+            ...communityChatOverrides(),
             ...newsOverrides(repository: repo),
+            ...liveCallsOverrides(),
           ],
           child: const TfnApp(),
         ),

@@ -1,95 +1,98 @@
 /// Live Calls screen — reachable from Home's "Live Calls" quick action.
 ///
-/// Per REQUIREMENTS.md §5a: admin posts messages (a header + short
-/// description) to the Live Calls feed. Only users who have an active
-/// course purchase or a wallet top-up can access this screen — other
-/// users see a locked/upsell state instead.
+/// Displays the real backend-backed feed of structured trading calls (see
+/// `LIVE_CALLS_API_GUIDE.md`), populated once from `GET /live-calls` and
+/// then kept live via a Reverb socket subscription. There's no client-side
+/// lock/upsell gate anymore — the backend's per-call `audience` field means
+/// an ineligible user simply never receives a given call in the first
+/// place (see REQUIREMENTS.md §5a).
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/widget_previews.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
-import '../models/admin_message_model.dart';
 import '../providers/live_calls_provider.dart';
-import '../widgets/admin_message_card.dart';
+import '../widgets/live_call_card.dart';
 
-/// Displays admin-posted Live Calls messages, gated behind course
-/// purchase / wallet top-up access.
-class LiveCallsScreen extends ConsumerWidget {
+/// Displays the Live Calls feed.
+class LiveCallsScreen extends ConsumerStatefulWidget {
   /// Constructs a [LiveCallsScreen].
   const LiveCallsScreen({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hasAccess = ref.watch(liveCallsAccessProvider);
-    final messages = ref.watch(liveCallMessagesProvider);
+  ConsumerState<LiveCallsScreen> createState() => _LiveCallsScreenState();
+}
+
+class _LiveCallsScreenState extends ConsumerState<LiveCallsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Deferred a frame since this mutates liveCallsProvider — calling it
+    // synchronously here would run mid-build for whatever widget triggered
+    // this screen's navigation (e.g. the Home quick action's badge).
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ref.read(liveCallsProvider.notifier).markSeen(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(liveCallsProvider);
 
     return Scaffold(
       appBar: const TfnAppBar(pageTitle: 'Live Calls'),
-      body: hasAccess ? _MessageList(messages: messages) : const _LockedState(),
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(liveCallsProvider.notifier).refresh(),
+        child: _buildBody(ref, state),
+      ),
     );
   }
-}
 
-/// Scrollable list of [AdminMessageCard]s for eligible users.
-class _MessageList extends StatelessWidget {
-  final List<AdminMessage> messages;
+  /// Picks the loading/error/empty/list state to show, per [state].
+  Widget _buildBody(WidgetRef ref, LiveCallsState state) {
+    if (state.isLoading && state.calls.isEmpty) {
+      return _scrollable(const Center(child: CircularProgressIndicator()));
+    }
 
-  const _MessageList({required this.messages});
+    if (state.error != null && state.calls.isEmpty) {
+      return _scrollable(
+        AppInlineMessage(
+          message: state.error!,
+          icon: Icons.error_outline_rounded,
+          onRetry: () => ref.read(liveCallsProvider.notifier).refresh(),
+        ),
+      );
+    }
 
-  @override
-  Widget build(BuildContext context) {
+    if (state.calls.isEmpty) {
+      return _scrollable(
+        const AppInlineMessage(
+          message: 'No live calls right now. Purchase a course or subscribe '
+              'to Paper Trading to unlock exclusive calls, or check back soon.',
+          icon: Icons.campaign_outlined,
+        ),
+      );
+    }
+
     return ListView.separated(
       padding: const EdgeInsets.all(16.0),
-      itemCount: messages.length,
+      itemCount: state.calls.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) =>
-          AdminMessageCard(message: messages[index]),
+      itemBuilder: (context, index) => LiveCallCard(call: state.calls[index]),
     );
   }
-}
 
-/// Upsell state shown to users without course-purchase or wallet-top-up access.
-class _LockedState extends StatelessWidget {
-  const _LockedState();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24.0),
-              decoration: BoxDecoration(
-                color:
-                    theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.lock_rounded,
-                  size: 64, color: theme.colorScheme.primary),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Live Calls Locked',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Purchase any active course or top up your virtual wallet balance '
-              'to unlock Live Calls updates.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+  /// Wraps a centered [child] in a scrollable so pull-to-refresh keeps
+  /// working even on the loading/error/empty states, none of which are a
+  /// scrollable list by themselves.
+  Widget _scrollable(Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: child,
         ),
       ),
     );

@@ -87,12 +87,15 @@ class _CompactFilterChip extends StatelessWidget {
       onSelected: (_) => onSelected(),
       selectedColor: theme.colorScheme.primaryContainer,
       checkmarkColor: theme.colorScheme.primary,
-      // The default label style doesn't adapt well against this app's
-      // saturated `primaryContainer` fill in both themes — `onSurface`
-      // gives properly contrasting text (dark in light mode, light in
-      // dark mode) once selected.
-      labelStyle:
-          selected ? TextStyle(color: theme.colorScheme.onSurface) : null,
+      // `primaryContainer` itself is a saturated, mid-dark green in light
+      // mode and a bright, light-ish green in dark mode — the opposite of
+      // what `onSurface` assumes. `onPrimaryContainer` is the token
+      // actually designed as this fill's contrasting pair, giving light
+      // text in light mode (against the darker fill) and dark text in
+      // dark mode (against the brighter fill) once selected.
+      labelStyle: selected
+          ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
+          : null,
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),

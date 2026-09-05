@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../models/course_content_args.dart';
+import '../providers/course_detail_provider.dart';
 import '../widgets/mark_module_complete_button.dart';
 
 /// Displays [args.title] in an app bar above a [Chewie] player for [args.url].
@@ -32,11 +33,18 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   late final VideoPlayerController _videoController;
   ChewieController? _chewieController;
 
+  /// Latches once the video has genuinely reached its end, so
+  /// [markContentConsumed] fires exactly once — [VideoPlayerValue.isCompleted]
+  /// itself flips back to `false` the moment the user seeks away from the
+  /// end, so it can't be read live at gate-check time.
+  bool _hasFinished = false;
+
   @override
   void initState() {
     super.initState();
     _videoController =
         VideoPlayerController.networkUrl(Uri.parse(widget.args.url));
+    _videoController.addListener(_checkForCompletion);
     _videoController.initialize().then((_) {
       if (!mounted) return;
       setState(() {
@@ -49,8 +57,24 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     });
   }
 
+  /// Marks this content item consumed the first time playback reaches the
+  /// end — see `module_content_tile.dart`/`course_detail_provider.dart`.
+  void _checkForCompletion() {
+    if (_hasFinished || !_videoController.value.isCompleted) return;
+    _hasFinished = true;
+
+    final courseId = widget.args.courseId;
+    final contentId = widget.args.contentId;
+    if (courseId != null && contentId != null) {
+      ref
+          .read(courseDetailProvider(courseId).notifier)
+          .markContentConsumed(contentId);
+    }
+  }
+
   @override
   void dispose() {
+    _videoController.removeListener(_checkForCompletion);
     _chewieController?.dispose();
     _videoController.dispose();
     super.dispose();
@@ -77,9 +101,10 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 // The backend trusts the app's own definition of "finished"
-                // (§9.1) — no fragile end-of-playback detection needed, so
-                // this is always tappable until actually marked complete,
-                // rather than gated on reaching the end of the video.
+                // (§9.1) — the button itself (see mark_module_complete_button.dart)
+                // stays disabled until this video (and every other openable
+                // item in the module) is actually consumed, per
+                // _checkForCompletion above.
                 child: MarkModuleCompleteButton(
                   courseId: courseId,
                   moduleId: moduleId,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// Shared top app bar: a primary row with the app logo + "TFN" / "trade for
-/// nation" branding, optionally followed by a secondary row showing the
+/// Shared top app bar: a primary row with the app logo + "TFN" / "Trade For
+/// Nation" branding, optionally followed by a secondary row showing the
 /// current page's own title with a back button.
 ///
 /// The primary row is identical on every screen (including the 5 main tabs
@@ -67,7 +67,7 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ),
               Text(
-                'trade for nation',
+                'Trade For Nation',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

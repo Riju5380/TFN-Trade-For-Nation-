@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/home/widgets/quick_action_block.dart';
+import 'package:tfn/features/live_calls/models/live_call_model.dart';
+import 'package:tfn/features/live_calls/widgets/live_call_card.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_courses.dart';
+import 'helpers/fake_live_calls.dart';
 
 /// Automated widget test for the Home screen quick-action launcher grid.
 void main() {
@@ -18,6 +22,8 @@ void main() {
         overrides: [
           ...loggedInAuthOverrides(),
           ...coursesOverrides(),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
         ],
         child: const TfnApp(),
       ),
@@ -83,11 +89,13 @@ void main() {
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
     await tester.pumpAndSettle();
 
-    // 5. Tap Live Calls -> navigates to the real LiveCallsScreen (now fully
-    //    scoped), defaulting to the locked/upsell state (no access yet).
+    // 5. Tap Live Calls -> navigates to the real LiveCallsScreen, showing
+    //    the backend-backed feed (fake repository's canned calls here —
+    //    there's no client-side lock/upsell state anymore, see
+    //    REQUIREMENTS.md §5a).
     await tapQuickAction('Live Calls');
     expect(find.text('Live Calls'), findsOneWidget); // AppBar title
-    expect(find.text('Live Calls Locked'), findsOneWidget);
+    expect(find.text('ADANIPOWER · NSE'), findsOneWidget);
 
     // Go back to Home
     await tester.tap(find.byType(BackButton));
@@ -104,9 +112,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // 7. Tap Community Chat -> switches to the Chat tab (global feed, now
-    //    fully built), not a pushed route. Defaults to the locked state.
+    //    fully built), not a pushed route. The fake repository's default
+    //    happy path is eligible, so this lands on the live feed, not the
+    //    access-denied state.
     await tapQuickAction('Community Chat');
-    expect(find.text('Community Chat is a course perk'), findsOneWidget);
+    expect(find.text('Anyone else watching the banking index?'),
+        findsOneWidget);
 
     // Switch back to Home tab
     await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
@@ -118,5 +129,75 @@ void main() {
     await tapQuickAction('Certifications');
     expect(find.text('Certifications'), findsOneWidget); // AppBar title
     expect(find.text('No certificates yet'), findsOneWidget);
+  });
+
+  testWidgets(
+      'A realtime Live Call shows a badge on the Home quick action and '
+      'Market top bar shortcut, cleared once the feed is opened',
+      (WidgetTester tester) async {
+    final repository = FakeLiveCallsRepository();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...loggedInAuthOverrides(),
+          ...coursesOverrides(),
+          ...liveCallsOverrides(repository: repository),
+          ...communityChatOverrides(),
+        ],
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Finder liveCallsBadge() => find.descendant(
+          of: find.widgetWithText(QuickActionBlock, 'Live Calls'),
+          matching: find.byType(Badge),
+        );
+
+    // 1. No unseen call yet — no badge on Home's quick action.
+    expect(liveCallsBadge(), findsNothing);
+
+    // 2. A call arrives over the (fake) socket while the user is still on
+    //    Home — the badge should appear without needing to open the feed.
+    repository.emitCall(LiveCall(
+      id: 99,
+      symbol: 'RELIANCE',
+      segment: LiveCallSegment.equity,
+      timeFrame: LiveCallTimeFrame.intraday,
+      action: LiveCallAction.buy,
+      entryPrice: 2500.0,
+      audience: LiveCallAudience.all,
+      validityType: LiveCallValidityType.today,
+      status: LiveCallStatus.active,
+      publishedAt: DateTime(2026, 8, 17, 10, 0),
+    ));
+    await tester.pumpAndSettle();
+    expect(liveCallsBadge(), findsOneWidget);
+
+    // 3. The Market tab's top bar shortcut shows the same badge.
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.byTooltip('Live Calls'),
+          matching: find.byType(IconButton),
+        ),
+        matching: find.byType(Badge),
+      ),
+      findsOneWidget,
+    );
+
+    // 4. Opening the feed marks it seen — the badge disappears everywhere.
+    await tester.tap(find.byTooltip('Live Calls'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(LiveCallCard, 'RELIANCE'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.pumpAndSettle();
+    expect(liveCallsBadge(), findsNothing);
   });
 }

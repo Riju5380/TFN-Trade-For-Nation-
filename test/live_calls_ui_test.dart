@@ -1,51 +1,141 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tfn/features/live_calls/providers/live_calls_provider.dart';
-import 'package:tfn/features/live_calls/screens/live_calls_screen.dart';
-import 'package:tfn/features/live_calls/widgets/admin_message_card.dart';
+import 'package:tfn/app.dart';
+import 'package:tfn/core/network/api_exception.dart';
+import 'package:tfn/features/home/widgets/quick_action_block.dart';
+import 'package:tfn/features/live_calls/models/live_call_model.dart';
+import 'package:tfn/features/live_calls/widgets/live_call_card.dart';
+import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
+import 'helpers/fake_courses.dart';
+import 'helpers/fake_live_calls.dart';
 
 /// Automated widget test for the Live Calls screen (REQUIREMENTS.md §5a).
+///
+/// Pumps the full [TfnApp] (not just [LiveCallsScreen] in isolation) and
+/// navigates via Home's "Live Calls" quick action, same as `home_ui_test.dart`
+/// — [LiveCallsNotifier] reads `authProvider` for the session token/user id,
+/// which only becomes populated once the splash screen's `restoreSession()`
+/// has actually run.
 void main() {
-  testWidgets(
-      'Live Calls screen shows locked state by default, then message cards once access is toggled on',
-      (WidgetTester tester) async {
+  Future<void> pumpLiveCalls(
+    WidgetTester tester,
+    FakeLiveCallsRepository repository,
+  ) async {
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: LiveCallsScreen()),
+      ProviderScope(
+        overrides: [
+          ...loggedInAuthOverrides(),
+          ...coursesOverrides(),
+          ...liveCallsOverrides(repository: repository),
+          ...communityChatOverrides(),
+        ],
+        child: const TfnApp(),
       ),
     );
     await tester.pumpAndSettle();
-
-    // 1. Defaults to the locked/upsell state (no course purchase / wallet top-up yet).
-    expect(find.text('Live Calls Locked'), findsOneWidget);
-    expect(find.byType(AdminMessageCard), findsNothing);
-
-    // 2. Toggling the Phase 1 demo-access switch reveals the message cards.
-    await tester.tap(find.byType(Switch));
+    final quickAction = find.widgetWithText(QuickActionBlock, 'Live Calls');
+    await tester.ensureVisible(quickAction);
     await tester.pumpAndSettle();
+    await tester.tap(quickAction);
+    await tester.pumpAndSettle();
+  }
 
-    expect(find.text('Live Calls Locked'), findsNothing);
+  testWidgets('Live Calls screen shows the backlog, newest calls first',
+      (WidgetTester tester) async {
+    await pumpLiveCalls(tester, FakeLiveCallsRepository());
+
+    expect(find.byType(LiveCallCard), findsNWidgets(2));
     expect(
-        find.widgetWithText(AdminMessageCard, 'Market Update'), findsOneWidget);
-
-    // Scroll to the last card to confirm all 4 dummy messages rendered.
-    await tester.scrollUntilVisible(find.text('Options Strategy Note'), 200,
-        scrollable: find.byType(Scrollable));
-    expect(find.text('Options Strategy Note'), findsOneWidget);
+        find.widgetWithText(LiveCallCard, 'ADANIPOWER · NSE'), findsOneWidget);
+    expect(find.text('BUY'), findsOneWidget);
+    expect(find.text('SELL'), findsOneWidget);
   });
 
-  test('liveCallMessagesProvider exposes the dummy messages, newest first', () {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+  testWidgets(
+      'Live Calls screen shows an empty state when the backlog is empty',
+      (WidgetTester tester) async {
+    await pumpLiveCalls(tester, FakeLiveCallsRepository()..calls = []);
 
-    final messages = container.read(liveCallMessagesProvider);
-    expect(messages.length, 4);
-    expect(messages.map((m) => m.header), contains('Market Update'));
+    expect(find.byType(LiveCallCard), findsNothing);
+    expect(find.textContaining('No live calls right now'), findsOneWidget);
+  });
 
-    for (var i = 0; i < messages.length - 1; i++) {
-      expect(
-          messages[i].publishedAt.isAfter(messages[i + 1].publishedAt), isTrue);
-    }
+  testWidgets(
+      'Live Calls screen shows an error + retry when the backlog fetch fails',
+      (WidgetTester tester) async {
+    await pumpLiveCalls(
+      tester,
+      FakeLiveCallsRepository()
+        ..fetchBacklogError = const ApiException(
+            statusCode: 500, message: 'Something went wrong.'),
+    );
+
+    expect(find.text('Something went wrong.'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Retry'), findsOneWidget);
+  });
+
+  testWidgets('A realtime event prepends a new call to the feed',
+      (WidgetTester tester) async {
+    final repository = FakeLiveCallsRepository();
+    await pumpLiveCalls(tester, repository);
+    expect(find.byType(LiveCallCard), findsNWidgets(2));
+
+    repository.emitCall(LiveCall(
+      id: 3,
+      symbol: 'TCS',
+      segment: LiveCallSegment.equity,
+      timeFrame: LiveCallTimeFrame.positional,
+      action: LiveCallAction.buy,
+      entryPrice: 4000.0,
+      audience: LiveCallAudience.all,
+      validityType: LiveCallValidityType.today,
+      status: LiveCallStatus.active,
+      publishedAt: DateTime(2026, 8, 17, 9, 0),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LiveCallCard), findsNWidgets(3));
+    expect(find.widgetWithText(LiveCallCard, 'TCS'), findsOneWidget);
+  });
+
+  testWidgets(
+      'Polls the backlog every 60s while the socket is disconnected, and '
+      'stops once it reconnects', (WidgetTester tester) async {
+    final repository = FakeLiveCallsRepository();
+    await pumpLiveCalls(tester, repository);
+    expect(find.byType(LiveCallCard), findsNWidgets(2));
+
+    // Socket drops — add a new call to the "server" and let the poll pick
+    // it up on its next tick. Using `pump(duration)` rather than
+    // `pumpAndSettle()` since a live Timer.periodic never lets the tree
+    // settle.
+    repository.setConnected(false);
+    repository.calls = [...testLiveCalls, LiveCall(
+      id: 4,
+      symbol: 'INFY',
+      segment: LiveCallSegment.equity,
+      timeFrame: LiveCallTimeFrame.swing,
+      action: LiveCallAction.buy,
+      entryPrice: 1500.0,
+      audience: LiveCallAudience.all,
+      validityType: LiveCallValidityType.today,
+      status: LiveCallStatus.active,
+      publishedAt: DateTime(2026, 8, 18, 9, 0),
+    )];
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump();
+    expect(find.byType(LiveCallCard), findsNWidgets(3));
+    expect(find.widgetWithText(LiveCallCard, 'INFY'), findsOneWidget);
+
+    // Reconnect — polling stops, so a further "server-side" change is not
+    // picked up without another 60s tick (which we don't advance to here).
+    repository.setConnected(true);
+    await tester.pump();
+    repository.calls = testLiveCalls;
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump();
+    expect(find.byType(LiveCallCard), findsNWidgets(3));
   });
 }

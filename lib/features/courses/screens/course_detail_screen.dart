@@ -115,8 +115,13 @@ class CourseDetailScreen extends ConsumerWidget {
                     ModuleSection(
                       module: module,
                       courseId: courseId,
+                      showConsumeHint: course.hasAccess &&
+                          !module.isCompleted &&
+                          !module.allContentConsumed(state.consumedContentIds),
                       onMarkComplete: !course.hasAccess ||
-                              state.completingModuleIds.contains(module.id)
+                              state.completingModuleIds.contains(module.id) ||
+                              !module
+                                  .allContentConsumed(state.consumedContentIds)
                           ? null
                           : () => ref
                               .read(courseDetailProvider(courseId).notifier)

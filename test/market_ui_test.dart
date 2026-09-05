@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
+import 'helpers/fake_live_calls.dart';
 
 /// Automated widget test for the Phase 1 Market tab: the Watchlist/Futures/
 /// Options/IPOs/Commodity sub-tabs, shared search bar, watchlist star
@@ -15,7 +17,11 @@ void main() {
     (WidgetTester tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: loggedInAuthOverrides(),
+          overrides: [
+            ...loggedInAuthOverrides(),
+            ...liveCallsOverrides(),
+            ...communityChatOverrides(),
+          ],
           child: const TfnApp(),
         ),
       );

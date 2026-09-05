@@ -1,9 +1,10 @@
 /// Riverpod provider for a single course's detail screen.
 ///
 /// Owns the fetch/refresh of one course (§5.14) plus the actions that
-/// mutate it in place: rating (§5.15), module completion (§5.20), and
-/// gaining access — free self-enroll (§5.21) or a real Razorpay purchase
-/// (§5.22–5.23).
+/// mutate it in place: rating (§5.15), module completion (§5.20), gaining
+/// access — free self-enroll (§5.21) or a real Razorpay purchase
+/// (§5.22–5.23) — and tracking (client-side only) which content items
+/// have actually been consumed, gating each module's completion.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +39,13 @@ class CourseDetailState {
   /// The most recent module-completion failure's message, or `null`.
   final String? moduleError;
 
+  /// Ids of [ModuleContent] items the user has fully consumed this session
+  /// — a video played to the end, a PDF scrolled to its last page, or a
+  /// Notes item opened. Purely a client-side, in-memory signal (the
+  /// backend has no concept of this) used to gate each module's "mark
+  /// complete" checkbox/button — see [CourseModule.allContentConsumed].
+  final Set<int> consumedContentIds;
+
   /// True while a free enroll or a Razorpay purchase/verify is in flight.
   final bool isPurchasing;
 
@@ -54,6 +62,7 @@ class CourseDetailState {
     this.ratingError,
     this.completingModuleIds = const {},
     this.moduleError,
+    this.consumedContentIds = const {},
     this.isPurchasing = false,
     this.purchaseError,
   });
@@ -73,6 +82,7 @@ class CourseDetailState {
     Set<int>? completingModuleIds,
     String? moduleError,
     bool clearModuleError = false,
+    Set<int>? consumedContentIds,
     bool? isPurchasing,
     String? purchaseError,
     bool clearPurchaseError = false,
@@ -85,6 +95,7 @@ class CourseDetailState {
       ratingError: clearRatingError ? null : (ratingError ?? this.ratingError),
       completingModuleIds: completingModuleIds ?? this.completingModuleIds,
       moduleError: clearModuleError ? null : (moduleError ?? this.moduleError),
+      consumedContentIds: consumedContentIds ?? this.consumedContentIds,
       isPurchasing: isPurchasing ?? this.isPurchasing,
       purchaseError:
           clearPurchaseError ? null : (purchaseError ?? this.purchaseError),
@@ -207,6 +218,21 @@ class CourseDetailNotifier extends StateNotifier<CourseDetailState> {
     }
   }
 
+  /// Records that [contentId] has been fully consumed — a video played to
+  /// the end, a PDF scrolled to its last page, or a Notes item opened.
+  /// Purely client-side/in-memory (no backend call): this only gates the
+  /// "mark complete" checkbox/button via [CourseModule.allContentConsumed],
+  /// it does not itself mark anything complete. A no-op (skips the state
+  /// update) if [contentId] is already recorded, so repeated calls — e.g.
+  /// a video re-reaching its end after the user seeks back and forward —
+  /// don't trigger pointless rebuilds.
+  void markContentConsumed(int contentId) {
+    if (state.consumedContentIds.contains(contentId)) return;
+    state = state.copyWith(
+      consumedContentIds: {...state.consumedContentIds, contentId},
+    );
+  }
+
   /// Self-enrolls into this course via `POST /courses/{id}/enroll` (§5.21)
   /// — only valid when [Course.isFree] is `true`. No payment involved.
   ///
@@ -222,9 +248,7 @@ class CourseDetailNotifier extends StateNotifier<CourseDetailState> {
     try {
       final updated = await _repository.enrollFree(courseId, token: token);
       state = state.copyWith(course: updated, isPurchasing: false);
-      _ref
-          .read(coursesFeedProvider.notifier)
-          .patchCourseAccess(courseId, true);
+      _ref.read(coursesFeedProvider.notifier).patchCourseAccess(courseId, true);
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
         await _ref.read(authProvider.notifier).logout();
@@ -290,9 +314,7 @@ class CourseDetailNotifier extends StateNotifier<CourseDetailState> {
         token: token,
       );
       state = state.copyWith(course: updated, isPurchasing: false);
-      _ref
-          .read(coursesFeedProvider.notifier)
-          .patchCourseAccess(courseId, true);
+      _ref.read(coursesFeedProvider.notifier).patchCourseAccess(courseId, true);
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
         await _ref.read(authProvider.notifier).logout();

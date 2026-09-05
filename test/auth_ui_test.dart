@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/core/otp/otp_provider_exception.dart';
 import 'helpers/fake_auth.dart';
+import 'helpers/fake_community_chat.dart';
+import 'helpers/fake_live_calls.dart';
 
 /// Matches Home's time-of-day-dependent greeting, used here just to confirm
 /// the app landed on Home after a successful login/signup. The name comes
@@ -17,7 +19,11 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: loggedOutAuthOverrides(),
+        overrides: [
+          ...loggedOutAuthOverrides(),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
+        ],
         child: const TfnApp(),
       ),
     );
@@ -106,7 +112,11 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: loggedOutAuthOverrides(),
+        overrides: [
+          ...loggedOutAuthOverrides(),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
+        ],
         child: const TfnApp(),
       ),
     );

@@ -179,6 +179,25 @@ class CourseModule {
       contents: contents,
     );
   }
+
+  /// Whether every openable content item in this module (i.e. every
+  /// [ModuleContent] whose [ModuleContent.payloadKind] isn't
+  /// [ContentPayloadKind.none] — locked items and unlinked "Quiz"
+  /// placeholders are excluded automatically) has been fully consumed: a
+  /// video played to the end, a PDF scrolled to its last page, or a Notes
+  /// item opened at least once.
+  ///
+  /// [consumedContentIds] is purely a client-side, in-memory signal (see
+  /// `CourseDetailState`) — the backend has no concept of per-content-item
+  /// consumption, only whether a module was explicitly marked complete
+  /// (§5.20). A module with nothing openable at all (every item locked, or
+  /// only a Quiz placeholder) is vacuously "consumed" — there's nothing to
+  /// gate on.
+  bool allContentConsumed(Set<int> consumedContentIds) {
+    return contents
+        .where((content) => content.payloadKind != ContentPayloadKind.none)
+        .every((content) => consumedContentIds.contains(content.id));
+  }
 }
 
 /// Represents one course, as returned by both `GET /courses` (list item —

@@ -19,27 +19,61 @@ lib/
 │   ├── network/                   # api_config.dart (base URL), api_client.dart (http
 │   │                              # wrapper), api_exception.dart — the ONLY code that
 │   │                              # speaks HTTP; every feature's repository/ goes through this
-│   ├── storage/                   # session_storage.dart — secure on-device token storage
+│   ├── storage/                   # session_storage.dart, theme_storage.dart, and
+│   │                              # haptics_storage.dart — secure on-device settings storage
+│   ├── haptics/                   # haptics_provider.dart — HapticsNotifier<HapticsMode>
+│   │                              # (System/On/Off, defaults System) plus a derived
+│   │                              # hapticsEnabledProvider<bool> (true unless Off) that
+│   │                              # bottom_nav_bar.dart reads before every tab-switch
+│   │                              # HapticFeedback.selectionClick() call; picked from
+│   │                              # Profile via a System/On/Off SegmentedButton (see
+│   │                              # features/profile/ below)
+│   ├── realtime/                  # reverb_config.dart (Reverb/Pusher-protocol connection
+│   │                              # settings, same --dart-define override pattern as
+│   │                              # api_config.dart) + reverb_socket_service.dart (wraps
+│   │                              # pusher_client_socket as a Stream). Generic, not
+│   │                              # Live-Calls-specific — Community Chat's real backend
+│   │                              # contract confirms it reuses this same Reverb server
+│   │                              # (COMMUNITY_CHAT_API_GUIDE.md §4, FLUTTER_APP_API_GUIDE.md §11)
 │   └── router/                   # Navigation setup (go_router); routerProvider gates
 │                                  # every route on auth_provider's session status
 │
 ├── features/
 │   ├── shell/                     # Bottom nav bar + PER-TAB dynamic top bar scaffold
 │   │   ├── screens/              # main_shell_screen.dart (hosts the 5 tabs)
-│   │   ├── widgets/               # bottom_nav_bar.dart, dynamic_top_bar.dart
+│   │   ├── widgets/               # bottom_nav_bar.dart (plays a light haptic per tab
+│   │   │                          # switch via core/haptics/, see REQUIREMENTS.md section 9),
+│   │   │                          # dynamic_top_bar.dart (shows a Badge on the Market tab's
+│   │   │                          # Live Calls shortcut when a call arrives unseen)
 │   │   ├── models/                 # TopBarConfig (which icons show for a given tab —
 │   │   │                          # see "Per-tab top bar" section below)
 │   │   └── providers/             # Tracks which tab is currently active
 │   │
 │   ├── home/                     # Bottom-nav tab 1 — quick-action launcher only
 │   │   ├── screens/              # home_screen.dart
-│   │   └── widgets/               # quick_action_block.dart
+│   │   └── widgets/               # quick_action_block.dart (showBadge param — a small
+│   │                              # notification dot, used by the Live Calls tile when a
+│   │                              # call has arrived unseen)
 │   │
-│   ├── live_calls/                # reachable via Home's "Live Calls" quick action
-│   │   ├── screens/              # live_calls_screen.dart
-│   │   ├── widgets/               # admin_message_card.dart (header + description + published time)
-│   │   ├── providers/             # Admin-posted message feed (dummy in Phase 1)
-│   │   └── models/                 # AdminMessage (header, description, publishedAt)
+│   ├── live_calls/                # reachable via Home's "Live Calls" quick action. Real
+│   │   │                          # logic (see LIVE_CALLS_API_GUIDE.md, REQUIREMENTS.md
+│   │   │                          # section 5a) — no client-side lock/upsell screen; the
+│   │   │                          # backend's per-call `audience` field means an
+│   │   │                          # ineligible user's feed is just whatever the server sends.
+│   │   ├── screens/              # live_calls_screen.dart — loading/error/empty/list states
+│   │   ├── widgets/               # live_call_card.dart (full structured detail: BUY/SELL
+│   │   │                          # badge, segment/time-frame/strike/expiry tags,
+│   │   │                          # entry/target/stop-loss, risk level, chart image, status)
+│   │   ├── providers/             # live_calls_provider.dart — fetches the REST backlog once,
+│   │   │                          # then prepends anything the Reverb socket delivers
+│   │   ├── models/                 # LiveCall (~19 fields — symbol/segment/action/entry/
+│   │   │                          # target/stop-loss/etc.) with fixed-list enums for
+│   │   │                          # segment/time_frame/action/audience/validity_type/status
+│   │   │                          # (risk_level stays a plain String — admin-managed, not fixed)
+│   │   └── repository/            # combines a one-shot GET /live-calls fetch with a
+│   │                              # persistent core/realtime/ socket subscription — a
+│   │                              # different shape from every other feature's repository
+│   │                              # (all others are plain REST via ApiClient)
 │   │
 │   ├── auth/
 │   │   ├── screens/              # login_screen.dart, signup_screen.dart, otp_screen.dart,
@@ -90,13 +124,16 @@ lib/
 │   │   │                          # non-purchasers / blocked users
 │   │   ├── widgets/               # message_bubble.dart, message_input_bar.dart,
 │   │   │                          # unlock_prompt.dart (shown to non-course-purchasers)
-│   │   ├── providers/             # Chat feed state (dummy in Phase 1; later likely
-│   │   │                          # SHORT-INTERVAL POLLING per client's spec — "every
-│   │   │                          # second" — not necessarily a WebSocket, confirm with
-│   │   │                          # backend dev before Phase 5)
+│   │   ├── providers/             # Chat feed state (dummy in Phase 1; the real backend
+│   │   │                          # contract — COMMUNITY_CHAT_API_GUIDE.md — confirms
+│   │   │                          # this will be REST backlog + a PRIVATE per-user Reverb
+│   │   │                          # channel, the exact same shape live_calls/ already uses
+│   │   │                          # — not polling, and not a public channel either)
 │   │   ├── models/                 # ChatMessage (sender name, timestamp, text)
-│   │   └── repository/            # Will poll or subscribe to a backend feed later —
-│   │                              # confirm polling vs. real-time with backend dev first
+│   │   └── repository/            # Will follow the Live Calls precedent literally — REST
+│   │                              # backlog fetch + subscribe to a private per-user channel
+│   │                              # via core/realtime/'s existing Reverb service + the same
+│   │                              # /broadcasting/auth setup, per COMMUNITY_CHAT_API_GUIDE.md
 │   │
 │   ├── wallet/                   # Real-money purchase of virtual trading balance
 │   │   ├── screens/              # wallet_screen.dart, buy_virtual_money_screen.dart
@@ -121,6 +158,25 @@ lib/
 │   │   │                          # selection lives in the feed provider, always a re-fetch)
 │   │   ├── models/                 # News, NewsCategory, NewsPage
 │   │   └── repository/             # news_repository.dart — real calls to the Laravel API
+│   │
+│   ├── support/                    # Lead-capture support tickets — NOT a chat, no reply
+│   │   │                          # endpoint by design (REQUIREMENTS.md section 10 +
+│   │   │                          # FLUTTER_APP_API_GUIDE.md §5.31-5.34). Real API,
+│   │   │                          # built the same day the backend arrived (no dummy step).
+│   │   ├── screens/               # contact_support_form_screen.dart (one screen, handles
+│   │   │                          # BOTH the logged-in and guest flows, branching on
+│   │   │                          # authProvider's status), ticket_list_screen.dart,
+│   │   │                          # ticket_detail_screen.dart (fields only — subject/
+│   │   │                          # description/status/channel/number, never a message
+│   │   │                          # thread)
+│   │   ├── widgets/                # support_ticket_tile.dart
+│   │   ├── providers/              # support_tickets_provider.dart (ticket list StateNotifier)
+│   │   ├── models/                 # support_ticket_model.dart — SupportTicket (id, channel,
+│   │   │                          # subject, description, status, contactPhoneNumber,
+│   │   │                          # createdAt, updatedAt)
+│   │   └── repository/             # support_repository.dart — the 4 endpoints in
+│   │                              # FLUTTER_APP_API_GUIDE.md §5.31-5.34 — 3 authenticated,
+│   │                              # 1 guest/unauthenticated
 │   │
 │   └── profile/
 │       ├── screens/
@@ -155,18 +211,23 @@ every tab sharing the same fixed Wallet+Profile pair:
 
 | Tab             | Icons        |
 |------------------|--------------|
-| Home             | Profile, Notification |
-| Community Chat   | Profile, Notification |
-| Market           | Wallet, Profile        |
-| Courses          | Profile, Notification |
-| News             | Profile, Notification |
+| Home             | Profile, Support, Notification |
+| Community Chat   | Profile, Support, Notification |
+| Market           | Live Calls shortcut, Wallet, Profile |
+| Courses          | Profile, Support, Notification |
+| News             | Profile, Support, Notification |
+
+Support sits immediately to the left of the Notification icon (added 21
+Aug 2026, see REQUIREMENTS.md section 10) — same 4 tabs as Notification,
+not on Market.
 
 Implementation approach: `dynamic_top_bar.dart` should read a small config
 (e.g. a `TopBarConfig` model in `shell/models/`) keyed by the active tab
 index, describing which icon set to render, rather than hardcoding
 Wallet+Profile as always-present. This keeps `dynamic_top_bar.dart` a single
 reusable widget that changes its icon set based on that config — not five
-different hardcoded app bars.
+different hardcoded app bars. `TopBarConfig` gains a `showSupport` bool
+alongside `showNotification`, rendered just before it.
 
 Wallet and Profile remain top-level routes outside the shell (as before) —
 only *which tabs show a shortcut to them* has changed, not where they live
@@ -186,9 +247,11 @@ above it.
   This means when the real Laravel backend is ready, you only change the
   repository files — screens and providers don't need to know or care.
   This matters especially for `community_chat/repository/`, since that
-  feature will need either short-interval polling or real-time backend
-  integration later (confirm which with the backend dev) — isolating it
-  here means the screens won't need rewriting when that arrives, only the
+  feature's real backend contract (`COMMUNITY_CHAT_API_GUIDE.md`) turned out
+  to need a REST backlog fetch plus a **private per-user** Reverb realtime
+  subscription — the exact same shape as `live_calls/repository/`, right down
+  to needing the same `/broadcasting/auth` handshake — isolating it here
+  means the screens won't need rewriting when that logic lands, only the
   repository layer.
 - **`providers/` (Riverpod)** hold the state — e.g., "is the user logged in,"
   "what's in the watchlist." Screens *read* providers, they don't hold state
@@ -212,11 +275,15 @@ In Phase 1, the Repository just returns data from `mock_data/` instead of
 calling an API — so the screens are built exactly the same way they'll work
 later. This is why Phase 1 → Phase 2+ is a smooth swap, not a rewrite.
 
-**Exception: Community Chat.** Because the global chat feed needs frequent
-updates (client's spec describes polling "every second") plus admin-side
-moderation state (blocked users, deleted messages) that a static mock list
-can't meaningfully simulate, expect this feature's Phase 1→later transition
-to be less of a "smooth swap" than the others — the repository layer will
-likely need short-interval polling (or possibly WebSocket, if the backend
-dev builds it that way) rather than a simple one-shot REST call swap.
+**Exception: Community Chat.** Even though the delivery mechanism question is
+resolved (`COMMUNITY_CHAT_API_GUIDE.md` confirms REST backlog + a private
+per-user Reverb channel, the identical pattern Live Calls already uses — not
+polling, and not a public channel either, since 19 Aug 2026's revision made
+viewing gated too), the admin-side moderation state (mute/ban, hidden/unhidden
+messages, block/redact word lists) still isn't something a static mock list
+can meaningfully simulate. Expect this feature's Phase 1→logic transition to
+be a real repository build — following the `live_calls/repository/` pattern
+rather than a simple one-shot REST call swap — not because the transport was
+ever in doubt, but because the moderation
+states genuinely need real backend state to exist.
 Confirm polling vs. real-time with the backend dev early.

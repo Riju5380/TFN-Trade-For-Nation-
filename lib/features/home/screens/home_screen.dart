@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../courses/providers/courses_provider.dart';
+import '../../live_calls/providers/live_calls_provider.dart';
 import '../../trading/providers/market_tab_provider.dart';
 import '../widgets/quick_action_block.dart';
 
@@ -35,6 +38,23 @@ class HomeScreen extends ConsumerStatefulWidget {
     return 'Good night';
   }
 
+  /// Sub-greeting lines shown under the time-of-day greeting, one per app
+  /// pillar (Paper Trading, Courses, News, Community Chat) plus a couple of
+  /// generic nudges — picked once per login instead of always showing the
+  /// same line (see [_HomeScreenState._subtitle]).
+  static const List<String> _subtitles = [
+    'Ready to sharpen your strategy today?',
+    'Your virtual portfolio is waiting — zero real risk, real experience.',
+    'New lessons, new strategies — see what you can learn today.',
+    "Catch today's Live Calls before they close.",
+    'The markets never sleep — see what moved while you were away.',
+    'Practice makes perfect. Place your next virtual trade.',
+    "Stay in the loop — check today's market news.",
+    'See what other traders are saying in Community Chat.',
+    'Every great trader started with practice. Keep going.',
+    'Explore Futures, Options, Commodities, and IPOs — risk-free.',
+  ];
+
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
@@ -51,6 +71,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const double _greetingFadeDistance = 60.0;
 
   double _greetingOpacity = 1.0;
+
+  /// One of [HomeScreen._subtitles], picked once when this screen is first
+  /// built. The Home tab stays alive for the rest of the session (per the
+  /// shell's `IndexedStack`), so this only changes again on the next fresh
+  /// login — not on every tab switch or rebuild.
+  late final String _subtitle =
+      HomeScreen._subtitles[Random().nextInt(HomeScreen._subtitles.length)];
 
   @override
   void initState() {
@@ -91,6 +118,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final displayName = ref.watch(authProvider).user?.name ?? 'Trader';
     final greeting = HomeScreen._greetingForHour(DateTime.now().hour);
 
+    // Watching this here (Home is always mounted once built, per the shell's
+    // IndexedStack) is what keeps liveCallsProvider's realtime socket alive
+    // for the whole session, not just while the Live Calls screen itself is
+    // open — otherwise a badge for a call posted while browsing another tab
+    // would be impossible.
+    final hasUnseenLiveCall =
+        ref.watch(liveCallsProvider.select((s) => s.hasUnseenCall));
+
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
@@ -114,7 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Ready to sharpen your strategy today?',
+                      _subtitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant),
                     ),
@@ -160,6 +195,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: QuickActionBlock(
                         label: 'Live Calls',
                         icon: Icons.record_voice_over_rounded,
+                        showBadge: hasUnseenLiveCall,
                         onTap: () => context.push('/live-calls'),
                       ),
                     ),
@@ -236,7 +272,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     Text(
-                      'trade for nation',
+                      'Trade For Nation',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant

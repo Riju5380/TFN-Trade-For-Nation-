@@ -34,8 +34,9 @@ always true, which is exactly why News and Certificates had a gap until today.
 | **Courses** | ✅ Complete (Categories, Modules/Content, Enrollments, Ratings, free-course self-enroll, **paid purchases via Razorpay**) | ✅ Built 12 Aug 2026 — Section 5.12–5.15, 5.21 (free), 5.22–5.23 (paid, 13 Aug 2026) |
 | **Exams** | ✅ Complete (one exam per course, Question Bank, Results) | ✅ Built 12 Aug 2026 — Section 5.16–5.20. **Passing an exam now generates a real certificate** — see the callout right after this table |
 | **Paper Trading** | ✅ Subscription payment flow only (Settings/Wallet/Quarter-reset — Phases 4.1–4.4) | ✅ Built 13 Aug 2026 — Section 5.24–5.26. **Actual stock trading (buy/sell, portfolio, Phase 4.5) is not part of this** — still not built |
-| Realtime Community Chat | ⏳ Not started | ⏳ Not built yet |
-| Live Calls | ⏳ Not started (redesigned 08 Aug 2026 — admin-posted trading calls, not a phone directory; see `PROJECT_PLANNING_REPORT.md` Decisions Log item 19) | ⏳ Not built yet |
+| **Live Calls** | ✅ Complete (post/schedule/outcome-tracking, per-call audience) | ✅ Built 14 Aug 2026 — Section 5.27 (backlog) + Section 10 (realtime via Reverb/Echo — **first WebSocket endpoint in this guide**, read Section 10 before integrating) |
+| **Realtime Community Chat** | ✅ **Phase 5 fully complete (18–19 Aug 2026)** — message feed, Mute/Ban, Admin post-as-TFN, Hide/Unhide, profanity filter, and reports/review queue all real. **The same Admin-configurable Course-purchase/Paper-Trading-subscription rule now gates both viewing and sending identically (19 Aug 2026)** — if you can't write, you can't view either | ✅ **Global room built 18 Aug 2026** — Section 5.28–5.29 (backlog/send) + Section 11 (realtime). **Mute/Ban** — 5.29's `403` shape. **Hide/Unhide** — Section 11's `.chat.message.hidden`/`.chat.message.unhidden`. **Profanity filter (19 Aug 2026)** — 5.29's `422` "restricted content" shape, silent redaction. **Reports (19 Aug 2026)** — Section 5.30, `POST /chat/messages/{id}/report`. **View+send access rule (19 Aug 2026)** — 5.28/5.29's "Not eligible" `403` shapes, checked before Mute/Ban; realtime channel is now private per-user (Section 11) as a result |
+| **Support** | ✅ Complete (`Admin\SupportController`, Blade, `/admin/support` — internal ticket queue, not something the app talks to) | ✅ Built 21 Aug 2026 — Section 5.31–5.34. Lead-capture tickets only — **no reply/message endpoint exists by design**, see the callout after 5.34 |
 
 **⚠️ Updated 13 Aug 2026 — the payment gateway is chosen (Razorpay) and course purchases are
 now fully built. Read this before you build the purchase/checkout screen:**
@@ -1240,6 +1241,353 @@ No rate limit beyond requiring a valid token.
 
 ---
 
+### 5.27 `GET /live-calls` — your Live Calls feed — requires auth (added 14 Aug 2026)
+
+> **A dedicated, complete guide to this entire feature (this endpoint + Section 10's realtime
+> delivery + the audience/eligibility rules + a full field reference) lives in
+> `LIVE_CALLS_API_GUIDE.md`.** Read that file if you're integrating Live Calls specifically —
+> this section and Section 10 remain here as part of the full API reference, but the dedicated
+> guide is the easier starting point for this one feature.
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response — 200:**
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "symbol": "ADANIPOWER",
+      "exchange": "NSE",
+      "segment": "equity",
+      "time_frame": "intraday",
+      "action": "buy",
+      "entry_price": "209.00",
+      "target_price": "225.00",
+      "stop_loss": "198.00",
+      "strike_price": null,
+      "option_type": null,
+      "expiry_date": null,
+      "risk_level": "High",
+      "description": "Momentum breakout above resistance.",
+      "chart_image_url": "https://.../storage/live-calls/charts/xyz.jpg",
+      "audience": "paper_trading",
+      "validity_type": "today",
+      "validity_date": null,
+      "status": "active",
+      "published_at": "2026-08-14T09:15:00+00:00"
+    }
+  ]
+}
+```
+This is the **backlog** list — every call this account currently qualifies for, newest-published
+first, regardless of whether you were online when it went live. `status` is one of `active`,
+`target_hit`, `stop_loss_hit`, `expired`, `closed`, `cancelled` (added 15 Aug 2026) — a
+`scheduled` call (not live yet) never appears here. `segment` is one of `equity`/`futures`/
+`options`/`commodity`/`currency`; `time_frame` is one of `intraday`/`swing`/`positional`/
+`long_term` — both fixed lists. `strike_price`/`option_type`/`expiry_date` are only ever
+populated when `segment` is `options` (all three) or `futures` (`expiry_date` only) — `null`
+otherwise. `validity_date` is only populated when `validity_type` is `till_date`. A call whose
+Validity window has passed is auto-flagged `expired` by an hourly server-side check, same as an
+Admin manually marking it — you never need to compute this yourself. `risk_level`/`description`/
+`chart_image_url`/`target_price`/`stop_loss` can all be `null` — they're optional when the admin
+posts a call. Eligibility (`audience`) is decided entirely server-side from your account's own
+Paper Trading/Course status on every call — there's no way to request a different filter, and no
+`audience` value you send would do anything even if you tried.
+
+> **For the full field-by-field reference and worked examples, see the dedicated
+> `LIVE_CALLS_API_GUIDE.md`** (Section 3) — this section stays a quick summary.
+
+Call this once on app start/resume to populate the feed, then rely on Section 10's realtime
+socket for anything posted while you're connected — don't poll this endpoint on a timer.
+
+No rate limit beyond requiring a valid token.
+
+---
+
+### 5.28 `GET /chat/messages` — the global community chat room's backlog — requires auth (added 18 Aug 2026)
+
+> **Updated 19 Aug 2026** — Phase 5 is fully complete (mute/ban, hide/unhide, profanity filter,
+> reports all real, see Section 5's status table above) and **viewing is now also gated** — see
+> the `403` case below. This section documents current behavior, not just the original 5.1/5.2
+> room-only pass.
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response — 200:**
+```json
+{
+  "data": [
+    {
+      "id": 42,
+      "user_id": 8,
+      "username": "Pratap21",
+      "message": "Anyone else watching the banking index?",
+      "created_at": "2026-08-18T09:06:31+00:00"
+    }
+  ],
+  "links": { "first": null, "last": null, "prev": null, "next": null },
+  "meta": { "path": "https://tradefornation.tech/api/v1/chat/messages", "per_page": 50, "next_cursor": null, "prev_cursor": null }
+}
+```
+
+This is **cursor-paginated**, newest message first, 50 per page — not a plain array like most of
+this API's other list endpoints. There is exactly **one global room**; every eligible logged-in
+user shares it, so there's no room/channel id to pass. To load older history, follow
+`meta.next_cursor` as a `?cursor=` query parameter on a repeat request; `next_cursor: null` means
+you've reached the oldest available message. Call this once on app start/resume to populate the
+feed, then rely on Section 11's realtime socket for anything sent while you're connected — same
+pattern as Live Calls (5.27), don't poll this on a timer while the socket is healthy.
+
+**Not eligible to view — 403 (added 19 Aug 2026):**
+```json
+{ "message": "You do not currently meet the requirements to view this chat.", "required": "course" }
+```
+An Admin-configurable setting can require an active Course purchase and/or an active Paper
+Trading subscription before a user is allowed to even view the room, not just send into it —
+see 5.29's identical case for sending. **This also affects the realtime side** — see Section 11,
+which changed from a single shared public channel to a private per-user one specifically because
+of this. The setting defaults to "any logged-in user," so this won't occur unless an Admin has
+actively changed it.
+
+**`required` (added 21 Aug 2026)** names exactly which rule is active: `course`, `paper_trading`,
+`paper_trading_or_course`, or `course_and_paper_trading` — see `COMMUNITY_CHAT_API_GUIDE.md`
+§3.1 for the full table of what each means and what to show the user for each one.
+
+No rate limit beyond requiring a valid token.
+
+### 5.29 `POST /chat/messages` — send a message to the global room — requires auth (added 18 Aug 2026)
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Body:**
+```json
+{ "message": "Anyone else watching the banking index?" }
+```
+`message` — required, string, max 1000 characters.
+
+**Response — 200:** the same single-message shape as one item from 5.28's `data` array.
+
+**Validation errors — 422** (see Section 6 for the general shape): `message` missing, or over
+1000 characters.
+
+**Not eligible to send — 403 (added 19 Aug 2026):**
+```json
+{ "message": "You do not currently meet the requirements to send messages in this chat.", "required": "course" }
+```
+Returned instead of a `200` if the Admin-configured `chat.access_rule` setting currently
+requires an active Course purchase and/or an active Paper Trading subscription, and you don't
+meet it — **checked first, before the mute/ban check below.** The same rule also gates
+`GET /chat/messages` (5.28) — a user could in principle be allowed to view but not send, or vice
+versa, so check both independently, don't assume one implies the other. As of 19 Aug 2026 the
+setting defaults to "any logged-in user," so this case won't occur unless an Admin has actively
+changed it — ask the backend team whether it's currently active in your environment before
+assuming this can't happen. `required` (added 21 Aug 2026) names which specific requirement is
+active — see 5.28's note above for the full breakdown.
+
+**Restricted — 403 (added 18 Aug 2026, later same day):**
+```json
+{ "message": "You are muted in the chat until 2026-08-21T11:29:51+00:00." }
+```
+Returned instead of a `200` if an Admin has currently muted or banned you from the room —
+checked *after* the access-rule case above (a user who isn't even eligible to send never
+reaches this check). The
+message text distinguishes muted ("You are muted in the chat until ...") from banned ("You are
+banned from the chat until ..."), and a permanent restriction says "... permanently" instead of
+a timestamp — build your error UI off the status code (`403`), not by parsing the message text
+itself, since the exact wording isn't a stable contract. There's no separate field telling you
+*which* type or expiry directly — if you need that structured (rather than just showing the
+message), ask the backend team; it wasn't part of this pass since nothing asked for it yet.
+
+**Restricted content — 422 (added 19 Aug 2026, Phase 5.3):**
+```json
+{ "message": "Your message contains restricted content and cannot be sent." }
+```
+Returned instead of a `200` if your message matched an admin-configured "block" word — checked
+*after* the mute/ban check above (a restricted user never even reaches this check). The message
+is never saved or broadcast in this case. **A message matching only a "redact" word is not an
+error at all** — it returns a normal `200`, just with that word replaced by asterisks in the
+`message` field of the response (and in the broadcast every other connected user receives) —
+compare what you sent to what came back if you want to detect this happened, there's no
+separate flag for it.
+
+### 5.30 `POST /chat/messages/{id}/report` — report a message — requires auth (added 19 Aug 2026)
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Body:**
+```json
+{ "reason": "Promotional spam" }
+```
+`reason` — required, string, max 500 characters.
+
+**Response — 200:**
+```json
+{ "message": "Report submitted." }
+```
+
+**Validation errors — 422** (see Section 6 for the general shape): `reason` missing, or over
+500 characters.
+
+**Rejected — 422**, in three cases, each with a plain `{ "message": "..." }` body:
+- The message was sent by the shared "TFN" system account (Section 11 — same exemption
+  principle as it already has from mute/ban) — `"This message cannot be reported."`
+- The message is your own — `"You cannot report your own message."`
+- You've already reported this exact message before — `"You have already reported this
+  message."` (enforced by a real unique constraint server-side, not just client-side
+  good-faith — don't rely on your own UI to prevent a duplicate tap, the server will reject
+  it either way).
+
+There's no way to un-report, and no response field telling you the report's current
+review status — reports are one-directional from the app's point of view; whatever an Admin
+does with it afterward (dismiss it, or hide the message) happens entirely server-side. If the
+message gets hidden as a result, you'll find out the same way you always do: it stops appearing
+in `GET /chat/messages` and (if you had it open live) you'll receive `.chat.message.hidden`
+(Section 11).
+
+---
+
+### 5.31 `GET /support-tickets` — list your own support tickets — requires auth (added 21 Aug 2026)
+
+> A support ticket is a **lead-capture record**, not a chat — once raised, a human support team
+> follows up outside the app (WhatsApp for `channel: "text"`, phone call for `channel: "call"`).
+> There is deliberately no reply/message endpoint — see the callout after 5.34.
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response — 200:** a plain array (not paginated), newest-first by `updated_at`:
+```json
+{
+  "data": [
+    {
+      "id": 12,
+      "channel": "call",
+      "subject": "Refund not received",
+      "description": "Paid on the 18th, still nothing.",
+      "status": "in_progress",
+      "contact_phone_number": "+919999999999",
+      "created_at": "2026-08-20T10:15:00+00:00",
+      "updated_at": "2026-08-21T06:30:00+00:00"
+    }
+  ]
+}
+```
+`status` is one of `open`, `in_progress`, `resolved`, `closed` — purely informational, driven by
+the support team's own admin panel; your app never sets it directly.
+
+No rate limit beyond requiring a valid token.
+
+### 5.32 `POST /support-tickets` — raise a ticket (logged in) — requires auth (added 21 Aug 2026)
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Body:**
+```json
+{
+  "channel": "call",
+  "subject": "Refund not received",
+  "description": "Paid on the 18th, still nothing.",
+  "contact_phone_number": "+919888888888"
+}
+```
+| Field | Rules |
+|---|---|
+| `channel` | required, one of `text`, `call` |
+| `subject` | required, string, max 255 — required for both channels |
+| `description` | optional, string |
+| `contact_phone_number` | optional, string, max 20 — **omit entirely** to use the account's own verified phone number; only send it when the user wants a different number contacted for this ticket |
+
+**Response — 201:**
+```json
+{
+  "data": {
+    "id": 13,
+    "channel": "call",
+    "subject": "Refund not received",
+    "description": "Paid on the 18th, still nothing.",
+    "status": "open",
+    "contact_phone_number": "+919888888888",
+    "created_at": "2026-08-21T07:00:00+00:00",
+    "updated_at": "2026-08-21T07:00:00+00:00"
+  }
+}
+```
+`contact_phone_number` in the response reflects what was actually saved — if you omitted the
+field, this is the account's own number, so read it back here rather than separately calling
+`GET /user`.
+
+**Validation errors — 422** (see Section 6 for the general shape):
+```json
+{ "message": "The given data was invalid.", "errors": { "subject": ["The subject field is required."] } }
+```
+
+No rate limit beyond requiring a valid token.
+
+### 5.33 `GET /support-tickets/{id}` — one of your own tickets — requires auth (added 21 Aug 2026)
+
+**Headers:** `Authorization: Bearer <token>`
+
+**Response — 200:** same single-ticket shape as 5.32's response, wrapped the same way.
+
+**Response — 404:** the ticket doesn't exist, **or it exists but belongs to someone else** —
+both cases return the identical body below, deliberately, so this endpoint can't be used to
+probe whether a given ticket id exists:
+```json
+{ "message": "" }
+```
+
+No rate limit beyond requiring a valid token.
+
+### 5.34 `POST /support-tickets/guest` — raise a ticket while logged out — no auth required (added 21 Aug 2026)
+
+**This is the one endpoint in the entire backend that needs no Bearer token.** Build a "Contact
+support" entry point on the Login/Signup screens (see REQUIREMENTS.md sections 1 and 10) that
+posts here — e.g. "can't receive the signup OTP."
+
+**Headers:** none required — specifically no `Authorization` header (this endpoint never reads
+`request()->user()`, so sending a token from an already-logged-in user is simply ignored).
+
+**Body:**
+```json
+{
+  "phone_number": "+919888888888",
+  "channel": "call",
+  "subject": "Can't receive the signup OTP",
+  "description": "Tried three times, nothing arrives."
+}
+```
+| Field | Rules |
+|---|---|
+| `phone_number` | **required** here (unlike 5.32 — there's no account to fall back to), string, max 20 |
+| `channel` | required, one of `text`, `call` |
+| `subject` | required, string, max 255 |
+| `description` | optional, string |
+
+**Response — 201:** same single-ticket shape as 5.32, except there is no way for the app to read
+this ticket back later — the guest has no token to call 5.33 with. Show a simple confirmation
+("We'll be in touch") rather than navigating to a detail screen. If this same phone number later
+completes registration, this ticket auto-attaches to that account and simply appears in 5.31's
+list once they're logged in — no app action needed.
+
+**Validation errors — 422:**
+```json
+{ "message": "The given data was invalid.", "errors": { "phone_number": ["The phone number field is required."] } }
+```
+
+**Rate limited — 429** (5 requests per minute per IP, same limit as `/register` and `/login`):
+```json
+{ "message": "Too Many Attempts." }
+```
+Comes with a `Retry-After` header (seconds), per-**IP** not per-device.
+
+> **There is deliberately no reply/message/status-update endpoint anywhere in this module.**
+> An in-app reply thread was built and removed the same day it didn't match how the support team
+> actually works (WhatsApp/phone, outside the app). Build the ticket detail screen (5.33) to show
+> only `subject`/`description`/`status`/`channel`/`contact_phone_number` — never a message
+> thread or a "reply" button.
+
+---
+
 ## 6. Error handling — one shape for everything
 
 Every error from this API, regardless of cause, is JSON — there is no HTML error page you'll
@@ -1496,3 +1844,242 @@ null`) — useful for testing the template/approval flow in isolation, but don't
 certificate created this way with one earned through the real exam flow above; both show up in
 the same `GET /certificates` list once approved, with no field distinguishing how they were
 created.
+
+---
+
+## 10. Realtime delivery — Live Calls (added 14 Aug 2026)
+
+**This is the first WebSocket-based delivery in this API.** Every other endpoint in this guide
+is a plain request/response HTTP call — Live Calls adds a second, always-open connection so a
+newly-posted call reaches you instantly instead of waiting for your next poll. Read this whole
+section before wiring it in; the connection setup is genuinely different from anything else here.
+
+**Server:** Laravel Reverb, which speaks the same wire protocol as Pusher Channels — any Pusher-
+compatible client library (including the official `pusher_channels_flutter` package, or a raw
+WebSocket client following the Pusher protocol) works against it. You do **not** need an actual
+Pusher account or API key from pusher.com — this is entirely self-hosted.
+
+**Connection details** (ask the backend team to reconfirm before every build that ships — Reverb
+credentials are per-environment and can be rotated):
+
+| Setting | Local dev value | Production value (set 18 Aug 2026) |
+|---|---|---|
+| `key` (public app key — safe to embed) | `6rlxnap1ecklik2hsxig` | `6rlxnap1ecklik2hsxig` (same value, reused deliberately — see the incident note below) |
+| `host` | `localhost` | `tradefornation.tech` — **the public domain, not an internal server address** |
+| `port` | `8080` | `443` |
+| `scheme` | `http` | `https` (connect over `wss://`) |
+
+**Never ask for or embed the Reverb app *secret*** — server-side-only, signs broadcasts from
+the backend itself, has no role in the app's connection.
+
+**⚠️ 18 Aug 2026 incident — read this if Live Calls ever stops updating live again.** A real
+incident traced the entire chain end to end when an admin's "Publish Now" call never reached the
+app. Backend-side, three things were wrong and are now fixed: Reverb wasn't running in
+production at all (nothing ran `php artisan reverb:start` — fixed by adding `supervisord`,
+`docker/supervisord.conf`, to run nginx/php-fpm/Reverb together as three supervised processes);
+nginx had no route to Reverb exposed outside the container (fixed with an `/app/` location block
+in `docker/nginx.conf` proxying WebSocket upgrades to Reverb's internal port — this is why the
+production `host`/`port` above is the same public domain/port as the REST API, not a separate
+address); and `REVERB_APP_KEY` was never actually set in the production environment (Reverb's
+app registry, `config/reverb.php`, is keyed strictly off it — unset, Reverb still *accepts* the
+WebSocket upgrade, so you'd see a `101 Switching Protocols` in dev tools, then immediately closes
+the connection once it checks the key and finds no match, which looks identical to a routing
+problem from the outside but isn't).
+
+**App-side, two things were found that are still not fixed as of 18 Aug 2026** — both already
+tracked as known gaps in the app repo's own `LIVE_CALLS_APP_GUIDE.md` Section 11: (1) the shipped
+app is compiled with local-dev connection defaults (`host: localhost`, `wsPort: 8080`,
+`encrypted: false`) — **`localhost` on a phone means the phone itself**, so a build with these
+defaults can never connect no matter what the backend does; every real build needs the production
+values above passed via `--dart-define` (check `lib/core/realtime/reverb_config.dart` for the
+exact flag names it reads); and (2) there is still no polling fallback for when the socket can't
+connect at all — see the "If the connection can't be established" paragraph below, which
+recommends exactly this fix but it isn't built yet.
+
+**To verify the connection chain independently of the rest of the app**, open a browser console
+anywhere and run:
+```js
+new WebSocket('wss://tradefornation.tech/app/6rlxnap1ecklik2hsxig?protocol=7&client=js&version=8&flash=false')
+```
+`readyState` of `1` (OPEN) after a moment means key/routing/Reverb are genuinely working end to
+end. `3` (CLOSED) right after a `101` in the Network tab means the key doesn't match production's
+current value (ask the backend team to reconfirm it wasn't rotated); anything other than `101` at
+all means the routing itself is broken (a backend problem, not an app one).
+
+**Authenticating the connection — this is the part most likely to trip you up.** Every private
+channel subscription (see below) triggers the client library to call
+`POST /broadcasting/auth` with `channel_name`/`socket_id` in the body. This endpoint requires the
+exact same `Authorization: Bearer <token>` header as every other authenticated endpoint in this
+guide — **not** a session cookie, not a separately-issued socket token. Whatever Pusher/Reverb
+client library you use, you must configure it to attach your existing Sanctum bearer token as an
+`Authorization` header on its internal auth requests (most Pusher client libraries expose an
+`authEndpoint` + custom `auth.headers` option for exactly this). If the header is missing or the
+token is invalid/expired, the auth request fails and the subscription silently never receives
+anything — check this first if calls aren't arriving.
+
+**Channel to subscribe to:** `private-live-calls.user.{your_user_id}` — a **private** channel
+(note the `private-` prefix your client library adds automatically when you request a "private"
+subscription; you don't type that prefix yourself), one per user, using your own numeric user id
+from `GET /user` (Section 5.6). Subscribing to any other user's channel will fail (`403`) even
+with a perfectly valid token of your own — the server checks that the channel's `{userId}`
+matches the token's actual owner, nothing else.
+
+**Event to listen for:** `.live.call.posted` (the leading dot matters — this is a Pusher
+"client event naming" convention most libraries require for a custom-named broadcast event; omit
+it and your listener silently never fires even though the event genuinely arrived).
+
+**Payload — identical shape to a single item from `GET /live-calls`'s `data` array** (Section
+5.27):
+```json
+{
+  "id": 12,
+  "symbol": "ADANIPOWER",
+  "exchange": "NSE",
+  "segment": "equity",
+  "time_frame": "intraday",
+  "action": "buy",
+  "entry_price": "209.00",
+  "target_price": "225.00",
+  "stop_loss": "198.00",
+  "strike_price": null,
+  "option_type": null,
+  "expiry_date": null,
+  "risk_level": "High",
+  "description": "Momentum breakout above resistance.",
+  "chart_image_url": "https://.../storage/live-calls/charts/xyz.jpg",
+  "audience": "paper_trading",
+  "validity_type": "today",
+  "validity_date": null,
+  "status": "active",
+  "published_at": "2026-08-14T09:15:00+00:00"
+}
+```
+(See Section 5.27's note above, or `LIVE_CALLS_API_GUIDE.md` Section 3, for the full field
+reference — `segment`/`strike_price`/`option_type`/`expiry_date`/`validity_type`/`validity_date`
+were added 15 Aug 2026.)
+This is deliberately the same shape both ways so you can reuse one parsing model for both the
+initial backlog fetch and every live event — you never need to tell the two apart at the parsing
+layer, only at the "where did I get this row from" layer (append to your local list either way).
+
+**Recommended flow:**
+1. On login/app start, call `GET /live-calls` (5.27) to populate the feed with everything already
+   posted.
+2. Open the Reverb connection and subscribe to your own private channel.
+3. Every `.live.call.posted` event received while connected: prepend it to your local list
+   (it's always newly published, never something already in your Section 5.27 fetch).
+4. On reconnect after any disconnection (app backgrounded, network drop), re-fetch `GET
+   /live-calls` once to pick up anything posted while you were disconnected, then resume
+   listening — the socket has no "replay missed events" feature, the REST endpoint is your
+   catch-up mechanism.
+
+**What you will never receive:** a call whose `audience` you don't currently qualify for (an
+active Paper Trading subscription and/or an accessible course purchase, decided entirely
+server-side — see the Admin-side docs for the exact rule) — the server never even sends it to
+your channel, so there's nothing to filter client-side. A `scheduled` call (not live yet) is
+never broadcast at all until its scheduled time arrives or an Admin publishes it early.
+
+**If the connection can't be established** (Reverb unreachable, wrong credentials): this is not
+fatal to the feature — `GET /live-calls` (5.27) always works independently and returns the exact
+same data as a plain list. A reasonable fallback is polling that endpoint on an interval (e.g.
+every 60 seconds) whenever the socket connection is down, and stopping the poll once it
+reconnects.
+
+---
+
+## 11. Realtime delivery — Community Chat (added 18 Aug 2026, **changed to a private channel 19 Aug 2026**)
+
+**Same Reverb server as Section 10 — one connection, subscribed to more than one channel if
+you're doing both features at once.** You do not open a second WebSocket connection for Chat;
+the Live Calls connection details (Section 10's "Connection details") are identical here.
+
+**Updated 19 Aug 2026 — this is now a private per-user channel, exactly like Live Calls, not a
+public one.** Originally, Phase 5's entire scope was a single global room every logged-in user
+shared with no eligibility check, so a public channel made sense. Now that viewing (not just
+sending — see 5.28/5.29's `403` cases) can be gated by an Admin-configured rule, a public channel
+can no longer be used — there's no way to stop an ineligible client from simply connecting to a
+public channel directly, bypassing whatever the app's own UI shows. **You must do the exact same
+`/broadcasting/auth` setup Section 10 walked through** — read that section's "Authenticating the
+connection" paragraph if you haven't already; it applies here verbatim.
+
+**Channel to subscribe to:** `private-community-chat.user.{your_user_id}` — a **private**
+channel (the `private-` prefix is added automatically by your client library when you request a
+"private" subscription, same as Live Calls), one per user, using your own numeric user id from
+`GET /user` (Section 5.6). Subscribing to any other user's channel fails (`403`) even with a
+valid token of your own — the server only checks that the channel's `{userId}` matches your
+token's actual owner; it does **not** re-check eligibility at the channel-auth layer (eligibility
+is decided separately, server-side, by which users' channels a given event is even broadcast to
+— see below). In practice this means: if you're eligible, your channel receives events; if you're
+not, your channel exists and you can subscribe to it, but nothing is ever sent there.
+
+**Event to listen for:** `.chat.message.sent` (same leading-dot requirement as Live Calls'
+`.live.call.posted` — most Pusher-protocol libraries need it for a custom broadcast event name).
+
+**Payload — identical shape to a single item from `GET /chat/messages`'s `data` array** (Section
+5.28):
+```json
+{
+  "id": 42,
+  "user_id": 8,
+  "username": "Pratap21",
+  "message": "Anyone else watching the banking index?",
+  "created_at": "2026-08-18T09:06:31+00:00"
+}
+```
+Same "one parsing model either way" reasoning as Live Calls — you never need to distinguish a
+socket-delivered message from a backlog-fetched one at the parsing layer, only prepend vs. append
+at the "where does this go in my list" layer.
+
+**Recommended flow:**
+1. On login/app start, call `GET /chat/messages` (5.28) to populate the room with recent history
+   — if this comes back `403`, you're not currently eligible to view the room at all; don't
+   proceed to subscribe (see the note at the end of this section).
+2. Open the Reverb connection (same connection as Live Calls, if both are in use) and subscribe
+   to your own private `community-chat.user.{your_user_id}` channel.
+3. Every `.chat.message.sent` event received while connected: prepend it to your local list.
+4. Every `.chat.message.hidden` / `.chat.message.unhidden` event (added 19 Aug 2026, Phase 5.5
+   — see below): update that one message in your local list rather than re-fetching everything.
+5. On reconnect after any disconnection: re-fetch `GET /chat/messages` once before resuming the
+   listener — same reasoning as Live Calls, the socket has no "replay missed events" feature.
+
+**If `GET /chat/messages` (or the channel subscription) comes back `403`:** this means the
+Admin-configured `chat.access_rule` currently excludes you — don't retry, don't treat it as a
+connection problem, and don't show the chat UI at all until/unless the user's eligibility changes
+(e.g. they purchase a course or subscribe to Paper Trading) and you re-check. There's no push
+notification telling you when this changes — you'll only find out the next time you call
+`GET /chat/messages` or try to reconnect.
+
+**`.chat.message.hidden` (added 19 Aug 2026)** — fires the instant an Admin hides a message.
+Payload is deliberately minimal, just the id:
+```json
+{ "id": 42 }
+```
+Remove (or grey out, your call) the message with this id from your local list — it's also
+already excluded from `GET /chat/messages` going forward, so a fresh fetch would never show it
+either way. There's no reason given (a banned-word match, a report, an Admin's own judgment) —
+none of that is exposed to the app.
+
+**`.chat.message.unhidden` (added 19 Aug 2026)** — fires if an Admin reverses a hide. Payload is
+the **full** message shape (same as `.chat.message.sent`, not just an id):
+```json
+{
+  "id": 42,
+  "user_id": 8,
+  "username": "Pratap21",
+  "message": "Anyone else watching the banking index?",
+  "created_at": "2026-08-18T09:06:31+00:00"
+}
+```
+Sent as a full payload rather than just an id because the backend can't know whether your app
+removed the message entirely (needing the content back to restore it) or only greyed it out
+(needing just the id) — the full shape works either way. Treat it like a fresh `.chat.message.sent`
+for that id: insert/restore it in your local list at the right position.
+
+**What you will never receive:** a hidden message in `GET /chat/messages` or in the initial
+`.chat.message.sent` broadcast — it's excluded at the query/broadcast level, not filtered
+client-side.
+
+**If the connection can't be established:** not fatal — `GET /chat/messages` (5.28) always works
+independently. Same polling-fallback recommendation as Live Calls (Section 10's last paragraph)
+applies here — and as of 18 Aug 2026, **neither feature actually has this fallback implemented
+in the app yet** (see `LIVE_CALLS_API_GUIDE.md` Section 6.2a for the fuller incident writeup);
+worth building once, shared by both features, rather than twice.

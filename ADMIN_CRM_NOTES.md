@@ -6,7 +6,7 @@
 > what admin-side actions/state the Laravel backend needs to support, since
 > those admin actions determine what data this Flutter app receives (e.g.
 > certificate approval status, chat block/unban state, course approval
-> flags). See `REQUIREMENTS.md` section 10 and `AGENTS.md`'s pillar list for
+> flags). See `REQUIREMENTS.md` section 11 and `AGENTS.md`'s pillar list for
 > where this fits in the overall project.
 
 Source: the client's updated project plan (`TFN Project Details - Updated

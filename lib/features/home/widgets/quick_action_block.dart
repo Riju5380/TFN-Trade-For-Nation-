@@ -46,6 +46,10 @@ class QuickActionBlock extends StatelessWidget {
   /// used for the Community Chat card's highlighted activity line.
   final bool highlightSubtitle;
 
+  /// Shows a small notification dot on the icon — e.g. an unseen Live Call
+  /// (see `live_calls_provider.dart`'s `hasUnseenCall`).
+  final bool showBadge;
+
   /// Constructs a [QuickActionBlock] widget.
   const QuickActionBlock({
     super.key,
@@ -58,6 +62,7 @@ class QuickActionBlock extends StatelessWidget {
     this.horizontal = false,
     this.trailingIcon,
     this.highlightSubtitle = false,
+    this.showBadge = false,
   });
 
   @override
@@ -106,6 +111,13 @@ class QuickActionBlock extends StatelessWidget {
     );
   }
 
+  /// Wraps [icon] in a small notification dot when [showBadge] is set,
+  /// otherwise returns it unchanged.
+  Widget _badged(Widget icon) {
+    if (!showBadge) return icon;
+    return Badge(child: icon);
+  }
+
   Widget _buildTileContent(
     ThemeData theme,
     Color foregroundColor,
@@ -124,7 +136,7 @@ class QuickActionBlock extends StatelessWidget {
             color: iconBackground,
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 20, color: effectiveIconColor),
+          child: _badged(Icon(icon, size: 20, color: effectiveIconColor)),
         ),
         const SizedBox(height: 8),
         Text(
@@ -161,7 +173,8 @@ class QuickActionBlock extends StatelessWidget {
             color: iconBackground,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, size: filled ? 26 : 22, color: effectiveIconColor),
+          child: _badged(
+              Icon(icon, size: filled ? 26 : 22, color: effectiveIconColor)),
         ),
         const SizedBox(width: 14),
         Expanded(

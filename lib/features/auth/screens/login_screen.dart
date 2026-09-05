@@ -134,6 +134,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context.push('/signup');
   }
 
+  /// Navigates to the Contact Support form — reachable before login per
+  /// REQUIREMENTS.md §1/§10, e.g. "can't receive the signup OTP."
+  void _onContactSupportPressed() {
+    context.push('/support/new');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -329,6 +335,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+
+              // "Contact support" — reachable before login (REQUIREMENTS.md
+              // §1/§10), e.g. for someone stuck on the signup OTP screen.
+              Center(
+                child: TextButton.icon(
+                  onPressed: _onContactSupportPressed,
+                  icon: const Icon(Icons.support_agent_outlined, size: 18),
+                  label: const Text('Need help? Contact support'),
+                ),
               ),
             ],
           ),

@@ -5,7 +5,10 @@
 /// functionally identical to a document content item, so this screen is
 /// reused for both rather than adding a separate `url_launcher` dependency).
 /// [flutter_pdfview] renders from raw bytes, not a URL directly, so this
-/// screen downloads the file itself before handing it to the viewer.
+/// screen downloads the file itself before handing it to the viewer. Also
+/// tracks whether the user has scrolled to the document's last page, to
+/// gate the module's "mark complete" button/checkbox (see
+/// `course_detail_provider.dart`'s `markContentConsumed`).
 library;
 
 import 'dart:typed_data';
@@ -16,6 +19,7 @@ import 'package:http/http.dart' as http;
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../models/course_content_args.dart';
+import '../providers/course_detail_provider.dart';
 import '../widgets/mark_module_complete_button.dart';
 
 /// Displays [args.title] in an app bar above a [PDFView] for [args.url]'s
@@ -36,6 +40,10 @@ class DocumentViewerScreen extends ConsumerStatefulWidget {
 class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   Uint8List? _bytes;
   String? _error;
+
+  /// Latches once the last page has been reached, so
+  /// [_markConsumedIfLastPage] only calls `markContentConsumed` once.
+  bool _hasFinished = false;
 
   @override
   void initState() {
@@ -95,6 +103,26 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     if (bytes == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    return PDFView(pdfData: bytes);
+    return PDFView(
+      pdfData: bytes,
+      onPageChanged: _markConsumedIfLastPage,
+    );
+  }
+
+  /// Marks this content item consumed the first time the user reaches the
+  /// PDF's last page (`page` is 0-based, so the last page is `total - 1`)
+  /// — see `module_content_tile.dart`/`course_detail_provider.dart`.
+  void _markConsumedIfLastPage(int? page, int? total) {
+    if (_hasFinished || page == null || total == null) return;
+    if (page < total - 1) return;
+    _hasFinished = true;
+
+    final courseId = widget.args.courseId;
+    final contentId = widget.args.contentId;
+    if (courseId != null && contentId != null) {
+      ref
+          .read(courseDetailProvider(courseId).notifier)
+          .markContentConsumed(contentId);
+    }
   }
 }

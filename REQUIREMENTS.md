@@ -27,10 +27,13 @@ Phase tags tell the agent which build stage a feature belongs to.
 |------------------|-------------------------------------|
 | Home             | Profile, Notification, tab name    |
 | Community Chat   | Profile, Notification, tab name    |
-| Market           | **Wallet**, Profile, tab name       |
+| Market           | **Live Calls shortcut**, **Wallet**, Profile, tab name |
 | Courses          | Profile, Notification, tab name    |
 | News             | Profile, Notification, tab name    |
 
+- **Live Calls shortcut** (added 17 Aug 2026) only appears on the **Market**
+  tab, immediately to the left of Wallet — a quick way to jump to Live Calls
+  (see section 5a) while looking at the market
 - **Wallet** only appears on the **Market** tab
 - **Profile** appears on every tab
 - **Notification** appears on every tab EXCEPT Market
@@ -77,6 +80,10 @@ real backend per `API_DOC_from_backend.md`; biometric login still not built.**
      not automatically logged in
 - Biometric login (fingerprint/Face ID) as a secondary login option after
   first successful login — deferred, not part of this pass
+- **"Contact support" entry point on both the Login and Signup screens**
+  (added 21 Aug 2026, see section 10) — reachable *before* the user can log
+  in, e.g. "can't receive the signup OTP." Posts to the unauthenticated
+  guest ticket endpoint; not tied to any account.
 - Status: `In progress` — real API wired for signup/login/OTP/forgot/reset;
   biometric login `Not started`
 
@@ -199,12 +206,59 @@ screen, or do they stay as two separate destinations?
 
 ---
 
-## 3. Community Chat
+## 3. Community Chat (UPDATED 20 Aug 2026 — real backend contract delivered, revised the
+same day, then the app rebuilt against it — first time this section has been end-to-end `Done`)
+This is a **single global public chat room** — not private, user-created groups with invite/
+accept. Backend status: **✅ Complete**, fully documented in `COMMUNITY_CHAT_API_GUIDE.md`
+(also folded into `FLUTTER_APP_API_GUIDE.md` §5.28–5.30 + §11). App status: **✅ Done** —
+`lib/features/community_chat/` is wired to the real backend (REST backlog with cursor
+pagination + the private per-user Reverb channel), replacing the Phase 1 dummy build; see
+`COMMUNITY_CHAT_APP_GUIDE.md` for the full implementation write-up and PROGRESS.md's
+2026-08-20 entries for the changelog. No phase number was ever assigned — pulled forward and
+built directly once the backend contract arrived, same precedent as Live Calls (§5a).
+
+Confirmed behavior, per the real backend contract:
+- One global chat feed — not multiple groups, no invite system. Every message shows the
+  poster's name and timestamp.
+- **Text only for now** — no images, stickers, or video attachments. Max 1000 characters/message.
+- **Viewing and sending are gated by the same Admin-configurable rule** — if a user can't write
+  to the chat, they can't view it either. The rule can require an active Course purchase and/or
+  an active Paper Trading subscription, but it **defaults to "any logged-in user"** — so unless
+  an Admin actively changes it, both viewing and sending are open. A user who doesn't currently
+  meet the active rule gets a `403` on both `GET /chat/messages` and `POST /chat/messages`, with
+  no field telling them which specific requirement they're missing.
+- **Admin moderation** is mute/ban + hide/unhide, not delete/block-unblock:
+  - Admin can **mute or ban** a specific user from *sending* (temporary with an expiry
+    timestamp, or permanent) — a restricted user gets a `403` on send with no separate
+    structured field for type/expiry, just status code + message text. Viewing is unaffected
+    even while muted/banned.
+  - Admin can **hide** a message (excluded from history and from every client going forward)
+    and **unhide** it later — this replaces the old "delete" framing; a hidden message isn't
+    destroyed, it's suppressed.
+  - Admin maintains **block-word** (message rejected outright, `422`, never saved/broadcast)
+    and **redact-word** (message sent normally but the matched word(s) come back as asterisks,
+    no error, no flag) lists.
+  - Users can **report** a message (`reason`, max 500 chars) — one-directional from the app's
+    side, no status field; a report may or may not result in an Admin hiding the message. A
+    user can't report their own message, the shared "TFN" system account's messages, or the
+    same message twice.
+- **Delivery is genuine real-time**, not polling: Laravel Reverb (Pusher-protocol), the exact
+  same connection Live Calls (§5a) already uses. The realtime channel is **private, per-user**
+  (`community-chat.user.{id}`, the same `/broadcasting/auth` handshake as Live Calls' private
+  channel) — it started out as a public `community-chat.global` channel when only sending was
+  gated, but had to move to a private per-user channel the moment viewing became gated too,
+  since a public channel can't stop an ineligible client from just connecting to it directly.
+  `GET /chat/messages` is the startup/reconnect backlog fetch (also `403` if excluded);
+  `.chat.message.sent` / `.chat.message.hidden` / `.chat.message.unhidden` are the live events,
+  delivered only to eligible users' channels. This resolves the polling-vs-WebSocket question
+  the original ask below left open.
+
+<details>
+<summary>Superseded — original client ask, before the backend contract existed (kept for history)</summary>
+
 **MAJOR CHANGE from the earlier design.** This is NOT private, user-created
 groups with invite/accept anymore — it is a **single global public chat
 room** that every eligible user posts into and sees the same feed.
-
-**Phase: 1 (UI) → logic phase TBD**
 
 Confirmed behavior:
 - One global chat feed — not multiple groups, no invite system
@@ -227,19 +281,23 @@ Confirmed behavior:
   backend dev whether they'll build true real-time (WebSocket) or expect
   the app to poll on an interval, since this materially changes the Flutter
   implementation complexity.
-- Status: `Not started`
 
-**Previously-open questions — now resolved by the client's updated plan:**
+**Previously-open questions — now resolved by the client's updated plan (at the time):**
 - Group size limits → N/A, no groups anymore
 - Leave/remove members → N/A, no groups anymore
 - Media sharing → confirmed text-only for now
 - Public vs private → confirmed global/public, not private groups
 - Moderation → confirmed: admin can delete messages, block/unblock users
 
-For Phase 1, build this as: a single scrollable message feed (dummy data,
-sender name + timestamp + message text), a text input + send button, an
-access-gated state showing an "unlock with a course purchase" prompt for
-non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
+</details>
+
+**Rebuilt 20 Aug 2026** — `lib/features/community_chat/` now matches the confirmed behavior
+above: one admin-configurable rule gates view and send identically (via a real
+`ChatEligibility` state, not a hardcoded course-purchase check), mute/ban and the access rule
+are modeled as two independent states rather than one conflated "blocked" state, reporting is a
+real long-press-to-report flow, and delivery is the real REST-backlog-plus-private-Reverb-
+channel pattern (with cursor-based "load older" pagination and a 60s polling fallback while
+disconnected). Full write-up in `COMMUNITY_CHAT_APP_GUIDE.md`.
 
 ---
 
@@ -294,8 +352,56 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
 
 ---
 
-## 5a. Live Calls (UPDATED — pivoted from phone-dial categories to an admin message feed)
-**Phase: 1 (UI) → logic phase TBD**
+## 5a. Live Calls (UPDATED 17 Aug 2026 — backend rebuilt this as a structured trading-call feed, replacing the earlier admin message design; app-side logic now built the same day)
+**Phase: not one of the 6 numbered phases — pulled forward and built directly
+once the backend guide arrived, same as Auth/Courses/News were.**
+
+Backend status: **✅ Complete** as of 14–15 Aug 2026, fully documented in
+`LIVE_CALLS_API_GUIDE.md` (also folded into `FLUTTER_APP_API_GUIDE.md` §5.27 +
+§10). App status: **✅ Complete** — `lib/features/live_calls/` is wired to the
+real `GET /live-calls` backlog and the Reverb realtime socket (see
+PROGRESS.md's 2026-08-17 entry). This is now a genuinely different feature
+from the 08 Aug 2026 pivot described below the line — not just a wording
+change:
+
+- Admin posts a **Live Call**: a structured trading recommendation — symbol,
+  exchange, segment (Equity/Futures/Options/Commodity/Currency), time frame
+  (Intraday/Swing/Positional/Long Term), Buy/Sell action, entry/target/
+  stop-loss prices, an optional risk level, description, and chart image —
+  plus Options/Futures-only fields (strike price, option type, expiry date)
+  and a validity window (today, or through a specific date). Posted either
+  immediately or scheduled for later.
+- Each call has a lifecycle: `active` → one of `target_hit` / `stop_loss_hit`
+  / `expired` (auto, once validity passes) / `closed` / `cancelled` (both
+  admin-only manual outcomes).
+- **Delivery is two-part**: a REST backlog (`GET /live-calls`, fetched once
+  on app start/resume) plus this app's **first real-time WebSocket
+  connection** (Laravel Reverb, Pusher-protocol) for anything posted while
+  the app is open — no polling once connected, with a documented reconnect/
+  fallback-polling flow if the socket can't be reached (see
+  `LIVE_CALLS_API_GUIDE.md` §6).
+- **Access gating is now formally server-computed** via each call's
+  `audience` field — `all` / `paper_trading` (active Paper Trading
+  subscription) / `course` (access to at least one course) /
+  `paper_trading_or_course`. Eligibility is decided once, server-side, at
+  the moment a call is published — the app never filters client-side, and
+  never needs to re-check a call already delivered even if the user's
+  access later lapses.
+- **Built in the Flutter app** (17 Aug 2026): `lib/features/live_calls/`
+  now has a `LiveCall` model matching the fields above, a repository
+  combining the REST backlog with a Reverb socket subscription
+  (`pusher_client_socket` — the official `pusher_channels_flutter` package
+  turned out not to support a self-hosted host/port, only Pusher Cloud's
+  `cluster`), and a card UI showing the full structured detail. There's no
+  client-side lock/upsell screen anymore — an ineligible user's feed is
+  just whatever the server actually sends them (possibly empty).
+- Status: `Done` (both backend and Flutter side) — production Reverb
+  connection values (key/host/port) are still the guide's local-dev
+  defaults, pending the real values from the backend team (see
+  PROGRESS.md's 2026-08-17 entry).
+
+<details>
+<summary>Superseded 08 Aug 2026 pivot (kept for history — no longer the design)</summary>
 
 - Admin posts a message — a short **header** (title) plus a small
   **description** — to the Live Calls feed (previously this section
@@ -304,14 +410,16 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
   removed entirely, including the `url_launcher` dependency it needed)
 - App displays these messages as a list, newest first, each showing the
   header, description, and the time it was published
-- **Access gating unchanged**: only available to users who have an active
-  course purchase, OR who have topped up their virtual wallet balance
-  (exact threshold/condition unclear — flag to client: is ANY wallet
-  top-up enough, or does it require a minimum balance/recent top-up?)
+- Access gating: only available to users who have an active course
+  purchase, OR who have topped up their virtual wallet balance (exact
+  threshold/condition unclear at the time — see the resolved note above:
+  the backend's actual `audience` model has no wallet-top-up condition at
+  all, only Paper Trading subscription and/or course access)
 - For Phase 1: build with a handful of dummy messages (dummy header,
   description, published timestamp) and the existing locked/upsell state
   for non-eligible users — no real backend call yet
-- Status: `Not started`
+
+</details>
 
 ---
 
@@ -331,6 +439,23 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
   Explore alongside not-yet-purchased ones
 - Ratings & reviews on courses
 - Two sub-tabs: **Explore Courses**, **Purchased Courses**
+- **Selected category-chip text color fixed 17 Aug 2026** — same
+  `onSurface` → `onPrimaryContainer` contrast fix as News' category chips;
+  see §7 for the full explanation.
+- **A module's "mark complete" checkbox is gated on actually consuming its
+  content (added 17 Aug 2026, Done)** — previously it was tappable the
+  instant the screen loaded, with no requirement to have opened a single
+  video/PDF/note inside that module. Now the checkbox (and the "Mark
+  module complete" button shown inside the video/PDF viewer screens) stays
+  disabled until every openable content item in the module has been
+  consumed: a video played to the end, a PDF scrolled to its last page, or
+  a Notes item opened (text has no further "finished" concept). This is a
+  client-side-only signal — the backend's `POST
+  /courses/{id}/modules/{moduleId}/complete` (§5.20 of
+  `FLUTTER_APP_API_GUIDE.md`) itself is not gated on anything beyond
+  course access, by design; the app enforces the "actually finish it
+  first" rule itself. A small hint under the module's description explains
+  why the checkbox is greyed out while content is still unconsumed.
 - Status: `Not started`
 
 ---
@@ -356,7 +481,15 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
 - Below the search bar, category shortcut chips + "All" — **now backend-
   derived** via `GET /api/v1/news-categories`, not client-derived from the
   loaded article list. Selecting a chip always triggers a fresh fetch
-  (`?category_id=`), never a client-side filter.
+  (`?category_id=`), never a client-side filter. **Selected-chip text color
+  fixed 17 Aug 2026**: was `colorScheme.onSurface` (dark text in light
+  mode, light text in dark mode) against the chip's `primaryContainer`
+  fill — but that fill is itself a mid-dark green in light mode and a
+  bright green in dark mode, the opposite of what `onSurface` assumes, so
+  the text had poor contrast in both themes. Switched to
+  `colorScheme.onPrimaryContainer`, the token actually designed as this
+  fill's contrasting pair — light text in light mode, dark text in dark
+  mode. Same fix applied to Courses' category chips (§6).
 - Infinite scroll (paginated, 20/page) + pull-to-refresh, per the backend's
   Laravel paginator envelope.
 - Push notifications for major/breaking news (optional toggle in profile
@@ -376,23 +509,110 @@ non-purchasers, and a "blocked" state UI (no real logic/backend polling yet).
 - Biometric login toggle
 - Push notification preferences (price alerts, order fills, news)
 - Dark/light theme toggle
+- **Haptic Feedback selector (added 17 Aug 2026, updated same day to a
+  3-way System/On/Off picker, Done)** — same System/Light/Dark
+  `SegmentedButton` shape as the theme toggle just above it, defaulting to
+  System, controlling the light haptic tick played on bottom-nav tab
+  switches (see section 9 for what "System" actually means here)
 - Purchased courses / certificates list
 - Logout
-- Status: `Not started`
+- Status: `Not started` (Haptic Feedback toggle done; everything else
+  above still `Not started`)
 
 ---
 
 ## 9. Global App Features
 - Dark/light theme (app-wide, toggle lives in Profile)
+- **Tab-switch haptic feedback (added 17 Aug 2026, Done)** — a very light
+  `HapticFeedback.selectionClick()` on every Home/Community Chat/Market/
+  Courses/News bottom-nav tab switch. Picked in Profile (section 8) via a
+  System/On/Off selector, defaulting to System. **System and On are
+  functionally identical** — both make the call and let the OS decide
+  whether to actually vibrate, since the platform haptic API already
+  silently respects the phone's own system-level haptics/vibration setting
+  on its own; there's no cross-platform way for the app to separately read
+  that system setting and pre-empt the call the way `ThemeMode.system` can
+  read the OS's light/dark preference. Only Off changes real behavior, by
+  skipping the call outright regardless of the system setting. The 3-way
+  UI exists anyway so this reads the same as the theme picker, not because
+  System and On differ in what they do.
+- **Live Calls unseen-call badge (added 17 Aug 2026, Done)** — a small
+  notification dot appears on Home's "Live Calls" quick action and the
+  Market tab's Live Calls top bar shortcut (section 0) whenever a call
+  arrives over the realtime socket (section 5a) while the user hasn't
+  opened the feed yet. Cleared the moment the Live Calls screen is opened.
 - Push notifications: price alerts, order execution, news alerts, community
   chat activity (if applicable once real-time/polling is resolved)
 - Notification icon in the top bar (Home, Community Chat, Courses, News —
   not Market, which has Wallet instead)
-- Status: `Not started`
+- **Support icon in the top bar (added 21 Aug 2026)** — sits immediately to
+  the left of the Notification icon, on the same 4 tabs (Home, Community
+  Chat, Courses, News) — not Market. See section 10.
+- Status: `Not started` (haptics + Live Calls badge done; push
+  notifications still `Not started`)
 
 ---
 
-## 10. Admin CRM Panel (separate system — CONFIRMED out of scope for this project)
+## 10. Support (added 21 Aug 2026 — backend built, Flutter app work not started)
+
+A support ticket is a **lead-capture record** — who needs help, how to
+reach them, and what about — not an in-app conversation. Once raised, a
+human support team reaches out **outside the app entirely**: over WhatsApp
+if the ticket's `channel` is `text`, or by phone if it's `call`. An earlier
+in-app reply-thread design was built and removed the same day because it
+duplicated the support team's existing WhatsApp/phone workflow — as a
+direct consequence, **there is no reply/message endpoint at all**, and the
+ticket detail screen must show only the ticket's own fields, never a chat
+UI.
+
+- **Channels:** `text` (support messages the ticket's phone number on
+  WhatsApp) or `call` (support phones that number). Both require
+  `subject`; `description` is optional either way.
+- **Who can raise a ticket:**
+  - Logged-in users use the authenticated endpoint — defaults to their
+    verified account phone number, overridable per request.
+  - Logged-out/guest users (stuck at registration/OTP, or who never
+    started signing up) use a separate **unauthenticated** endpoint,
+    typing their phone number directly — this is the "Contact support"
+    link required on the Login/Signup screens (see section 1).
+  - If a guest later registers with the same phone number, their earlier
+    guest ticket(s) auto-attach to the new account server-side — no app
+    action needed.
+- **Lifecycle:** `open → in_progress → resolved → closed`, optionally
+  assigned to a support team member — a purely read-only `status` field
+  for the app to display; the app never changes it.
+- **What the app needs to build:**
+  1. A "Contact support" entry point reachable while logged out (Login/
+     Signup screens or a persistent help link) — form: phone number,
+     channel, subject, optional description → posts to the guest endpoint.
+  2. A "Contact support" flow for logged-in users — same form minus the
+     phone number by default (silently defaults to the account number,
+     overridable).
+  3. A ticket list/history screen for logged-in users.
+  4. A ticket detail screen — subject, description, status, channel,
+     contact number only. **No message thread, no reply button.**
+  5. Error handling for validation failures and, on the guest form, a
+     rate-limit (429) response.
+- **What this deliberately does NOT do:** no WhatsApp Business API
+  integration, no SMS-sending, no push notifications on status changes,
+  no OTP verification on the guest form (deliberately low-friction, just
+  rate-limited), no way to edit/cancel a ticket, no in-app visibility into
+  *why* a status changed.
+- Endpoints (all documented in `FLUTTER_APP_API_GUIDE.md` §5.31–5.34):
+  `GET /support-tickets`, `POST /support-tickets`, `GET
+  /support-tickets/{id}` (all auth-required) and `POST
+  /support-tickets/guest` (the one unauthenticated endpoint in the entire
+  backend, rate-limited 5/min/IP).
+- **Phase:** pulled forward and built directly against the real backend
+  (21 Aug 2026), same as Live Calls (section 5a) / Community Chat — not
+  one of the 6 numbered phases, no dummy-data step. App status: **✅ Done**
+  — `lib/features/support/` (list/detail/raise-ticket screens, all 4
+  endpoints wired), the Support top-bar icon, and the guest "Contact
+  support" link on Login/Signup are all built.
+
+---
+
+## 11. Admin CRM Panel (separate system — CONFIRMED out of scope for this project)
 The client's updated plan revealed a full admin-side back-office panel
 (admin login, course authoring, news approval, chat moderation, trading
 oversight, Live Calls management). **Confirmed with Srijit: this is a
@@ -420,8 +640,13 @@ Flutter app receives, even though the app never builds the admin UI itself.
 3. Wallet package structure — fixed tiers or custom amount? Also now: does
    virtual balance reset/expire on a timer (see section 5)?
 4. Can a user top up the wallet multiple times, or one-time only?
-5. Live Calls access threshold — "purchased a course" OR "topped up wallet"
-   — what exactly qualifies for the wallet-based path? (see section 5a)
+5. ~~Live Calls access threshold — "purchased a course" OR "topped up
+   wallet" — what exactly qualifies for the wallet-based path?~~ **Resolved
+   17 Aug 2026** — the backend's actual model has no wallet-top-up
+   condition: eligibility is `all` / active Paper Trading subscription /
+   course access / either of the last two, decided server-side per call
+   (see section 5a, `LIVE_CALLS_API_GUIDE.md` §5). The Flutter-side rebuild
+   to match this is still outstanding.
 6. Market tab's top bar has no Notification icon — confirm intentional.
 7. Does the Market tab's "Orders" button combine Order Book + Position Book
    into one screen, or stay as two separate destinations? (see section 2b)

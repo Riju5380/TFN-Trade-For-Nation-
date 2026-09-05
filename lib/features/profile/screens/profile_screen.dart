@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/haptics/haptics_provider.dart';
+import '../../../core/storage/haptics_storage.dart';
 import '../../../core/theme/theme_mode_provider.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -68,6 +70,8 @@ class ProfileScreen extends ConsumerWidget {
             ],
             const _ThemeModeSelector(),
             const SizedBox(height: 24),
+            const _HapticsToggle(),
+            const SizedBox(height: 24),
             OutlinedButton.icon(
               onPressed: () => _onLogoutPressed(context, ref),
               icon: const Icon(Icons.logout),
@@ -121,6 +125,60 @@ class _ThemeModeSelector extends ConsumerWidget {
           onSelectionChanged: (selection) => ref
               .read(themeModeProvider.notifier)
               .setThemeMode(selection.first),
+        ),
+      ],
+    );
+  }
+}
+
+/// Lets the user pick System, On, or Off for tab-switch haptic feedback,
+/// persisted via [hapticsModeProvider] — same System/Light/Dark shape as
+/// [_ThemeModeSelector].
+///
+/// [HapticsMode.system] and [HapticsMode.on] behave identically in code —
+/// see `haptics_provider.dart`'s `hapticsEnabledProvider` doc comment for
+/// why — but are kept as separate options so this selector reads the same
+/// as the theme one above it, rather than collapsing to a plain switch.
+class _HapticsToggle extends ConsumerWidget {
+  const _HapticsToggle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(hapticsModeProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Haptic Feedback', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 2),
+        Text(
+          'Vibrate on tab switches',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        SegmentedButton<HapticsMode>(
+          segments: const [
+            ButtonSegment(
+              value: HapticsMode.system,
+              label: Text('System'),
+              icon: Icon(Icons.smartphone_outlined),
+            ),
+            ButtonSegment(
+              value: HapticsMode.on,
+              label: Text('On'),
+              icon: Icon(Icons.vibration),
+            ),
+            ButtonSegment(
+              value: HapticsMode.off,
+              label: Text('Off'),
+              icon: Icon(Icons.block),
+            ),
+          ],
+          selected: {mode},
+          onSelectionChanged: (selection) => ref
+              .read(hapticsModeProvider.notifier)
+              .setMode(selection.first),
         ),
       ],
     );

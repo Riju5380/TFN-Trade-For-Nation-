@@ -1,13 +1,19 @@
 /// Widget for the Courses feature.
 ///
 /// One content row inside a [ModuleSection] — a single item from a
-/// [CourseModule]'s `contents` list.
+/// [CourseModule]'s `contents` list. Tapping a row either navigates to the
+/// video/document screen (carrying its content id, so that screen can
+/// report back once fully consumed — see `course_detail_provider.dart`'s
+/// `markContentConsumed`) or, for Notes, records it consumed immediately
+/// since there's nothing to watch/scroll through.
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../models/course_content_args.dart';
 import '../models/course_model.dart';
+import '../providers/course_detail_provider.dart';
 
 /// Cosmetic icon lookup by [ModuleContent.contentType]'s raw label. Purely
 /// decorative — an unrecognized type (an Admin adding a new one) falls back
@@ -25,7 +31,7 @@ const Map<String, IconData> _iconsByContentType = {
 /// an icon for its [ModuleContent.contentType] and a tap action dispatched
 /// by [ModuleContent.payloadKind] — never by the raw type string, since an
 /// Admin can add new types without an app update (§9.1).
-class ModuleContentTile extends StatelessWidget {
+class ModuleContentTile extends ConsumerWidget {
   /// The content item to display.
   final ModuleContent content;
 
@@ -45,7 +51,7 @@ class ModuleContentTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final locked = content.locked;
 
@@ -65,14 +71,14 @@ class ModuleContentTile extends StatelessWidget {
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant)
             : theme.textTheme.bodyMedium,
       ),
-      onTap: locked ? null : () => _openContent(context),
+      onTap: locked ? null : () => _openContent(context, ref),
       trailing: content.payloadKind == ContentPayloadKind.notes && !locked
           ? const Icon(Icons.expand_more_rounded)
           : null,
     );
   }
 
-  void _openContent(BuildContext context) {
+  void _openContent(BuildContext context, WidgetRef ref) {
     switch (content.payloadKind) {
       case ContentPayloadKind.link:
         context.push(
@@ -82,6 +88,7 @@ class ModuleContentTile extends StatelessWidget {
             title: content.title,
             courseId: courseId,
             moduleId: moduleId,
+            contentId: content.id,
           ),
         );
       case ContentPayloadKind.document:
@@ -92,9 +99,17 @@ class ModuleContentTile extends StatelessWidget {
             title: content.title,
             courseId: courseId,
             moduleId: moduleId,
+            contentId: content.id,
           ),
         );
       case ContentPayloadKind.notes:
+        // Notes are plain text with no playback/scroll-to-end concept —
+        // opening the sheet at all is treated as "consumed" (see
+        // `CourseModule.allContentConsumed`), unlike video/PDF which
+        // require reaching the actual end of the content.
+        ref
+            .read(courseDetailProvider(courseId).notifier)
+            .markContentConsumed(content.id);
         showModalBottomSheet<void>(
           context: context,
           showDragHandle: true,

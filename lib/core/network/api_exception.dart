@@ -24,12 +24,22 @@ class ApiException implements Exception {
   /// header — `null` for any other status, or if a 429 somehow lacks it.
   final int? retryAfterSeconds;
 
+  /// The full decoded JSON error body, verbatim. [message]/[fieldErrors]/
+  /// [retryAfterSeconds] above cover the shapes shared across this whole
+  /// API (§6) — this is an escape hatch for the handful of endpoints that
+  /// return an extra, endpoint-specific top-level field (e.g. Community
+  /// Chat's `required` on its access-rule `403`, §5.28/§5.29), so a
+  /// repository can read its own field without [ApiClient]/[ApiException]
+  /// needing to know about it.
+  final Map<String, dynamic> body;
+
   /// Constructs an [ApiException].
   const ApiException({
     required this.statusCode,
     required this.message,
     this.fieldErrors = const {},
     this.retryAfterSeconds,
+    this.body = const {},
   });
 
   /// The first validation message for [field], or `null` if there isn't one.

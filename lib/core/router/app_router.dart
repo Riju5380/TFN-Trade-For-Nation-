@@ -48,6 +48,9 @@ import '../../features/news/screens/news_detail_screen.dart';
 import '../../features/news/screens/news_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/shell/screens/main_shell_screen.dart';
+import '../../features/support/screens/contact_support_form_screen.dart';
+import '../../features/support/screens/ticket_detail_screen.dart';
+import '../../features/support/screens/ticket_list_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
 import '../../features/trading/screens/market/instrument_detail_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
@@ -63,7 +66,12 @@ const _publicRoutes = [
   '/signup',
   '/otp',
   '/forgot-password',
-  '/reset-password'
+  '/reset-password',
+  // The "Contact support" entry point on Login/Signup posts to the guest
+  // ticket endpoint (§5.34) and must stay reachable before login —
+  // REQUIREMENTS.md §10. '/support' and '/support/:id' are NOT public: a
+  // ticket list/detail is only meaningful for a signed-in user.
+  '/support/new',
 ];
 
 /// Bridges Riverpod's [authProvider] to `go_router`'s `refreshListenable`,
@@ -336,6 +344,34 @@ final List<RouteBase> _routes = <RouteBase>[
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
       return const LiveCallsScreen();
+    },
+  ),
+
+  // Support — lead-capture tickets, not a chat (REQUIREMENTS.md §10). The
+  // ticket list/detail require a session (not in `_publicRoutes` above);
+  // the raise-ticket form is reachable both logged-in (from the list's FAB)
+  // and logged-out (Login/Signup's "Contact support" link), deciding which
+  // flow to run from `authProvider`'s own status rather than a route arg.
+  GoRoute(
+    path: '/support',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const TicketListScreen();
+    },
+  ),
+  GoRoute(
+    path: '/support/new',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ContactSupportFormScreen();
+    },
+  ),
+  GoRoute(
+    path: '/support/:id',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final ticketId = int.parse(state.pathParameters['id']!);
+      return TicketDetailScreen(ticketId: ticketId);
     },
   ),
 

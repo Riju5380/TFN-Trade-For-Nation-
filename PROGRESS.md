@@ -14,7 +14,16 @@ for it. News logic (Phase 4) was pulled forward the same way once
 same way once the backend's Courses/Exams/Certificates endpoints landed
 (§5.12–5.20 of `FLUTTER_APP_API_GUIDE.md`, plus `COURSES_WORKFLOW.md`).
 Remaining Phase 1 screens (Order Book, Position Book, Portfolio, Options
-chain) are still outstanding.
+chain) are still outstanding. **Live Calls** — not one of the 6 numbered
+phases (REQUIREMENTS.md §5a marked it "logic phase TBD") — was pulled
+forward the same way once `LIVE_CALLS_API_GUIDE.md` arrived and is now
+fully wired to the real backend, including its realtime WebSocket half (see
+log below). **Community Chat** — also not one of the 6 phases — was pulled
+forward the same way once `COMMUNITY_CHAT_API_GUIDE.md` arrived and is now
+fully wired to the real backend too (see log below). **Support** — also
+not one of the 6 phases (REQUIREMENTS.md §10) — was pulled forward the
+same day its backend contract (`FLUTTER_APP_API_GUIDE.md` §5.31–5.34)
+arrived and is now fully wired to the real backend too (see log below).
 
 ## Overall Phase Status
 | Phase | Description                            | Status       |
@@ -26,9 +35,651 @@ chain) are still outstanding.
 | 5     | Paper trading logic                    | Not started  |
 | 6     | Testing, real API wiring, polish       | Not started  |
 
+**Not one of the 6 numbered phases:** Live Calls — real logic, done (see
+log below); Community Chat — real logic, done (see log below); **Support**
+— real logic, done (see log below). None were ever assigned a phase
+number — all three were pulled forward and built directly once their
+respective backend contracts arrived.
+
 ---
 
 ## Log
+
+### Community Chat access-denied view made dynamic — 2026-08-21
+- Backend added a `required` field (added 21 Aug 2026) to the access-rule
+  `403` on both `GET /chat/messages` and `POST /chat/messages` — one of
+  `course`, `paper_trading`, `paper_trading_or_course`,
+  `course_and_paper_trading` — naming exactly which rule is currently
+  active. Previously there was no way to know, so the locked-out screen
+  always showed both "Explore Courses" and "Paper Trading" buttons even
+  when the Admin had set the room to, say, course-purchasers-only. Docs
+  merged from `New Update/FLUTTER_APP_API_GUIDE.md` and
+  `New Update/COMMUNITY_CHAT_APP_DEV_GUIDE.md` (now deleted) into the root
+  `FLUTTER_APP_API_GUIDE.md` §5.28/§5.29 and `COMMUNITY_CHAT_API_GUIDE.md`
+  §0/§3.1/§3.2.
+- **`core/network/api_exception.dart`** — added a generic `body` field
+  (the full decoded JSON error body) to `ApiException`, populated by
+  `ApiClient._decode`. Kept generic on purpose: the shared HTTP client
+  shouldn't need to know about a chat-specific field, so this is an escape
+  hatch a repository can read its own endpoint-specific fields from.
+- **`community_chat_repository.dart`** — new `ChatAccessRequirement` enum
+  (`course`/`paperTrading`/`paperTradingOrCourse`/`courseAndPaperTrading`)
+  + `_accessRequirementFromJson`, which returns `null` for a missing or
+  unrecognized value rather than throwing, per the API guide's explicit
+  "don't hardcode assuming the set can't grow" instruction.
+  `ChatAccessDeniedException` now carries an optional `requirement`, read
+  from `e.body['required']` at both 403 throw sites (`fetchBacklog`,
+  `sendMessage`).
+- **`community_chat_provider.dart`** — `CommunityChatState` gained
+  `accessRequirement` (with a `clearAccessRequirement` copyWith flag, same
+  pattern as `loadError`/`sendError`, so a stale value from an earlier
+  eligibility check can't leak into a `null`-`required` recheck), set
+  alongside `eligibility: notEligible` in both catch sites.
+- **`chat_access_denied_view.dart`** — now takes an optional `requirement`
+  and renders a message + button set tailored to it (table in
+  `COMMUNITY_CHAT_APP_GUIDE.md` §8); `null` keeps the original generic
+  "show both" behavior as a safe fallback.
+- `flutter analyze` clean (same 2 pre-existing, unrelated deprecation
+  infos); `test/community_chat_ui_test.dart` — all 21 tests pass unchanged
+  (the existing access-denied test exercises the `null`/generic path,
+  which is still exactly the old behavior).
+- Not manually verified against a live backend with each of the four
+  `required` values in this session — worth confirming on a device once
+  the Admin can toggle the setting.
+
+### Bug fix + shell back-button behavior + Home greeting variety — 2026-08-21
+- **Bug fix:** `ChatAccessDeniedView`'s "Paper Trading" button used
+  `context.go('/wallet')` instead of `context.push('/wallet')`. Since
+  Wallet is a top-level route outside the shell, `go` replaced the entire
+  navigation stack with it, leaving nothing underneath for the back button
+  to return to — the reported "stuck on Wallet, had to restart the app"
+  bug. Fixed by switching to `push`, matching how the top bar's own Wallet
+  icon already opens it (`dynamic_top_bar.dart`).
+- **New: shell back-button handling** (`main_shell_screen.dart`) — wrapped
+  the shell's `Scaffold` in a `PopScope` (`canPop: false`) so Android/
+  gesture back is handled directly instead of the default pop-to-nothing:
+  pressing back from any tab other than Home switches to Home first;
+  pressing back again while already on Home shows a "Quit TFN?"
+  confirmation dialog, exiting via `SystemNavigator.pop()` only if
+  confirmed. Only applies to the shell itself — a pushed top-level screen
+  (Wallet, Course Detail, Profile, Support, etc.) still pops normally,
+  since those sit on top of this `PopScope`, not inside it.
+- **New: varied Home greeting subtitle** (`home_screen.dart`) — replaced
+  the single fixed "Ready to sharpen your strategy today?" line with a
+  list of 10 messages covering the app's pillars (Paper Trading, Courses,
+  News, Live Calls, Community Chat). One is picked at random via
+  `late final` + `Random()` when `_HomeScreenState` is first built, so it
+  stays stable for the whole session (Home never gets rebuilt from
+  scratch while logged in, per the shell's `IndexedStack`) and only
+  changes again on the next fresh login.
+- `flutter analyze` clean (same 2 pre-existing, unrelated deprecation
+  infos); `flutter test` — same 5 pre-existing, unrelated failures as
+  before this change (course rating/enroll tests, a stale "Forex" chip
+  test, a forgot-password identifier bug) — no regressions.
+- Not verified on a live device in this session — worth confirming the
+  back-button behavior and the exit dialog manually before shipping.
+
+### Support module built — 2026-08-21
+- Built directly against the real backend, no dummy-data step — same
+  precedent as Live Calls/Community Chat, since `FLUTTER_APP_API_GUIDE.md`
+  §5.31–5.34 already documented a working, built API.
+- New `lib/features/support/` feature folder:
+  - `models/support_ticket_model.dart` — `SupportTicket`, `SupportTicketChannel`
+    (`text`/`call`), `SupportTicketStatus` (`open`/`inProgress`/`resolved`/
+    `closed`), hand-written `fromJson`, matching the project's no-codegen
+    convention.
+  - `repository/support_repository.dart` — `SupportRepository`/
+    `ApiSupportRepository`, one method per endpoint (§5.31–5.34), mirroring
+    `auth_repository.dart`'s mixed authed/unauthed-methods-on-one-interface
+    shape.
+  - `providers/support_tickets_provider.dart` — `StateNotifierProvider`
+    for the ticket list, mirroring `news_provider.dart`'s
+    isLoading/error/copyWith shape (simpler — no pagination, since a
+    user's own ticket count stays small).
+  - `screens/ticket_list_screen.dart`, `screens/ticket_detail_screen.dart`,
+    `screens/contact_support_form_screen.dart` (raise-ticket form — one
+    screen handles both the logged-in and guest flows, branching on
+    `authProvider`'s status rather than a route argument), plus
+    `widgets/support_ticket_tile.dart`.
+  - Per REQUIREMENTS.md §10's hard constraint: the detail screen shows
+    only subject/description/status/channel/contact number — no message
+    thread or reply button anywhere, since the backend has no such
+    endpoint by design.
+- Router (`lib/core/router/app_router.dart`): added top-level `/support`,
+  `/support/new`, `/support/:id` routes; added `/support/new` to
+  `_publicRoutes` so the guest "Contact support" flow stays reachable
+  before login.
+- Top bar (`lib/features/shell/models/top_bar_config.dart` +
+  `widgets/dynamic_top_bar.dart`): new `showSupport` flag, `true` on the
+  same 4 tabs as Notification (Home, Community Chat, Courses, News),
+  rendered immediately to Notification's left.
+- Auth screens (`login_screen.dart`, `signup_screen.dart`): added a
+  "Need help? Contact support" link, reachable before login, pushing
+  `/support/new`.
+- `flutter analyze` run clean — only 2 pre-existing, unrelated
+  `deprecated_member_use` infos in `courses/widgets/exam_question_tile.dart`.
+- What's mocked vs real: nothing mocked — all 4 endpoints call the real
+  backend from the start.
+- What's still outstanding: no widget/integration tests written yet for
+  this feature; not manually verified on a live device against the real
+  backend in this session.
+- Next step: live-device test the guest flow (from Login/Signup) and the
+  logged-in flow (raise → list → detail) end-to-end against the real API.
+
+### Support module docs synced — 2026-08-21
+- Doc sync only, no Dart code. Folded the new Support module's backend
+  docs (`New Update/SUPPORT_MODULE_OVERVIEW.md` and
+  `New Update/SUPPORT_API_GUIDE.md`, both dated 21 Aug 2026) into the
+  root docs, then deleted that folder:
+  - `REQUIREMENTS.md` — new `## 10. Support` section; old `## 10. Admin
+    CRM Panel` renumbered to `## 11.`; added a "Contact support on
+    Login/Signup" bullet to §1 and a "Support icon left of Notification"
+    bullet to §9.
+  - `ARCHITECTURE.md` — added `lib/features/support/` to the feature
+    tree; added Support to the "Per-tab top bar" table (Home, Community
+    Chat, Courses, News — not Market) and noted the new `showSupport`
+    flag on `TopBarConfig`.
+  - `FLUTTER_APP_API_GUIDE.md` — added a Support row to the "what's
+    built" table and Sections 5.31–5.34 (list/raise/view tickets +
+    the one unauthenticated guest endpoint in the whole backend).
+  - `ADMIN_CRM_NOTES.md` — updated its `REQUIREMENTS.md section 10`
+    cross-reference to `section 11`.
+- What's still outstanding: everything Flutter-side — the support
+  feature folder, screens, providers, repository, the guest entry point
+  on Login/Signup, and the new top-bar icon are all not started.
+- Next step: pick a phase to build Support in (it's not one of the 6
+  numbered phases — same as Live Calls/Community Chat were before being
+  pulled forward) and build Phase 1 UI first per AGENTS.md's workflow.
+
+### [Community Chat: real backend logic built — REST backlog + pagination + private Reverb channel + moderation] — 2026-08-20
+- Built the real `lib/features/community_chat/` against the final backend
+  contract (`COMMUNITY_CHAT_API_GUIDE.md`), following the `live_calls/`
+  repository/provider pattern per ARCHITECTURE.md, per Srijit's approved
+  plan. Full write-up in the new `COMMUNITY_CHAT_APP_GUIDE.md` (mirrors
+  `LIVE_CALLS_APP_GUIDE.md`'s structure) — summary here.
+- **Model** (`chat_message_model.dart`): `ChatMessage` (`id`, `userId`,
+  `username`, `message`, `createdAt`), `ChatBacklogPage` (cursor
+  pagination), and a sealed `ChatRealtimeEvent` (`ChatMessageSent`/
+  `ChatMessageHidden`/`ChatMessageUnhidden`) — the app's first sealed class.
+- **Repository** (new `repository/community_chat_repository.dart`):
+  `fetchBacklog`/`sendMessage`/`reportMessage`/`listenForEvents`/
+  `connectionStatus`, reusing `ApiClient` and the *same* `ReverbSocketService`
+  instance Live Calls already uses. Normalizes three backend quirks with no
+  structured error code into typed exceptions —
+  `ChatAccessDeniedException` (the fixed access-rule `403` text, shared by
+  view and send), `ChatRestrictedException` (any other send-side `403` —
+  muted/banned), `ChatBlockedContentException` (a `422` with no `errors`
+  key) — so the provider never text-matches a server message itself.
+- **Provider** (`community_chat_provider.dart`): `CommunityChatNotifier`
+  mirrors `LiveCallsNotifier`'s shape (fetch → subscribe → poll-fallback →
+  refresh → dispose), plus what's genuinely new here: a `403` on the first
+  page (or on send) flips `eligibility` to `notEligible` and cancels/skips
+  the realtime subscription entirely, per the API guide's "stop here"
+  instruction; `sendMessage` returns a `bool` (clear the input vs. keep the
+  text editable) instead of throwing; a mute/ban rejection sets a sticky
+  `isRestricted` that never auto-clears this session (Srijit's explicit
+  call — no client-side way to know when a mute expires); `loadOlder()`
+  appends cursor-paginated older pages.
+- **Screen/widgets**: `ChatFeedScreen` picks loading/access-denied/error/
+  active states; the active feed is a `reverse: true` `ListView` (newest at
+  the bottom, standard chat convention) that triggers `loadOlder()` near
+  the scroll's far end. `unlock_prompt.dart` deleted, replaced by
+  `chat_access_denied_view.dart` — generic copy + two buttons (Explore
+  Courses / Paper Trading), since no field tells the app which specific
+  requirement is missing. `message_bubble.dart`'s `isMe` is now a real
+  `userId` comparison (was a fragile `senderName == 'You'` string check)
+  and long-press on another user's message opens the new
+  `report_message_sheet.dart`. `message_input_bar.dart`'s `onSend` is now
+  `Future<bool> Function(String)`, and it gained a disabled/restricted
+  visual state.
+- **Cleanup**: `lib/mock_data/chat_messages.dart` deleted, per
+  `CONVENTIONS.md`'s mock-data rule.
+- **Tests**: new `test/helpers/fake_community_chat.dart`
+  (`FakeCommunityChatRepository`, cursor-aware, with settable error
+  injection for every typed exception above, plus `emitEvent`/
+  `setConnected`); rewrote `test/community_chat_ui_test.dart` (17
+  scenarios split between `ProviderContainer`-based notifier tests and
+  full-`TfnApp` widget tests, mirroring `news_ui_test.dart`'s split) —
+  replacing the old test that tapped a "Demo access" selector that no
+  longer existed. Fixed a real `RenderFlex` overflow in
+  `report_message_sheet.dart` (wrapped in `SingleChildScrollView`) caught
+  by the new tests.
+- **Every other widget test that pumps the full `TfnApp` while logged in**
+  needed `communityChatOverrides()` added too, not just chat-specific ones
+  — the shell's `IndexedStack` mounts `ChatFeedScreen` (and therefore
+  `communityChatProvider`) the instant the shell mounts, exactly like it
+  already does for `liveCallsProvider`. Updated: `auth_ui_test.dart`,
+  `courses_ui_test.dart`, `home_ui_test.dart`, `live_calls_ui_test.dart`,
+  `market_ui_test.dart`, `news_ui_test.dart`, `shell_navigation_test.dart`,
+  `widget_test.dart`. Also fixed `home_ui_test.dart`'s Community Chat
+  navigation assertion, which previously checked for the now-deleted
+  "Community Chat is a course perk" text (the fake's default happy path is
+  now eligible, landing on the live feed instead).
+- Ran `flutter analyze` (0 new issues — same 2 pre-existing infos) and
+  `flutter test` (59 of 64 pass — 5 failures, all confirmed pre-existing/
+  unrelated by inspecting each exception directly: 3 in `courses_ui_test.dart`
+  (a `dragUntilVisible`/`scrollUntilVisible` "Bad state: No element" and a
+  ratings-star icon-codepoint mismatch — consistent with the Flutter/
+  Material version drift `PROGRESS.md`'s 17 Aug entry already flagged for
+  later triage), 1 in `news_ui_test.dart` (a stale "Forex" `FilterChip` —
+  Forex was cut from scope long ago), 1 in `auth_ui_test.dart` (a
+  forgot-password identifier-parsing assertion) — none reference chat or
+  touch any file this session changed).
+- `REQUIREMENTS.md` §3 and `ARCHITECTURE.md` already described this target
+  shape from the prior session's doc sync; only §3's App status line and
+  closing paragraph needed flipping from `Not started`/dummy-build-still-
+  outstanding to `Done`. New `COMMUNITY_CHAT_APP_GUIDE.md` added, mirroring
+  `LIVE_CALLS_APP_GUIDE.md`.
+- NEXT: same production-Reverb-`--dart-define` gap already flagged for Live
+  Calls applies here too (shared connection, shared fix); the 5
+  pre-existing test failures above are worth a dedicated triage pass: same
+  longer-standing items as prior entries — biometric login, remaining
+  Phase 1 trading screens, client sign-off on Equity/Forex/IPO.
+
+### [Community Chat: same-day backend revision — viewing now gated too, realtime channel now private — docs re-synced] — 2026-08-20
+- A second `New Update/` delivery landed the same day as the entry directly
+  below this one, superseding it before any Flutter code was written against
+  it — a full rewrite of `COMMUNITY_CHAT_APP_DEV_GUIDE.md` (with a new
+  migration section describing three same-day stages: public+open →
+  send-gated → view-and-realtime-gated) and further edits to
+  `FLUTTER_APP_API_GUIDE.md` §1/§5.27/§5.28/§10/§11.
+- **The core change, confirmed by Srijit:** "a user cannot see the chat if he
+  doesn't have access to write [to] the chat" — viewing and sending are now
+  gated by the exact same Admin-configurable rule (still defaults to open),
+  not just sending as the prior entry described. `GET /chat/messages` can
+  now return a `403` "not eligible to view," identical in shape to the
+  existing send-side `403`.
+- **Consequently, the realtime channel changed from public to private**:
+  `community-chat.global` → `private-community-chat.user.{your_user_id}`,
+  now requiring the same `/broadcasting/auth` handshake Live Calls' private
+  channel already needs — a public channel could never have enforced a
+  view-gate, since nothing stops a client from just connecting to it
+  directly.
+- **Caught and corrected one internal contradiction in the delivered docs:**
+  `FLUTTER_APP_API_GUIDE.md`'s §1 status-table cell for Community Chat said
+  "viewing is never affected," directly contradicting the new §5.28 `403`
+  case and the entire §11 rewrite (both explicitly say viewing is now
+  gated) — almost certainly a stale copy-paste leftover from the mid-day
+  send-only-gated stage. Srijit confirmed the correct behavior is that
+  viewing is gated, so this cell was corrected rather than copied verbatim
+  when merging.
+- Docs updated to match: `COMMUNITY_CHAT_API_GUIDE.md` fully overwritten
+  with the new standalone guide; `FLUTTER_APP_API_GUIDE.md` gained the
+  corrected status-table wording, a new §5.28 `403` case + updated intro
+  callout, a new "no rate limit" line on §5.27, a substantially expanded §10
+  connection-details section (concrete key/host/port/scheme table, a "never
+  embed the secret" note, an 18 Aug 2026 Reverb-in-production incident
+  postmortem, and a browser-console verification snippet — shared
+  infrastructure Chat's now-private channel also depends on), and a full
+  §11 rewrite (public → private channel, updated recommended flow, new
+  "what a 403 means" closing note); `REQUIREMENTS.md` §3's confirmed-behavior
+  bullets corrected (view+send share one gate; realtime channel is private
+  per-user, mirroring Live Calls) without touching the still-valid mute/ban/
+  hide/unhide/report/word-list points or the groups-based history block;
+  `ARCHITECTURE.md`'s three Community Chat notes tightened to say the
+  channel is private per-user (the literal `live_calls/repository/` shape),
+  not just "reuses the same Reverb server." `New Update/` deleted again.
+- **Still no Flutter code touched** — fortunate timing, since the prior
+  entry's docs-only choice meant there was nothing built against the now-
+  outdated public-channel model to unwind. The outstanding rebuild
+  (repository/provider/screen wiring, the `chat_feed_screen.dart`
+  hardcoded-`locked` regression, the stale `community_chat_ui_test.dart`,
+  and a phase-number assignment) is unchanged from the prior entry's
+  description, just now against the corrected contract.
+
+### [Community Chat: real backend contract arrived and docs synced — no Flutter code touched] — 2026-08-20
+- Backend dev dropped `New Update/COMMUNITY_CHAT_APP_DEV_GUIDE.md` (a
+  standalone chat-only guide) and an updated `FLUTTER_APP_API_GUIDE.md`
+  (adding §5.28–5.30 + §11, otherwise identical to the root copy) — the
+  first real backend contract Community Chat has ever had.
+- The delivered contract differs from REQUIREMENTS.md §3's original
+  client-ask in ways worth flagging explicitly: **viewing is never gated**
+  (any logged-in user can always read `GET /chat/messages`, not just course
+  purchasers); **sending is gated by an Admin-configurable rule**
+  (course purchase and/or Paper Trading subscription) that **defaults to
+  open**, not a hard course-purchase requirement; **moderation is mute/ban
+  (temporary w/ expiry, or permanent) + hide/unhide + a report endpoint +
+  block/redact word lists**, not the original "delete message" /
+  "block-unblock user" framing; and **delivery is genuine real-time**
+  (Laravel Reverb, the same connection Live Calls already uses), not the
+  "poll every second" approach the original ask left unconfirmed.
+- Docs updated to match:
+  - `New Update/COMMUNITY_CHAT_APP_DEV_GUIDE.md` relocated to the repo root
+    as `COMMUNITY_CHAT_API_GUIDE.md`, mirroring the existing
+    `LIVE_CALLS_API_GUIDE.md` precedent instead of discarding it despite its
+    own "share-and-discard" framing.
+  - Root `FLUTTER_APP_API_GUIDE.md` gained §5.28–5.30 (chat backlog/send/
+    report) and §11 (chat realtime), and its §1 status table's Community
+    Chat row flipped from "Not started/Not built yet" to "Complete" on both
+    the Admin and App API sides.
+  - `REQUIREMENTS.md` §3 rewritten to the real contract above; the original
+    client-ask is preserved in a collapsed `<details>` history block, same
+    pattern already used for §5a's superseded Live Calls pivot.
+  - `ARCHITECTURE.md`'s Community Chat notes (folder-tree comment, the
+    `repository/` layer rationale, and the "Exception: Community Chat"
+    smooth-swap callout) updated to say the transport question is resolved
+    (REST backlog + reuse of `core/realtime/`'s existing Reverb service,
+    same as Live Calls) — the remaining "not a smooth swap" caveat is now
+    specifically about moderation state (mute/ban, hidden/unhidden
+    messages) needing real backend state, not about polling-vs-WebSocket
+    ambiguity.
+  - `New Update/` deleted once both its files were fully absorbed above.
+- **No Flutter code touched this pass — docs only.** `lib/features/community_chat/`
+  is unchanged, so two known issues remain outstanding for the actual
+  rebuild: `chat_feed_screen.dart` still hardcodes `const access =
+  ChatAccess.locked;` (the Blocked/Active states are unreachable through the
+  UI, despite `_ActiveFeed`/`_BlockedState` still being fully implemented in
+  that file), and `community_chat_ui_test.dart` is already failing because it
+  still exercises a "Demo access" `SegmentedButton` that no longer exists.
+  The real rebuild — repository/provider/screen wiring against §5.28–5.30/§11,
+  fixing both of the above, and a phase-number assignment — is unblocked now
+  that the contract exists, but deferred to a future session.
+
+### [Live Calls: production Reverb incident synced from backend + app-side polling fallback shipped] — 2026-08-18
+- Backend team delivered an updated `LIVE_CALLS_API_GUIDE.md` documenting an
+  18 Aug 2026 production incident: an admin-posted Live Call never arrived
+  in realtime. Root causes were all backend-side and are now fixed — Reverb
+  wasn't supervised in production (`docker/entrypoint.sh` never started it),
+  nginx had no route to it, and `REVERB_APP_KEY`/siblings were never set in
+  the production environment. The backend also confirmed real production
+  Reverb connection values (`host: tradefornation.tech`, `port: 443`,
+  `scheme: https`) — see the updated guide's new §6.2a for the full trace.
+- The write-up flagged that **the app can't work yet even with the backend
+  fixed**, for two already-known app-side gaps (`LIVE_CALLS_APP_GUIDE.md`
+  §11): (1) a real build must actually pass the production values via
+  `--dart-define` — `reverb_config.dart` was already fully overridable, this
+  is a build-command discipline issue, not a code fix, so just documented
+  the concrete flags in §11 for the next release build; (2) no polling
+  fallback existed for when the socket can't connect — this one is a real
+  code gap, now fixed.
+- **Polling fallback implemented**: `ReverbSocketService` gained a
+  `connectionStatus` stream (`reverb_socket_service.dart`, driven by
+  `pusher_client_socket`'s `onConnectionStateChange`), threaded through
+  `LiveCallsRepository`/`ApiLiveCallsRepository`. `LiveCallsNotifier`
+  (`live_calls_provider.dart`) now polls `GET /live-calls` every 60s while
+  disconnected, and does one final fetch + cancels the timer the moment the
+  socket reconnects (`LIVE_CALLS_API_GUIDE.md` §6.2a point 5 / §6.6 step 5).
+- `test/helpers/fake_live_calls.dart` gained `setConnected()` to drive the
+  fake's `connectionStatus`; `live_calls_ui_test.dart` gained a scenario
+  covering the poll-while-down / stop-on-reconnect behavior.
+- Root `LIVE_CALLS_API_GUIDE.md` replaced with the backend team's updated
+  version; `LIVE_CALLS_APP_GUIDE.md` §4/§6/§10/§11 updated to match the
+  shipped code. Verification: `flutter analyze` (0 new issues) and
+  `flutter test test/live_calls_ui_test.dart` (all 5 scenarios pass).
+
+### [Courses: gate module completion on actually consuming content; category-chip contrast fix] — 2026-08-17
+- **Module completion gating.** Previously a course module's "mark
+  complete" checkbox (`module_section.dart`) was tappable the instant the
+  screen loaded — no requirement to have opened a single video/PDF/note
+  inside it — and the "Mark module complete" button shown inside the
+  video/document viewer screens had an explicit comment disclaiming
+  end-of-playback detection as unnecessary. Srijit asked for full
+  watch/read gating (not just "opened it once").
+- New `CourseModule.allContentConsumed(Set<int> consumedContentIds)`
+  extension (`course_model.dart`) — true once every openable content item
+  (`payloadKind != none`, which already excludes locked items and
+  unlinked Quiz placeholders) has its id in the set; vacuously true for a
+  module with nothing openable at all.
+- `CourseDetailState` gained `consumedContentIds` (a plain in-memory
+  `Set<int>` — the backend has no concept of this) and
+  `CourseDetailNotifier.markContentConsumed(int contentId)`.
+- **Video** (`video_player_screen.dart`): added a `VideoPlayerController`
+  listener checking the package's own `VideoPlayerValue.isCompleted` field
+  (confirmed by reading the installed `video_player` source — it already
+  computes exactly "position == duration" internally, no custom detection
+  needed), latched with a one-way `_hasFinished` flag since `isCompleted`
+  itself reverts to `false` the moment the user seeks away from the end.
+- **PDF** (`document_viewer_screen.dart`): wired `PDFView`'s
+  `onPageChanged: (page, total)` callback (verified against the installed
+  `flutter_pdfview` source — 0-based `page`, so the last page is
+  `total - 1`), same one-way-latch pattern.
+- **Notes**: no scroll/playback concept exists for plain text, so opening
+  the bottom sheet at all counts as consumed — recorded immediately in
+  `module_content_tile.dart` (now a `ConsumerWidget`) before showing it.
+- `CourseContentArgs` gained a `contentId` field so the video/document
+  screens know which specific content item to report back on.
+- `ModuleSection` shows a small hint ("Open every video/PDF below to
+  unlock...") under the module description while gated; `course_detail_screen.dart`
+  wires both the checkbox's `onMarkComplete` and this hint off the same
+  `allContentConsumed` check. `MarkModuleCompleteButton` (shown inside the
+  video/PDF screens) got the identical gate, with an `hourglass` icon +
+  "Finish this module to unlock" label while blocked.
+- **Category chip selected-text contrast fix**, applied identically to
+  `course_category_chips.dart` and `news_category_chips.dart`: the
+  selected chip's text was `colorScheme.onSurface`, chosen specifically
+  because the code comment claimed it "adapts" — but the chip's actual
+  `primaryContainer` fill is a mid-dark green in light mode and a bright
+  green in dark mode (the *opposite* of what `onSurface` assumes), so the
+  old choice was actually backwards contrast in both themes. Switched to
+  `colorScheme.onPrimaryContainer`, Material's own token for exactly this
+  fill/text pairing — light text in light mode, dark text in dark mode,
+  per Srijit's ask.
+- Tests: fixed `courses_ui_test.dart`'s "marking a module complete" test,
+  which broke because it tapped the checkbox with zero content consumed —
+  updated it to assert the checkbox starts disabled (plus the hint text),
+  then call `markContentConsumed` via the container (exercising real video
+  playback isn't practical in a widget test) before tapping. Added a new
+  `CourseModule.allContentConsumed` unit-test group covering both the
+  gated-video case and the vacuously-true locked-content case.
+- Ran `flutter analyze` (0 new issues) and `flutter test` (47 total now,
+  same 6 pre-existing failures as every prior entry).
+- NEXT: no client-side "opened but didn't finish" indicator exists yet
+  (e.g. a partial-progress badge on a still-open video) — out of scope for
+  this pass, flagging in case Srijit wants that polish later.
+
+### [Haptic Feedback: switched to a 3-way System/On/Off selector] — 2026-08-17
+- Srijit asked for the same System/Light/Dark `SegmentedButton` shape as
+  the theme toggle, defaulting to System, instead of the plain on/off
+  `Switch` from earlier today.
+- `haptics_storage.dart` now owns a `HapticsMode` enum (`system`/`on`/`off`)
+  and `HapticsStorage.saveMode`/`readMode` (renamed from the bool-based
+  `saveEnabled`/`readEnabled` — no migration shim added, this hadn't
+  shipped yet). `haptics_provider.dart`'s `HapticsNotifier` is now
+  `StateNotifier<HapticsMode>` (`hapticsModeProvider`, default
+  `HapticsMode.system`), with a derived `Provider<bool>`
+  (`hapticsEnabledProvider`, `true` unless `off`) so `bottom_nav_bar.dart`
+  didn't need to change at all.
+- **`system` and `on` are deliberately identical in code** — documented at
+  length on `hapticsEnabledProvider` and in REQUIREMENTS.md §9, since it's
+  the same reasoning as the original design, just now expressed as an
+  explicit third option instead of collapsed away: there's no cross-platform
+  Flutter API to read the phone's own system haptics setting and pre-empt
+  the call, so both options just make the call and let the OS decide.
+- `_HapticsToggle` on the Profile screen replaced its `Switch` with a
+  `SegmentedButton<HapticsMode>` (System/On/Off, icons
+  smartphone/vibration/block) — same structure as `_ThemeModeSelector`
+  right above it.
+- Tests: `fake_haptics.dart`'s `FakeHapticsStorage` now tracks a `mode`
+  instead of a bool; `profile_ui_test.dart` asserts the segmented button's
+  selection instead of a switch value; `shell_navigation_test.dart` gained
+  a third case confirming the explicit `on` setting behaves the same as
+  the default `system` one.
+- Ran `flutter analyze` (0 new issues) and `flutter test` (39 total now,
+  same 6 pre-existing failures as every prior entry).
+
+### [Live Calls unseen badge + tab-switch haptic feedback (with a Profile toggle)] — 2026-08-17
+- **Live Calls unseen-call badge**: `LiveCallsState` gained a `hasUnseenCall`
+  flag, set `true` in `LiveCallsNotifier._subscribeRealtime` whenever a
+  realtime `.live.call.posted` event arrives, and cleared by a new
+  `markSeen()` method. `LiveCallsScreen` is now a `ConsumerStatefulWidget`
+  so it can call `markSeen()` from `initState` (deferred one frame via
+  `WidgetsBinding.instance.addPostFrameCallback`, since it mutates a
+  provider that something else's build may be mid-way through). The badge
+  itself renders via Flutter's built-in `Badge` widget, wrapped around the
+  icon in two places: `QuickActionBlock` (new `showBadge` param, used by
+  Home's Live Calls tile) and `DynamicTopBar`'s Market-tab Live Calls
+  shortcut icon (added last session).
+- **Tab-switch haptics**: new `core/haptics/` — `HapticsNotifier` (defaults
+  enabled) persisted via new `core/storage/haptics_storage.dart`, same
+  shape as `theme_storage.dart`/`theme_mode_provider.dart`.
+  `bottom_nav_bar.dart` (`ConsumerWidget` now) plays
+  `HapticFeedback.selectionClick()` — the lightest one Flutter exposes —
+  on every Home/Chat/Market/Courses/News tab switch, gated on this
+  provider. **No separate "on/off/system" 3-way toggle was needed**: the
+  platform's own haptic call already silently respects the phone's
+  system-level haptics/vibration setting, so a plain on/off switch already
+  gets "follow system" for free when left on — off is purely an
+  app-specific override. Added a `_HapticsToggle` `Switch` to the Profile
+  screen, right under the existing theme selector.
+- **Found and fixed a real race condition while testing this**: initially
+  `BottomNavBar` only `ref.read` the haptics provider inside the tap
+  handler. Since nothing else in the tree ever `watch`es it, that first
+  read happened cold — before `HapticsNotifier`'s async `_restore()` (a
+  storage read) had resolved — so the very first tab tap after app launch
+  would always use the pre-restore default regardless of the user's saved
+  choice. Fixed by having `BottomNavBar.build()` `ref.watch` the provider
+  (same "keep a global provider warm from a persistently-built widget"
+  fix already applied to `liveCallsProvider` via `HomeScreen`/`DynamicTopBar`
+  last session).
+- Tests: extended `live_calls_provider`'s state machinery, added
+  `test/profile_ui_test.dart` (haptics toggle default/persist/reload) and
+  `test/helpers/fake_haptics.dart`; extended `home_ui_test.dart` (badge
+  appears on a realtime event, clears once the feed is opened, visible on
+  both Home and the Market shortcut) and `shell_navigation_test.dart`
+  (records real `HapticFeedback.vibrate` platform-channel calls via a mock
+  handler to confirm the tick fires when enabled and stays silent when off).
+- **Also had to add `liveCallsOverrides()` to several existing widget
+  tests** (`market_ui_test.dart`, `courses_ui_test.dart`, `news_ui_test.dart`,
+  two flows in `auth_ui_test.dart`) that pump the full `TfnApp` and land on
+  Home — Home now unconditionally watches `liveCallsProvider` for the
+  badge, so any test reaching Home without overriding it was hitting the
+  real network/socket and failing with a Pusher "channel not initialized"
+  exception + a leftover reconnect timer once the tree got disposed. This
+  was a genuine regression caught by re-running the full suite after this
+  change, not something the new tests alone would have surfaced.
+- Ran `flutter analyze` (0 new issues) and `flutter test` (38 total now,
+  same 6 pre-existing failures as every prior entry — confirmed identical
+  file/test names, no new ones).
+
+### [Market top bar: Live Calls quick-access shortcut] — 2026-08-17
+- Added a Live Calls icon button to the shell's top bar, Market tab only,
+  immediately left of Wallet — a quick way to jump to the feed without
+  going back through Home's quick-action grid.
+- `shell/models/top_bar_config.dart`: new `TopBarConfig.showLiveCallsShortcut`
+  flag, set only on the Market tab's config (index 2, alongside `showWallet`).
+- `shell/widgets/dynamic_top_bar.dart`: renders the new icon
+  (`Icons.campaign_outlined`, tooltip "Live Calls") before the Wallet
+  `IconButton` in the `actions` list when the flag is set, pushing
+  `/live-calls` — the same top-level route Home's quick action already uses.
+- Updated REQUIREMENTS.md's Navigation Structure top-bar table and
+  ARCHITECTURE.md's "Per-tab top bar" table to list the new icon.
+- Tests: extended `shell_navigation_test.dart` to assert the shortcut only
+  appears on Market and that tapping it opens the real Live Calls screen
+  (added `liveCallsOverrides()` to that test's provider overrides, same
+  fake repository pattern as `home_ui_test.dart`).
+- Ran `flutter analyze` (0 new issues) and `flutter test` (same 32/38 —
+  the 6 pre-existing failures noted in the entry below, unchanged).
+
+### [Live Calls: real backend wiring — REST backlog + first WebSocket (Reverb) integration] — 2026-08-17
+- Built the real `lib/features/live_calls/` feature per `LIVE_CALLS_API_GUIDE.md`,
+  replacing every `AdminMessage`-era file (model/provider/screen/widget) and
+  deleting `mock_data/live_call_messages.dart` — this is real logic now, not
+  Phase 1 dummy data.
+- New `LiveCall` model (`models/live_call_model.dart`) with the full ~19-field
+  shape (symbol/exchange/segment/time_frame/action/entry/target/stop-loss/
+  strike/option_type/expiry/risk_level/description/chart_image_url/audience/
+  validity/status/published_at) plus fixed-list enums for segment/time_frame/
+  action/option_type/audience/validity_type/status — `risk_level` stays a
+  plain nullable `String` on purpose (admin-manageable, not a fixed enum,
+  per the guide's own warning).
+- New `ApiLiveCallsRepository` (`repository/live_calls_repository.dart`):
+  `fetchBacklog()` hits `GET /live-calls` via the existing `ApiClient`;
+  `listenForNewCalls()` opens a private Reverb channel
+  (`live-calls.user.{id}`) and maps `.live.call.posted` events through the
+  same `LiveCall.fromJson` parser — one model serves both delivery paths,
+  as the guide recommends.
+- **First WebSocket dependency in this app.** Tried the official
+  `pusher_channels_flutter` first, but its `init()` only accepts Pusher
+  Cloud's `apiKey`/`cluster` — no host/port override for a self-hosted
+  server, confirmed by reading its actual source (no `host`/`wsPort`
+  parameter exists as of 2.6.0). Switched to `pusher_client_socket`
+  (0.0.7) instead, which has an explicit `PusherOptions(host, wsPort,
+  wssPort, encrypted, authOptions: PusherAuthOptions(endpoint, headers))`
+  shape built for exactly this (self-hosted Reverb/Laravel WebSockets) —
+  verified against its actual installed source in `.pub-cache`, not just
+  its docs, before writing any code against it.
+- New `lib/core/realtime/`: `reverb_config.dart` (key/host/port/encrypted,
+  same `--dart-define` override pattern as `ApiConfig.baseUrl`, defaulting
+  to the guide's local-dev values) and `reverb_socket_service.dart`
+  (`ReverbSocketService` interface + `PusherReverbSocketService`, wrapping
+  `pusher_client_socket`'s callback API as a `Stream`, same "wrap a
+  third-party SDK" shape as `core/payments/razorpay_checkout_service.dart`).
+  Deliberately generic (not Live-Calls-specific) since §9 of the guide says
+  Community Chat will reuse this same Reverb server later.
+- New `LiveCallsNotifier` (`providers/live_calls_provider.dart`): fetches
+  the backlog once, then opens the realtime subscription and prepends any
+  new call — matches §6.6's recommended flow. **No client-side access
+  gate anymore** — the old `liveCallsAccessProvider` (hardcoded
+  `false`) and its `_LockedState` screen are gone; the backend's per-call
+  `audience` field means an ineligible user simply never receives a given
+  call, so the feed just renders whatever it gets (including empty).
+- New `LiveCallCard` widget rendering the full structured shape (BUY/SELL
+  badge, segment/time-frame/strike/expiry tags, entry/target/stop-loss,
+  risk level, description, optional chart image, status + published time).
+- Added the `pusher_client_socket` dependency (`flutter pub add`, pulling
+  in `pinenacl`/`web_socket_client` transitively).
+- Tests: rewrote `test/live_calls_ui_test.dart` (backlog rendering, empty
+  state, error + retry, realtime prepend via a test-controlled stream) and
+  added `test/helpers/fake_live_calls.dart` (`FakeLiveCallsRepository`,
+  mirroring `fake_news.dart`'s shape). Updated `home_ui_test.dart`'s Live
+  Calls navigation assertion, which previously checked for the now-deleted
+  "Live Calls Locked" text.
+- Ran `flutter analyze` (0 new issues — same 2 pre-existing infos) and
+  `flutter test` (32 of 38 pass — 6 failures, all confirmed pre-existing by
+  running the exact same files against a stashed pre-change baseline before
+  and after: the known `auth_ui_test.dart` "Forgot password by email..."
+  failure, plus `community_chat_ui_test.dart`, `news_ui_test.dart`, and 2
+  more in `courses_ui_test.dart` — none touch Live Calls and all fail
+  identically with the new code stashed out, so this is pre-existing
+  environment drift, not a regression from this change).
+- NEXT: get real Reverb production connection values (key/host/port) from
+  the backend team — `reverb_config.dart` currently only has the guide's
+  local-dev defaults; on-device verification of the realtime path once a
+  real Reverb server is reachable; the other 6 pre-existing test failures
+  are worth a dedicated triage pass (likely a Flutter/Material version
+  drift — several packages show newer versions available per `flutter pub
+  add`'s output). Same longer-standing items as prior entries — biometric
+  login, remaining Phase 1 trading screens, client sign-off on
+  Equity/Forex/IPO.
+
+### [Docs merge: Live Calls backend rebuild — structured trading calls + first WebSocket] — 2026-08-17
+- Srijit dropped two backend handoff docs into a new `New Update/` folder: an
+  updated `FLUTTER_APP_API_GUIDE.md` and a new standalone
+  `LIVE_CALLS_API_GUIDE.md` — merged the guide's diff into the root copy
+  (§1's status table, new §5.27, new §10), moved the standalone guide to the
+  repo root, and deleted the folder (same pattern as the 2026-08-12 and
+  2026-08-13 doc merges).
+- **The backend has completely rebuilt Live Calls**, replacing the 08 Aug
+  2026 "admin posts a header + description" pivot: it's now a structured
+  trading-call feed (symbol, exchange, segment, time frame, buy/sell action,
+  entry/target/stop-loss, optional risk level/description/chart image,
+  optional Options/Futures-only fields, validity window, a 5-value outcome
+  status) delivered via `GET /live-calls` (backlog) plus **this app's first
+  real-time WebSocket connection** — Laravel Reverb, Pusher-protocol,
+  private channel `live-calls.user.{id}`, event `.live.call.posted`.
+- **Access gating is now formally resolved**: each call carries a
+  server-computed `audience` (`all` / `paper_trading` / `course` /
+  `paper_trading_or_course`) — no wallet-top-up condition exists in the real
+  model, resolving REQUIREMENTS.md's old Open Question #5.
+- Updated `REQUIREMENTS.md` §5a to describe the new design (old 08-Aug
+  pivot kept collapsed underneath for history) and resolved Open Question
+  #5. Updated `ARCHITECTURE.md`'s `live_calls/` tree entry to flag that
+  `AdminMessage`/`admin_message_card.dart`/the provider are now stale
+  against the real `LiveCall` shape, and that the eventual rebuild will need
+  a new WebSocket dependency (e.g. `pusher_channels_flutter`, not yet in
+  `pubspec.yaml`) and a repository combining REST + socket.
+- **This was a docs-only pass** — confirmed with Srijit. No `lib/` changes,
+  no new dependency added, no rebuild of the existing
+  `lib/features/live_calls/` model/provider/screen/widget. `flutter analyze`/
+  `flutter test` not needed since no Dart code changed.
+- NEXT: assign a logic phase for Live Calls (currently still "logic phase
+  TBD") and, once assigned, rebuild `lib/features/live_calls/` — new
+  `LiveCall` model, `pusher_channels_flutter` dependency, a repository
+  combining `GET /live-calls` with the Reverb socket per
+  `LIVE_CALLS_API_GUIDE.md` §6, and updated dummy data for any remaining
+  Phase 1 work in the meantime. Same longer-standing items as prior entries
+  — biometric login, remaining Phase 1 trading screens, client sign-off on
+  Equity/Forex/IPO.
 
 ### [Phase 3: Courses — real Razorpay purchase + free self-enroll; Certificates reject status] — 2026-08-13
 - Srijit dropped three backend handoff docs into a new `XXX_new_change/`
