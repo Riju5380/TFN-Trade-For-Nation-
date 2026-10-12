@@ -1,6 +1,6 @@
 /// Riverpod provider for live username-availability checking on Signup.
 ///
-/// `GET /check-username` (see `FLUTTER_APP_API_GUIDE.md` §5.1) only returns
+/// `GET /check-username` (see `docs/FLUTTER_APP_API_GUIDE.md` §5.1) only returns
 /// `{available: bool}` — no suggestions. To satisfy REQUIREMENTS.md §1's
 /// "suggest available alternatives if taken" ask, this notifier generates a
 /// couple of candidate usernames itself and checks each one.

@@ -2,7 +2,7 @@
 ///
 /// Per ARCHITECTURE.md, the `repository/` layer is the only place that talks
 /// to the backend/API — screens and providers go through [SupportRepository]
-/// and never call [ApiClient] directly. See `FLUTTER_APP_API_GUIDE.md`
+/// and never call [ApiClient] directly. See `docs/FLUTTER_APP_API_GUIDE.md`
 /// §5.31–5.34 and REQUIREMENTS.md §10 — a ticket is a lead-capture record,
 /// not a chat, so there is deliberately no reply/message method here.
 library;

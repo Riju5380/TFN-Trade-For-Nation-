@@ -45,6 +45,96 @@ respective backend contracts arrived.
 
 ## Log
 
+> **Note on old doc names:** entries below 2026-10-12 mention doc files
+> that have since been merged or renamed. They are left as written because
+> they are historical records. See the "Docs cleanup" entry for the mapping.
+
+### AGENTS.md + README.md merged into CLAUDE.md — 2026-10-12
+- `CLAUDE.md` is now the single entry point. It holds the overview, stack,
+  docs map, build phases, commands and coding conventions that used to be in
+  `AGENTS.md`, plus the run commands from `README.md`.
+  `AGENTS.md` and `README.md` were deleted.
+- While merging, fixed two stale facts: Community Chat is a single global
+  room wired to the real backend, not an invite-based group chat still being
+  scoped. Live Calls and Support are now mentioned.
+- Repointed `AGENTS.md` references in `lib/` comments, ARCHITECTURE.md,
+  `docs/COMMUNITY_CHAT_GUIDE.md` and the `.claude/settings.json` reminder hook.
+- Trade-off accepted: GitHub shows no README for the repo, and non-Claude
+  tools that look for `AGENTS.md` (Codex, Cursor) won't find instructions.
+
+### Guide files moved into `docs/` — 2026-10-12
+- Moved the 6 feature/API guides (`FLUTTER_APP_API_GUIDE`, `COURSES_GUIDE`,
+  `LIVE_CALLS_GUIDE`, `COMMUNITY_CHAT_GUIDE`, `NEWS_GUIDE`,
+  `RAZORPAY_PAYMENT_GATEWAY_GUIDE`) into `docs/`. The core project docs
+  (AGENTS, CLAUDE, README, REQUIREMENTS, ARCHITECTURE, PROGRESS) stay at the
+  repo root, because agents and hooks read them from there.
+- Updated references in `lib/`/`test/` comments, AGENTS.md, README.md,
+  REQUIREMENTS.md and ARCHITECTURE.md to `docs/<FILE>.md`. Guides inside
+  `docs/` still name each other by bare filename, since they're in the same
+  folder. Older log entries below keep their original paths.
+
+### Backend API guide update synced: uploaded lesson videos (CloudFront HLS) + Support `rejected` — 2026-10-12
+- The backend developer sent a new `FLUTTER_APP_API_GUIDE.md`, which replaced
+  the repo copy. Doc references were re-pointed at the merged guides.
+- **Breaking change, §5.14a:** "Video" content no longer uses
+  `external_url`. Each content item now has a `video` object
+  (`processing`/`failed`/`unavailable`/`ready`). A ready video has `hls_url`,
+  three CloudFront signed `cookies` (covering the whole course) and
+  `expires_at` (about 3h).
+  - `course_model.dart` — new `VideoStatus` enum, a `ContentVideo` model
+    (`isPlayable`, `isExpired`, `httpHeaders`), `ModuleContent.video`,
+    `Course.findContent()`. `ContentPayloadKind` gained `video` and
+    `videoNotReady`. A not-ready video doesn't block "mark module complete",
+    since there's nothing to watch.
+  - `module_content_tile.dart` — a ready video opens the player. If the
+    cookies have already expired, it re-fetches the course first. A not-ready
+    video shows a friendly status line and a SnackBar.
+  - `video_player_screen.dart` — sends the `Cookie` header with the playlist
+    and every segment request via `VideoPlayerController.networkUrl(httpHeaders:)`.
+    When the app resumes after the cookies expired, it re-fetches the course
+    and rebuilds the player at the same position.
+  - The backend suggested `better_player`. It wasn't adopted because that
+    package is unmaintained and `video_player` already supports headers.
+    Revisit only if a real device shows segments returning 403.
+- **Support:** added the `rejected` ticket status, which the new guide lists
+  in place of `closed`; `closed` is kept for older tickets. An unknown status
+  now falls back to Open instead of throwing, which would have broken the
+  whole ticket list.
+- New `test/course_video_model_test.dart` covers all 4 video statuses, an
+  unknown one, `null`, expiry, the cookie header and the support status
+  parsing. 5 older UI tests (auth forgot-password, 3 courses, news) were
+  already failing before this change and are unchanged.
+- **Not yet verified on a device.** It needs a course with an uploaded video
+  on the backend.
+
+### Docs cleanup — merged/renamed MD files, untracked IDE junk — 2026-10-12
+- **Merged** (the source files were deleted):
+  - `COURSES_WORKFLOW.md` + `PHASE2_COURSES_SECTION_GUIDE.md` → `COURSES_GUIDE.md`
+    (Part A = feature guide, Part B = step-by-step workflow, §B1–§B6)
+  - `LIVE_CALLS_API_GUIDE.md` + `LIVE_CALLS_APP_GUIDE.md` → `LIVE_CALLS_GUIDE.md`
+    (Part A keeps the API guide's section numbers; Part B = app side, §B1–§B12)
+  - `COMMUNITY_CHAT_API_GUIDE.md` + `COMMUNITY_CHAT_APP_GUIDE.md` → `COMMUNITY_CHAT_GUIDE.md`
+    (same Part A / Part B layout)
+  - `ADMIN_CRM_NOTES.md` → `REQUIREMENTS.md` §11.1–§11.6
+  - `PAPER_TRADING_FEATURES.md` → `REQUIREMENTS.md` Appendix A (A.1–A.13)
+  - `CONVENTIONS.md` → `AGENTS.md` "Coding conventions"
+  - `LEARNING_NOTES.md` → `ARCHITECTURE.md` "Learning notes"
+- **Renamed:** `NEWS_API_APP_DEVELOPER_GUIDE.md` → `NEWS_GUIDE.md`. Git
+  tracked `claude.md` in lowercase; it is now `CLAUDE.md`.
+- **README.md** — replaced the Flutter boilerplate with a project intro
+  and a docs map.
+- **References updated** in about 30 `lib/`/`test/` doc comments, in the
+  other docs, and in the `.claude/settings.json` reminder hook. Also fixed
+  references that were already dead (`DESIGN.md`, `API_DOC_from_backend.md`,
+  `COMMUNITY_CHAT_APP_DEV_GUIDE.md`, `DEVELOPMENT_WORKFLOW.md`). Only
+  comments changed — no code logic.
+- **Deleted** `TFN Project Details - Updated new.xlsx` and
+  `TRADE FOR NATION Syllabus Modified.docx`. Their content is already in
+  `REQUIREMENTS.md` and the courses data. Both can be restored from git
+  history if needed.
+- **Untracked from git** (still on disk, now gitignored): every
+  `.DS_Store`, the `.idea/` folder, and `android/tfn_android.iml`.
+
 ### Community Chat access-denied view made dynamic — 2026-08-21
 - Backend added a `required` field (added 21 Aug 2026) to the access-rule
   `403` on both `GET /chat/messages` and `POST /chat/messages` — one of

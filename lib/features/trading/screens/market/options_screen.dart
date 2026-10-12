@@ -11,7 +11,7 @@ import '../../widgets/instrument_list_item.dart';
 /// Lists mock Call/Put options contracts, filtered by the Market tab's
 /// shared search bar. Tapping a contract navigates to its detail screen.
 /// A full option-chain view (strike ladder, Call/Put filter, expiry
-/// selector — PAPER_TRADING_FEATURES.md §6) is a later pass; this is a flat
+/// selector — REQUIREMENTS.md Appendix A.6) is a later pass; this is a flat
 /// contract list for now.
 class OptionsScreen extends ConsumerWidget {
   /// Constructs an [OptionsScreen] widget.

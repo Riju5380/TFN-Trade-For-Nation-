@@ -20,7 +20,7 @@ enum ResetMethod {
 
 /// Forgot Password screen for requesting password reset instructions.
 ///
-/// Always calls `POST /forgot-password/otp` (`FLUTTER_APP_API_GUIDE.md`
+/// Always calls `POST /forgot-password/otp` (`docs/FLUTTER_APP_API_GUIDE.md`
 /// §5.7) first. For a **phone** identifier, also triggers a real OTP send
 /// via [OtpProviderService] (MSG91's widget is phone/SMS-only — see §3) and
 /// carries the resulting request ID forward. For an **email** identifier,

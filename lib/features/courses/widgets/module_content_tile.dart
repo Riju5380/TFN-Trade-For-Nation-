@@ -71,6 +71,13 @@ class ModuleContentTile extends ConsumerWidget {
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant)
             : theme.textTheme.bodyMedium,
       ),
+      subtitle: _videoStatusText(content) == null
+          ? null
+          : Text(
+              _videoStatusText(content)!,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
       onTap: locked ? null : () => _openContent(context, ref),
       trailing: content.payloadKind == ContentPayloadKind.notes && !locked
           ? const Icon(Icons.expand_more_rounded)
@@ -78,8 +85,51 @@ class ModuleContentTile extends ConsumerWidget {
     );
   }
 
+  /// Opens an uploaded, ready lesson video (§5.14a) in the video screen.
+  ///
+  /// The CloudFront cookies expire (~3 hours after the course was fetched).
+  /// If they already have, re-fetch the course first and use the fresh
+  /// cookies — an expired cookie makes every video request fail with `403`,
+  /// which would look like a broken stream.
+  Future<void> _openUploadedVideo(BuildContext context, WidgetRef ref) async {
+    var video = content.video!;
+    if (video.isExpired) {
+      final notifier = ref.read(courseDetailProvider(courseId).notifier);
+      await notifier.refresh();
+      final fresh = ref
+          .read(courseDetailProvider(courseId))
+          .course
+          ?.findContent(content.id)
+          ?.video;
+      if (fresh == null || !fresh.isPlayable) return;
+      video = fresh;
+    }
+    if (!context.mounted) return;
+    context.push(
+      '/course-content/video',
+      extra: CourseContentArgs(
+        url: video.hlsUrl!,
+        httpHeaders: video.httpHeaders,
+        expiresAt: video.expiresAt,
+        title: content.title,
+        courseId: courseId,
+        moduleId: moduleId,
+        contentId: content.id,
+      ),
+    );
+  }
+
+  /// Opens this content item, dispatched by [ModuleContent.payloadKind].
   void _openContent(BuildContext context, WidgetRef ref) {
     switch (content.payloadKind) {
+      case ContentPayloadKind.video:
+        _openUploadedVideo(context, ref);
+      case ContentPayloadKind.videoNotReady:
+        // Nothing to play yet — repeat the status line as a SnackBar so the
+        // tap visibly does something instead of feeling broken.
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_videoStatusText(content)!)),
+        );
       case ContentPayloadKind.link:
         context.push(
           '/course-content/video',
@@ -121,6 +171,22 @@ class ModuleContentTile extends ConsumerWidget {
         // open. onTap is already null for these, so this is unreachable.
         break;
     }
+  }
+}
+
+/// A short, user-friendly line describing why an uploaded video can't be
+/// played yet, or `null` if [content] has no such problem (§5.14a). Kept
+/// generic on purpose — users don't need to see technical failure details.
+String? _videoStatusText(ModuleContent content) {
+  if (content.payloadKind != ContentPayloadKind.videoNotReady) return null;
+  switch (content.video!.status) {
+    case VideoStatus.processing:
+      return 'Video is being prepared — check back soon.';
+    case VideoStatus.failed:
+    case VideoStatus.unavailable:
+    case VideoStatus.unknown:
+    case VideoStatus.ready:
+      return 'Video unavailable right now.';
   }
 }
 

@@ -5,9 +5,18 @@ library;
 /// passed via `go_router`'s `extra` from [ModuleContentTile] or
 /// `certifications_screen.dart`.
 class CourseContentArgs {
-  /// The `external_url` (video screen) or `document_url`/`file_url`
-  /// (document screen) to open.
+  /// The video's `hls_url` or a link's `external_url` (video screen), or the
+  /// `document_url`/`file_url` (document screen) to open.
   final String url;
+
+  /// Extra HTTP headers the video player must send with every request —
+  /// the CloudFront signed-cookie `Cookie` header for uploaded lesson
+  /// videos (§5.14a). Empty for plain links and documents.
+  final Map<String, String> httpHeaders;
+
+  /// When [httpHeaders]' cookies expire, or `null` if they never do. The
+  /// video screen re-fetches the course for fresh cookies after this.
+  final DateTime? expiresAt;
 
   /// Display title shown in the screen's app bar.
   final String title;
@@ -31,6 +40,8 @@ class CourseContentArgs {
   const CourseContentArgs({
     required this.url,
     required this.title,
+    this.httpHeaders = const {},
+    this.expiresAt,
     this.courseId,
     this.moduleId,
     this.contentId,

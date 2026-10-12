@@ -1,7 +1,7 @@
 /// Riverpod provider for the News feed.
 ///
 /// Replaces the Phase 1 static mock list with a real, paginated feed backed
-/// by [NewsRepository] (see `NEWS_API_APP_DEVELOPER_GUIDE.md`). Category
+/// by [NewsRepository] (see `docs/NEWS_GUIDE.md`). Category
 /// selection always triggers a fresh network request here — the backend
 /// does not support client-side category filtering.
 library;

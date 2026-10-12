@@ -1,6 +1,6 @@
 /// Support ticket detail — shows one ticket's own fields only.
 ///
-/// Per REQUIREMENTS.md §10 and `FLUTTER_APP_API_GUIDE.md` §5.33's callout:
+/// Per REQUIREMENTS.md §10 and `docs/FLUTTER_APP_API_GUIDE.md` §5.33's callout:
 /// there is deliberately no reply/message endpoint, so this screen must
 /// never grow a chat/reply UI — only subject/description/status/channel/
 /// contact number, exactly what the backend returns.

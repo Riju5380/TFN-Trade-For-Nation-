@@ -1,6 +1,6 @@
 /// Exception type for backend API errors.
 ///
-/// See `FLUTTER_APP_API_GUIDE.md` §6 — every error response is JSON in one of
+/// See `docs/FLUTTER_APP_API_GUIDE.md` §6 — every error response is JSON in one of
 /// a handful of shapes (422 validation, 401 unauthenticated, 429 rate-limited,
 /// 404/500 generic). This class normalizes all of them into one type so
 /// screens only need to branch on [statusCode] and [fieldErrors].

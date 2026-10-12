@@ -7,7 +7,7 @@ library;
 /// an email (always [code], checked by the backend itself) or a phone
 /// number (always [accessToken], the value MSG91's widget already
 /// confirmed on the OTP screen, independently re-verified by the backend —
-/// see `FLUTTER_APP_API_GUIDE.md` §3). Use [ResetPasswordArgs.withCode] or
+/// see `docs/FLUTTER_APP_API_GUIDE.md` §3). Use [ResetPasswordArgs.withCode] or
 /// [ResetPasswordArgs.withAccessToken] rather than the private constructor
 /// directly, so the two can never accidentally both be set.
 class ResetPasswordArgs {

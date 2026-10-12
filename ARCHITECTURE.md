@@ -34,7 +34,7 @@ lib/
 │   │                              # pusher_client_socket as a Stream). Generic, not
 │   │                              # Live-Calls-specific — Community Chat's real backend
 │   │                              # contract confirms it reuses this same Reverb server
-│   │                              # (COMMUNITY_CHAT_API_GUIDE.md §4, FLUTTER_APP_API_GUIDE.md §11)
+│   │                              # (docs/COMMUNITY_CHAT_GUIDE.md §4, docs/FLUTTER_APP_API_GUIDE.md §11)
 │   └── router/                   # Navigation setup (go_router); routerProvider gates
 │                                  # every route on auth_provider's session status
 │
@@ -56,7 +56,7 @@ lib/
 │   │                              # call has arrived unseen)
 │   │
 │   ├── live_calls/                # reachable via Home's "Live Calls" quick action. Real
-│   │   │                          # logic (see LIVE_CALLS_API_GUIDE.md, REQUIREMENTS.md
+│   │   │                          # logic (see docs/LIVE_CALLS_GUIDE.md, REQUIREMENTS.md
 │   │   │                          # section 5a) — no client-side lock/upsell screen; the
 │   │   │                          # backend's per-call `audience` field means an
 │   │   │                          # ineligible user's feed is just whatever the server sends.
@@ -86,7 +86,7 @@ lib/
 │   │   │                          # otp_purpose_model.dart, otp_screen_args_model.dart,
 │   │   │                          # reset_password_args_model.dart
 │   │   └── repository/            # auth_repository.dart — real calls to the Laravel API
-│   │                              # per API_DOC_from_backend.md; swapped for a fake in tests
+│   │                              # per docs/FLUTTER_APP_API_GUIDE.md; swapped for a fake in tests
 │   │
 │   ├── trading/                   # Engine for the Market tab — scope cut to
 │   │   │                          # Futures/Options/Commodity, plus IPOs (removed then
@@ -125,7 +125,7 @@ lib/
 │   │   ├── widgets/               # message_bubble.dart, message_input_bar.dart,
 │   │   │                          # unlock_prompt.dart (shown to non-course-purchasers)
 │   │   ├── providers/             # Chat feed state (dummy in Phase 1; the real backend
-│   │   │                          # contract — COMMUNITY_CHAT_API_GUIDE.md — confirms
+│   │   │                          # contract — docs/COMMUNITY_CHAT_GUIDE.md — confirms
 │   │   │                          # this will be REST backlog + a PRIVATE per-user Reverb
 │   │   │                          # channel, the exact same shape live_calls/ already uses
 │   │   │                          # — not polling, and not a public channel either)
@@ -133,7 +133,7 @@ lib/
 │   │   └── repository/            # Will follow the Live Calls precedent literally — REST
 │   │                              # backlog fetch + subscribe to a private per-user channel
 │   │                              # via core/realtime/'s existing Reverb service + the same
-│   │                              # /broadcasting/auth setup, per COMMUNITY_CHAT_API_GUIDE.md
+│   │                              # /broadcasting/auth setup, per docs/COMMUNITY_CHAT_GUIDE.md
 │   │
 │   ├── wallet/                   # Real-money purchase of virtual trading balance
 │   │   ├── screens/              # wallet_screen.dart, buy_virtual_money_screen.dart
@@ -149,7 +149,7 @@ lib/
 │   │   ├── models/                 # Course, Module, Exam, Certificate
 │   │   └── repository/
 │   │
-│   ├── news/                       # Real API — see NEWS_API_APP_DEVELOPER_GUIDE.md
+│   ├── news/                       # Real API — see docs/NEWS_GUIDE.md
 │   │   ├── screens/
 │   │   ├── widgets/                # news_card.dart, news_category_chips.dart
 │   │   ├── providers/              # news_provider.dart (paginated feed StateNotifier),
@@ -161,7 +161,7 @@ lib/
 │   │
 │   ├── support/                    # Lead-capture support tickets — NOT a chat, no reply
 │   │   │                          # endpoint by design (REQUIREMENTS.md section 10 +
-│   │   │                          # FLUTTER_APP_API_GUIDE.md §5.31-5.34). Real API,
+│   │   │                          # docs/FLUTTER_APP_API_GUIDE.md §5.31-5.34). Real API,
 │   │   │                          # built the same day the backend arrived (no dummy step).
 │   │   ├── screens/               # contact_support_form_screen.dart (one screen, handles
 │   │   │                          # BOTH the logged-in and guest flows, branching on
@@ -175,7 +175,7 @@ lib/
 │   │   │                          # subject, description, status, contactPhoneNumber,
 │   │   │                          # createdAt, updatedAt)
 │   │   └── repository/             # support_repository.dart — the 4 endpoints in
-│   │                              # FLUTTER_APP_API_GUIDE.md §5.31-5.34 — 3 authenticated,
+│   │                              # docs/FLUTTER_APP_API_GUIDE.md §5.31-5.34 — 3 authenticated,
 │   │                              # 1 guest/unauthenticated
 │   │
 │   └── profile/
@@ -247,7 +247,7 @@ above it.
   This means when the real Laravel backend is ready, you only change the
   repository files — screens and providers don't need to know or care.
   This matters especially for `community_chat/repository/`, since that
-  feature's real backend contract (`COMMUNITY_CHAT_API_GUIDE.md`) turned out
+  feature's real backend contract (`docs/COMMUNITY_CHAT_GUIDE.md`) turned out
   to need a REST backlog fetch plus a **private per-user** Reverb realtime
   subscription — the exact same shape as `live_calls/repository/`, right down
   to needing the same `/broadcasting/auth` handshake — isolating it here
@@ -257,7 +257,7 @@ above it.
   "what's in the watchlist." Screens *read* providers, they don't hold state
   themselves. This separation is the core Riverpod learning concept.
 - **`mock_data/`** is clearly separated so it's obvious what to delete once
-  Phase 2+ wires up real logic — the AGENTS.md rule "remove dummy data after
+  Phase 2+ wires up real logic — the CLAUDE.md rule "remove dummy data after
   logic is built" is easy to follow because it's isolated, not scattered
   inside screen files.
 
@@ -276,7 +276,7 @@ calling an API — so the screens are built exactly the same way they'll work
 later. This is why Phase 1 → Phase 2+ is a smooth swap, not a rewrite.
 
 **Exception: Community Chat.** Even though the delivery mechanism question is
-resolved (`COMMUNITY_CHAT_API_GUIDE.md` confirms REST backlog + a private
+resolved (`docs/COMMUNITY_CHAT_GUIDE.md` confirms REST backlog + a private
 per-user Reverb channel, the identical pattern Live Calls already uses — not
 polling, and not a public channel either, since 19 Aug 2026's revision made
 viewing gated too), the admin-side moderation state (mute/ban, hidden/unhidden
@@ -287,3 +287,25 @@ rather than a simple one-shot REST call swap — not because the transport was
 ever in doubt, but because the moderation
 states genuinely need real backend state to exist.
 Confirm polling vs. real-time with the backend dev early.
+
+---
+
+## Learning notes ("why we did it this way")
+
+> This section collects "why we did it this way" explanations as the app is
+> built, so you're learning concepts, not just copying code. The agent
+> should add a short note here whenever it introduces a new concept for
+> the first time (a new Riverpod provider type, a new package, a design
+> pattern, etc).
+
+### Riverpod basics (add detail here once Phase 1/2 introduces it)
+- What a `Provider` is vs a `StateNotifierProvider`
+- Why screens "watch" providers instead of managing their own state
+
+### Feature-first architecture (see the top of this file)
+- Why grouping by feature (not by file type) is easier to navigate and learn from
+- Why the `repository/` layer isolates backend/API calls from UI code
+
+### Mock data strategy
+- Why Phase 1 uses `lib/mock_data/` instead of hardcoding dummy values inside
+  widgets — this makes it a one-place swap when real logic comes in

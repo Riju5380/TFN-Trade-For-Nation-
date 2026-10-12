@@ -12,7 +12,7 @@ class AppTheme {
   AppTheme._();
 
   // Shape tokens (both palettes use the same radius scale, per their
-  // DESIGN.md "Shapes" sections).
+  // Stitch design "Shapes" specs).
   static const double radiusSm = 2;
   static const double radiusDefault = 4;
   static const double radiusMd = 6;

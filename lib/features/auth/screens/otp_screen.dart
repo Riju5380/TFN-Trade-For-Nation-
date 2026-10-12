@@ -18,7 +18,7 @@ import '../providers/auth_provider.dart';
 ///   password-reset when the phone method was chosen): the typed code is
 ///   verified against MSG91 directly ([OtpProviderService.verifyOtp]),
 ///   which returns an access token forwarded to the backend — the backend
-///   independently re-verifies it with MSG91 (`FLUTTER_APP_API_GUIDE.md`
+///   independently re-verifies it with MSG91 (`docs/FLUTTER_APP_API_GUIDE.md`
 ///   §3). Signup reports it to `POST /register/verify-otp`, which logs the
 ///   user in — navigates to `/home`. Password Reset carries the token
 ///   forward to [ResetPasswordScreen].
@@ -40,7 +40,7 @@ class OtpScreen extends ConsumerStatefulWidget {
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   /// Every code in this app is 6 digits, whether typed for MSG91 or for the
-  /// backend's own Stub-mode/email codes — see `FLUTTER_APP_API_GUIDE.md`
+  /// backend's own Stub-mode/email codes — see `docs/FLUTTER_APP_API_GUIDE.md`
   /// §3's example (`"482913"`).
   static const _codeLength = 6;
 
@@ -99,7 +99,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   /// Resends the code. With a [_reqId] (phone), re-sends via
   /// [OtpProviderService.retryOtp] for the same request ID — never a fresh
   /// `POST /register`. Without one (email only), re-calls
-  /// `requestPasswordResetOtp` (`FLUTTER_APP_API_GUIDE.md` §5.7) for a
+  /// `requestPasswordResetOtp` (`docs/FLUTTER_APP_API_GUIDE.md` §5.7) for a
   /// fresh backend-generated code.
   Future<void> _onResendOtpPressed() async {
     if (_resendSeconds > 0 || _isResending) return;

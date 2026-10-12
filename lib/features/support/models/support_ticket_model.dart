@@ -1,7 +1,7 @@
 /// Data model for the Support feature in TFN (Trade For Nation).
 ///
 /// Mirrors the `SupportTicket` JSON shape returned by every endpoint in
-/// `FLUTTER_APP_API_GUIDE.md` §5.31–5.34. Per REQUIREMENTS.md §10, a ticket
+/// `docs/FLUTTER_APP_API_GUIDE.md` §5.31–5.34. Per REQUIREMENTS.md §10, a ticket
 /// is a lead-capture record, not a chat — this model has no message-thread
 /// field of any kind, by design.
 library;
@@ -29,7 +29,13 @@ enum SupportTicketStatus {
   /// The support team considers this resolved.
   resolved,
 
-  /// Closed — no further action expected.
+  /// The support team declined this ticket (e.g. spam or out of scope).
+  /// Added in the 12 Oct 2026 API guide (§5.31–5.34).
+  rejected,
+
+  /// Closed — no further action expected. The current API guide no longer
+  /// lists this value (it says `rejected` instead), but it's kept so older
+  /// tickets that still carry it keep displaying correctly.
   closed,
 }
 
@@ -55,6 +61,7 @@ extension SupportTicketStatusLabel on SupportTicketStatus {
         SupportTicketStatus.open => 'Open',
         SupportTicketStatus.inProgress => 'In Progress',
         SupportTicketStatus.resolved => 'Resolved',
+        SupportTicketStatus.rejected => 'Rejected',
         SupportTicketStatus.closed => 'Closed',
       };
 }
@@ -128,6 +135,7 @@ class SupportTicket {
     }
   }
 
+  /// Maps the backend's raw `status` string to a [SupportTicketStatus].
   static SupportTicketStatus _statusFromJson(String value) {
     switch (value) {
       case 'open':
@@ -136,10 +144,14 @@ class SupportTicket {
         return SupportTicketStatus.inProgress;
       case 'resolved':
         return SupportTicketStatus.resolved;
+      case 'rejected':
+        return SupportTicketStatus.rejected;
       case 'closed':
         return SupportTicketStatus.closed;
       default:
-        throw FormatException('Unknown support ticket status: $value');
+        // An unknown future status must not crash the whole ticket list —
+        // `status` is purely informational (§5.31), so show it as Open.
+        return SupportTicketStatus.open;
     }
   }
 }

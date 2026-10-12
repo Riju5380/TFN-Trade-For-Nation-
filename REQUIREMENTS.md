@@ -42,7 +42,7 @@ Phase tags tell the agent which build stage a feature belongs to.
 
 ## 1. Authentication
 **Phase: 1 (UI) → Phase 2 (logic) — signup/login/OTP/forgot/reset now wired to the
-real backend per `API_DOC_from_backend.md`; biometric login still not built.**
+real backend per `docs/FLUTTER_APP_API_GUIDE.md`; biometric login still not built.**
 
 - Signup fields: mobile number (**with country code, required**), email
   (**no verification needed for email**), username, password
@@ -54,7 +54,7 @@ real backend per `API_DOC_from_backend.md`; biometric login still not built.**
   - Phone OTP verification — verified for real against
     `POST /register/verify-otp`. The backend doesn't send OTPs by SMS yet
     (a `StubOtpProvider` writes them to its own server log instead — see
-    `API_DOC_from_backend.md` §3), so during dev/testing the code must be
+    `docs/FLUTTER_APP_API_GUIDE.md` §3), so during dev/testing the code must be
     read from the backend dev's log, not typed as a fixed mock value.
   - **Terms & Conditions checkbox required on BOTH the Signup page AND the
     Login page** (confirmed by client — not just Signup, both screens need
@@ -92,7 +92,7 @@ real backend per `API_DOC_from_backend.md`; biometric login still not built.**
 ## 2. Paper Trading (Market tab: Futures + Options + Commodity)
 **Phase: 1 (UI) → Phase 5 (logic)**
 Design reference: Angel One app. Full feature breakdown lives in
-`PAPER_TRADING_FEATURES.md` (hand this file to the backend dev).
+**Appendix A** at the end of this file (hand it to the backend dev).
 
 **Removed from scope (client discussion, 2026-08-03):** Equity and Forex
 are no longer part of the app — not folded into another feature, genuinely
@@ -119,7 +119,7 @@ order-type engine and virtual wallet), all inside the **Market** tab:
 - **Commodity**
 
 Core features (apply across all 3 segments above) — full Angel One feature
-parity, see `PAPER_TRADING_FEATURES.md` for complete detail:
+parity, see Appendix A for complete detail:
 - Order types: **Market, Limit, SL-Market, SL-Limit, Cover Order, Bracket
   Order (Robo), GTT, AMO, OCO**
 - Product types: Intraday (MIS) and Delivery (CNC), with simulated leverage
@@ -209,11 +209,11 @@ screen, or do they stay as two separate destinations?
 ## 3. Community Chat (UPDATED 20 Aug 2026 — real backend contract delivered, revised the
 same day, then the app rebuilt against it — first time this section has been end-to-end `Done`)
 This is a **single global public chat room** — not private, user-created groups with invite/
-accept. Backend status: **✅ Complete**, fully documented in `COMMUNITY_CHAT_API_GUIDE.md`
-(also folded into `FLUTTER_APP_API_GUIDE.md` §5.28–5.30 + §11). App status: **✅ Done** —
+accept. Backend status: **✅ Complete**, fully documented in `docs/COMMUNITY_CHAT_GUIDE.md`
+(also folded into `docs/FLUTTER_APP_API_GUIDE.md` §5.28–5.30 + §11). App status: **✅ Done** —
 `lib/features/community_chat/` is wired to the real backend (REST backlog with cursor
 pagination + the private per-user Reverb channel), replacing the Phase 1 dummy build; see
-`COMMUNITY_CHAT_APP_GUIDE.md` for the full implementation write-up and PROGRESS.md's
+`docs/COMMUNITY_CHAT_GUIDE.md` Part B for the full implementation write-up and PROGRESS.md's
 2026-08-20 entries for the changelog. No phase number was ever assigned — pulled forward and
 built directly once the backend contract arrived, same precedent as Live Calls (§5a).
 
@@ -297,7 +297,7 @@ above: one admin-configurable rule gates view and send identically (via a real
 are modeled as two independent states rather than one conflated "blocked" state, reporting is a
 real long-press-to-report flow, and delivery is the real REST-backlog-plus-private-Reverb-
 channel pattern (with cursor-based "load older" pagination and a 60s polling fallback while
-disconnected). Full write-up in `COMMUNITY_CHAT_APP_GUIDE.md`.
+disconnected). Full write-up in `docs/COMMUNITY_CHAT_GUIDE.md` Part B.
 
 ---
 
@@ -357,7 +357,7 @@ disconnected). Full write-up in `COMMUNITY_CHAT_APP_GUIDE.md`.
 once the backend guide arrived, same as Auth/Courses/News were.**
 
 Backend status: **✅ Complete** as of 14–15 Aug 2026, fully documented in
-`LIVE_CALLS_API_GUIDE.md` (also folded into `FLUTTER_APP_API_GUIDE.md` §5.27 +
+`docs/LIVE_CALLS_GUIDE.md` (also folded into `docs/FLUTTER_APP_API_GUIDE.md` §5.27 +
 §10). App status: **✅ Complete** — `lib/features/live_calls/` is wired to the
 real `GET /live-calls` backlog and the Reverb realtime socket (see
 PROGRESS.md's 2026-08-17 entry). This is now a genuinely different feature
@@ -379,7 +379,7 @@ change:
   connection** (Laravel Reverb, Pusher-protocol) for anything posted while
   the app is open — no polling once connected, with a documented reconnect/
   fallback-polling flow if the socket can't be reached (see
-  `LIVE_CALLS_API_GUIDE.md` §6).
+  `docs/LIVE_CALLS_GUIDE.md` §6).
 - **Access gating is now formally server-computed** via each call's
   `audience` field — `all` / `paper_trading` (active Paper Trading
   subscription) / `course` (access to at least one course) /
@@ -452,7 +452,7 @@ change:
   a Notes item opened (text has no further "finished" concept). This is a
   client-side-only signal — the backend's `POST
   /courses/{id}/modules/{moduleId}/complete` (§5.20 of
-  `FLUTTER_APP_API_GUIDE.md`) itself is not gated on anything beyond
+  `docs/FLUTTER_APP_API_GUIDE.md`) itself is not gated on anything beyond
   course access, by design; the app enforces the "actually finish it
   first" rule itself. A small hint under the module's description explains
   why the checkbox is greyed out while content is still unconsumed.
@@ -462,7 +462,7 @@ change:
 
 ## 7. News
 **Phase: 1 (UI) → Phase 4 (logic) — pulled forward like Auth's Phase 2, once
-`NEWS_API_APP_DEVELOPER_GUIDE.md` gave a verified backend contract.**
+`docs/NEWS_GUIDE.md` gave a verified backend contract.**
 
 - News feed: image or description-only posts. **Video is confirmed never
   part of this feature** (Decisions Log item 18 in the backend guide) — the
@@ -598,7 +598,7 @@ UI.
   no OTP verification on the guest form (deliberately low-friction, just
   rate-limited), no way to edit/cancel a ticket, no in-app visibility into
   *why* a status changed.
-- Endpoints (all documented in `FLUTTER_APP_API_GUIDE.md` §5.31–5.34):
+- Endpoints (all documented in `docs/FLUTTER_APP_API_GUIDE.md` §5.31–5.34):
   `GET /support-tickets`, `POST /support-tickets`, `GET
   /support-tickets/{id}` (all auth-required) and `POST
   /support-tickets/guest` (the one unauthenticated endpoint in the entire
@@ -619,11 +619,68 @@ oversight, Live Calls management). **Confirmed with Srijit: this is a
 separate system, built by a different developer — NOT part of this
 Flutter app's scope.**
 
-Full detail is kept in `ADMIN_CRM_NOTES.md` purely as a **reference/
-handoff document** — useful for understanding what the backend API needs
-to support (e.g. certificate approval status, chat block/unban state,
-course approval flags) since those admin actions affect what data the
-Flutter app receives, even though the app never builds the admin UI itself.
+The admin-side notes below are kept purely as **reference/handoff** —
+useful for understanding what the backend API needs to support (e.g.
+certificate approval status, chat block/unban state, course approval
+flags) since those admin actions affect what data the Flutter app
+receives, even though the app never builds the admin UI itself. Source:
+the "CRM Admin" rows of the client's updated project plan spreadsheet
+(no longer kept in this repo).
+
+### 11.1 Authentication
+- Admin logs into the admin panel
+- Admin can update their own admin-panel password
+- Admin can create new admin accounts
+
+### 11.2 Courses
+- Admin creates courses: video, text, document modules, and exams
+- Admin approves certificates after a user completes a course (and can
+  customize the certificate template) — the app only ever shows a
+  certificate once this approval has happened, see §6
+- Payment gateway integration for real-money course purchases is
+  admin-configured/monitored on the backend side
+
+### 11.3 News
+- News arrives from a news API feed; admin reviews and approves which
+  items get shown in the app
+- Admin can also author news directly (video/image/text)
+- The app itself doesn't distinguish API-sourced vs admin-authored news —
+  it just displays whatever's been approved/published (see
+  §7)
+
+### 11.4 Community Chat
+- Admin has a live dashboard view of the global chat feed
+- Admin can delete any message
+- Admin can block/unblock a specific user's access to the chat
+- Access to the chat itself is gated server-side to users who've purchased
+  a course — the app just reflects whatever access state the backend
+  reports (see §3)
+
+### 11.5 Paper Trading (+ IPOs)
+- Admin-side/engine responsibilities (not admin UI exactly, but
+  backend/business logic the client's plan describes as part of this
+  module): verifying sufficient virtual balance before a buy executes,
+  running the trading engine that watches for limit/stop trigger prices,
+  verifying holding + holding-period before a sell, calculating P&L and
+  updating balance/orders/portfolio accordingly
+- This logic is described in full app-facing detail in 
+  §2 ("Confirmed order flow logic") and Appendix A.2 —
+  captured here only because the client's plan surfaced it under the
+  "CRM Admin" column, not because there's a distinct admin UI need beyond
+  monitoring
+- IPOs are in scope as a Market segment (see §2a)
+
+### 11.6 Live Calls
+- Admin dashboard lets admin post messages to the Live Calls feed — a short
+  header (title) plus a small description each time (previously scoped as
+  admin-managed phone-number categories with a "Call" button; the client
+  changed the plan, so the phone-dial approach is no longer part of this
+  feature)
+- Each message shows the time it was published, in newest-first order
+- Admin controls the access condition: available to users with an active
+  course purchase, or who've recharged their virtual wallet (exact
+  threshold still unclear — flagged as an open question in
+  §5a / Open Questions #5)
 
 ---
 
@@ -636,7 +693,7 @@ Flutter app receives, even though the app never builds the admin UI itself.
 2. ~~Are exams per-module or one final exam per course, or both?~~ **Resolved
    12 Aug 2026** — confirmed by the backend: a course has exactly one exam
    (its Final Exam); per-module exams and multiple exams per course are not
-   supported going forward (see `FLUTTER_APP_API_GUIDE.md` §9.2).
+   supported going forward (see `docs/FLUTTER_APP_API_GUIDE.md` §9.2).
 3. Wallet package structure — fixed tiers or custom amount? Also now: does
    virtual balance reset/expire on a timer (see section 5)?
 4. Can a user top up the wallet multiple times, or one-time only?
@@ -645,7 +702,7 @@ Flutter app receives, even though the app never builds the admin UI itself.
    17 Aug 2026** — the backend's actual model has no wallet-top-up
    condition: eligibility is `all` / active Paper Trading subscription /
    course access / either of the last two, decided server-side per call
-   (see section 5a, `LIVE_CALLS_API_GUIDE.md` §5). The Flutter-side rebuild
+   (see section 5a, `docs/LIVE_CALLS_GUIDE.md` §5). The Flutter-side rebuild
    to match this is still outstanding.
 6. Market tab's top bar has no Notification icon — confirm intentional.
 7. Does the Market tab's "Orders" button combine Order Book + Position Book
@@ -653,3 +710,292 @@ Flutter app receives, even though the app never builds the admin UI itself.
 8. The Equity/Forex scope cut (see section 2) needs a direct sanity-check
    with the client before being treated as fully final.
 9. IPO details — see section 2a.
+
+---
+
+## Appendix A — Paper Trading backend spec (for the backend developer)
+
+Design reference: Angel One app — full feature parity across order types,
+order/position book, watchlists, option chain, and alerts. Covers
+**Futures, Options, and Commodity** paper (virtual) trading, plus **IPOs**
+(A.11 — a separate Apply flow, not part of the shared order engine). Scope
+status (Equity/Forex removed, IPOs reinstated) is in section 2 / 2a above.
+
+### A.1 Virtual Wallet — funded by real-money purchase
+- There is **no free starting balance**. Users buy virtual trading money
+  with real money, via a payment gateway (Razorpay/Stripe — same one used
+  for course purchases).
+- Assumed one virtual wallet shared across ALL segments (Futures, Options,
+  Commodity) — confirm with team, since section 2 flags this as an
+  open question.
+- Assumed **fixed purchase packages** (e.g., "Pay ₹99 → get ₹1,00,000
+  virtual money") rather than a custom amount — confirm package tiers with
+  the team before finalizing pricing/endpoints.
+- Every purchase must be logged as a **wallet transaction** (separate from
+  trade orders): amount paid (real money), virtual money credited, payment
+  status (success/failed/pending), timestamp, payment method.
+- Wallet balance must also update in real time as trades execute and as
+  market prices move (for unrealized P&L on open positions).
+- Confirm whether users can top up multiple times (stacking virtual
+  balance) or only purchase once.
+- **New open item from the client's updated plan:** when the balance
+  depletes to zero, the app should prompt a top-up "with proper timing
+  when it will be 0 again (this time will also be dynamic from the
+  server, it can be updated)." This suggests a possible **recurring
+  reset/cooldown mechanic** on top of the pay-to-top-up model, not just a
+  one-time purchase — needs client clarification before this is built
+  (see §5, Open Questions #3). Do not build backend
+  logic against a specific interpretation until this is confirmed.
+
+**Needed endpoints (suggested):**
+- `GET /wallet` — current virtual balance + unrealized P&L
+- `GET /wallet/packages` — list of available purchase packages (price → virtual amount)
+- `POST /wallet/purchase` — initiate a purchase (returns payment gateway session/order)
+- `POST /wallet/purchase/confirm` — confirm payment success (webhook or client callback) and credit virtual balance
+- `GET /wallet/transactions` — real-money transaction history (distinct from `/orders` trade history)
+
+---
+
+### A.2 Orders — Buy & Sell
+
+**Confirmed order flow logic (from the client's updated plan):**
+- On buy: server checks the user has sufficient virtual balance before
+  confirming the purchase; on success, balance updates and the trade is
+  added to Portfolio/Orders
+- Limit/Stop orders sit pending until the trading engine detects price has
+  reached the specified level, then executes
+- On sell: server checks the user actually holds the instrument and that
+  any holding-period restriction has passed, calculates P&L based on
+  original buy price vs. current/sell price, and updates balance + orders
+  + portfolio accordingly
+(see §2 for the app-facing version of this same flow)
+
+Order types (must support ALL of these, across every segment — futures,
+options, commodity):
+- **Market order** — executes immediately at current market price
+- **Limit order** — executes only when price reaches user-specified value or better
+- **Stop-loss order (SL)** — two variants:
+  - **SL-Market** — triggers a market order once the trigger price is hit
+  - **SL-Limit** — triggers a limit order once the trigger price is hit
+- **Cover Order (CO)** — a market/limit order that requires a compulsory
+  stop-loss placed at the same time; typically offers higher intraday
+  leverage in real trading apps (simulate the leverage multiplier virtually)
+- **Bracket Order (BO) / Robo Order** — one order that bundles an entry +
+  a target (take-profit) + a stop-loss together; closing either target or
+  SL automatically cancels the other
+- **GTT (Good Till Triggered)** — an order that stays active (no daily
+  expiry) until a trigger price is hit, useful for "buy if it drops to X"
+  style orders set far in advance
+- **AMO (After Market Order)** — lets the user place an order while the
+  market is closed; it queues and executes at the next session's open
+- **OCO (One Cancels Other)** — two linked orders where execution of one
+  automatically cancels the other
+
+Order **validity/product type** (applies across Futures/Options/Commodity):
+- **Intraday (MIS)** — position must be squared off same day, simulate
+  higher leverage
+- **Delivery (CNC)** — position held beyond the trading day, no extra leverage
+
+**Basket orders** — user can add multiple instruments/orders into a single
+basket and place them all at once (common in Angel One's app for placing
+several trades together).
+
+Each order needs:
+- Instrument (futures contract, option contract, or commodity)
+- **Segment**: `futures` / `options` / `commodity` — needed so the backend
+  and app can filter/group orders, holdings, and history by segment
+- Order type (market/limit/SL-market/SL-limit/CO/BO/GTT/AMO/OCO)
+- Product type (intraday/delivery; margin conventions may differ per segment)
+- Buy or sell
+- Quantity (or lot size for F&O)
+- Price / trigger price (for limit, SL, GTT, BO)
+- Target price + stop-loss price (for Bracket Orders specifically)
+- Status: pending, executed, cancelled, rejected, triggered (for GTT)
+- Timestamp
+
+Note: Futures and Options contracts will likely need extra fields beyond a
+plain commodity instrument (expiry date, strike price, lot size, option type
+call/put) — confirm exact contract data structure with the team before
+backend implementation.
+
+**Needed endpoints (suggested):**
+- `POST /orders` — place an order (payload varies by order type — see above)
+- `GET /orders` — list orders (with filters: status, date range, instrument, segment, order type)
+- `DELETE /orders/{id}` — cancel a pending/GTT order
+- `GET /orders/{id}` — order detail
+- `POST /orders/basket` — place multiple orders together
+
+---
+
+### A.3 Order Book & Position Book
+Angel One (and real trading apps generally) splits "my orders/positions"
+into distinct views — replicate this structure:
+- **Order Book** — every order placed today (or filtered by date), showing
+  status: pending, executed, cancelled, rejected, triggered
+- **Position Book** — currently open intraday positions with live
+  unrealized P&L, separate from...
+- **Holdings / Portfolio** — delivery positions carried beyond the trading
+  day (see A.4 below)
+
+**Needed endpoints (suggested):**
+- `GET /orders/book` — today's/filtered order book
+- `GET /positions` — open intraday positions with live P&L
+
+---
+
+### A.4 Holdings / Portfolio
+- List of currently held futures/options/commodity positions (delivery, i.e.
+  carried beyond the trading day)
+- Per holding: quantity, average buy price, current market price, unrealized
+  P&L (amount + percentage)
+- Total portfolio value = virtual cash balance + value of all holdings
+
+**Needed endpoints (suggested):**
+- `GET /portfolio` — holdings list + summary totals
+
+---
+
+### A.5 Watchlists (multiple, customizable)
+- User can create **multiple named watchlists** (not just one default list),
+  matching Angel One's multi-watchlist behavior
+- Add/remove/reorder instruments across any segment within a watchlist
+- Watchlist items should show live-ish price + daily change (%)
+- For Options specifically, support filtering a watchlist/option chain by
+  **Call only / Put only**
+
+**Needed endpoints (suggested):**
+- `GET /watchlists` — list all of a user's watchlists
+- `POST /watchlists` — create a new named watchlist
+- `POST /watchlists/{id}/instruments` — add instrument to a watchlist
+- `DELETE /watchlists/{id}/instruments/{instrumentId}` — remove instrument
+
+---
+
+### A.6 Option Chain (Options segment specific)
+- Standard option chain view: strike prices down one axis, Call and Put data
+  on either side
+- Per strike: LTP (last traded price — virtual here), open interest (OI),
+  implied volatility (IV) if the data source provides it
+- Filter: Call only / Put only
+- Expiry date selector (weekly/monthly expiries)
+
+**Needed endpoints (suggested):**
+- `GET /options/chain?symbol=X&expiry=Y` — option chain data for a given underlying + expiry
+
+---
+
+### A.7 Price Alerts & Notifications
+- User can set a price alert on any instrument (e.g., "notify me when X
+  crosses ₹500") — triggers a push notification
+- Order-related notifications: order executed, order rejected, GTT triggered
+
+**Needed endpoints (suggested):**
+- `GET/POST/DELETE /alerts` — manage price alerts
+- (Order/GTT notifications are typically pushed server-side when a status changes — coordinate delivery mechanism, e.g. FCM, with backend dev)
+
+---
+
+### A.8 Order History / Trade Book
+- Full history of all past orders (executed, cancelled, rejected), beyond
+  just the current day's order book
+- Filterable by date range, instrument, segment, status, buy/sell
+
+**Needed endpoints (suggested):**
+- `GET /orders/history` (or reuse `GET /orders` with filters — backend dev's call)
+
+---
+
+### A.9 Market Data (Futures + Options + Commodity)
+- Real-time (or near-real-time) price data + historical graph data
+- App will use **TradingView**-style charting on the frontend, so OHLC candle
+  data returned by the backend should be in a format TradingView's widget/
+  library can consume
+- Needed per instrument: current price, daily change %, OHLC candle data for
+  charting, and basic company/contract/pair info
+- **Data source not yet decided** — app team is evaluating market data APIs
+  (e.g., Alpha Vantage, Twelve Data). Backend dev should confirm which
+  provider they'll integrate with, since response formats differ.
+
+---
+
+### A.10 Forex — removed from scope
+Forex was previously a confirmed segment inside the Market tab. It has now
+been removed from scope entirely — see section 2's
+removal note (flagged for a client sanity-check before final). No backend
+work needed against this section.
+
+---
+
+### A.11 IPOs (inside Market tab)
+This is the least-defined section so far — flagged for a client discussion
+before finalizing backend work. What's confirmed: IPOs live inside the
+Market tab as one of its 5 sub-tabs (positioned before Commodity — see
+section 2b), and IPOs do NOT use the shared Buy/Sell order
+engine from sections 2–3 above — applying is a separate "Apply" action.
+Everything below is provisional.
+
+- An IPO listing needs: company/issuer name, price band (min-max), lot size,
+  open date, close date, listing date, status (upcoming/open/closed/listed)
+- **Open questions (do not build backend logic against these until confirmed):**
+  1. Does applying for an IPO deduct from the same virtual wallet balance as
+     other segments, or a separate allocation?
+  2. Should the app simulate real IPO allotment mechanics (oversubscription,
+     lottery allotment), or simplify to "apply → guaranteed virtual shares"?
+  3. Is IPO data sourced from the same market-data API as other instruments,
+     or a separate feed/admin-entered data?
+  4. Once listed, does an IPO become a normal tradeable holding via the
+     standard order engine, or is it handled differently?
+
+**Needed endpoints (suggested, subject to the above being resolved):**
+- `GET /ipos` — list of IPOs with status filter (upcoming/open/closed/listed)
+- `GET /ipos/{id}` — IPO detail (price band, lot size, dates)
+- `POST /ipos/{id}/apply` — submit an application (payload/logic depends on
+  Q1/Q2 above)
+
+---
+
+### A.12 Nice-to-have (backlog — not required for MVP, but part of Angel One's
+full feature set; discuss with team whether to include for TFN)
+- **Trade ideas / AI-based recommendations** — Angel One's ARQ advisory
+  surfaces suggested trades; TFN could show simple "learning tips" or
+  simulated recommendations instead, since real advisory has regulatory
+  weight
+- **Option strategy builder** — pre-built multi-leg option strategies
+  (e.g., straddle, spreads) — Angel One does this via a partner (Sensibull)
+- **Multiple technical indicators on charts** (Angel One offers 100+ via
+  TradingView/ChartIQ) — TFN can lean on whatever indicator set the chosen
+  charting library supports out of the box for Phase 1/5
+- Both are backlog items — flag to the team as later enhancements, not
+  part of the initial 6 build phases
+
+---
+
+### A.13 Summary table of suggested endpoints
+
+| Endpoint                  | Method | Purpose                         |
+|----------------------------|--------|----------------------------------|
+| /wallet                    | GET    | Get virtual balance + unrealized P&L |
+| /wallet/packages           | GET    | List real-money → virtual-money purchase packages |
+| /wallet/purchase           | POST   | Start a wallet top-up purchase (real money) |
+| /wallet/purchase/confirm   | POST   | Confirm payment, credit virtual balance |
+| /wallet/transactions        | GET    | Real-money transaction history   |
+| /orders                    | POST   | Place order (any type)           |
+| /orders                    | GET    | List orders (filterable)         |
+| /orders/{id}                | GET    | Order detail                     |
+| /orders/{id}                | DELETE | Cancel pending/GTT order          |
+| /orders/basket              | POST   | Place multiple orders together   |
+| /orders/book                | GET    | Today's/filtered order book      |
+| /orders/history             | GET    | Full historical order/trade log  |
+| /positions                  | GET    | Open intraday positions + live P&L |
+| /portfolio                 | GET    | Delivery holdings + summary       |
+| /watchlists                 | GET/POST | Manage multiple watchlists      |
+| /watchlists/{id}/instruments | POST/DELETE | Add/remove instrument in a watchlist |
+| /options/chain              | GET    | Option chain for underlying + expiry |
+| /alerts                     | GET/POST/DELETE | Manage price alerts       |
+| /instruments/{symbol}/price | GET    | Current price + OHLC data        |
+| /ipos                       | GET    | List IPOs (filter by status)     |
+| /ipos/{id}                  | GET    | IPO detail                       |
+| /ipos/{id}/apply            | POST   | Submit IPO application (provisional — see A.11) |
+
+> This list is a starting point — the backend dev should adjust naming and
+> structure to fit the Laravel project's existing API conventions.

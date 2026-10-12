@@ -18,7 +18,7 @@ class AuthSession {
   /// The now-authenticated user.
   final User user;
 
-  /// The Bearer token — see `FLUTTER_APP_API_GUIDE.md` §4.
+  /// The Bearer token — see `docs/FLUTTER_APP_API_GUIDE.md` §4.
   final String token;
 
   /// Constructs an [AuthSession].
@@ -27,7 +27,7 @@ class AuthSession {
 
 /// Everything the Auth screens need from the backend.
 ///
-/// One method per endpoint documented in `FLUTTER_APP_API_GUIDE.md` §5.1–5.6.
+/// One method per endpoint documented in `docs/FLUTTER_APP_API_GUIDE.md` §5.1–5.6.
 abstract class AuthRepository {
   /// `GET /check-username` (§5.1) — no auth required.
   Future<bool> checkUsernameAvailability(String username);
@@ -39,7 +39,7 @@ abstract class AuthRepository {
   /// time. Signup is always phone, so [accessToken] is the token MSG91's
   /// widget already confirmed correct — the backend independently
   /// re-verifies it with MSG91 itself before trusting it (see
-  /// `FLUTTER_APP_API_GUIDE.md` §3).
+  /// `docs/FLUTTER_APP_API_GUIDE.md` §3).
   Future<AuthSession> verifySignupOtp({
     required String phoneNumber,
     required String accessToken,

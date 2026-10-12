@@ -1,7 +1,7 @@
 /// Contact Support form — raises a new ticket.
 ///
 /// Reachable both while logged out (Login/Signup screens, posting to the
-/// guest endpoint, `FLUTTER_APP_API_GUIDE.md` §5.34) and while logged in
+/// guest endpoint, `docs/FLUTTER_APP_API_GUIDE.md` §5.34) and while logged in
 /// (from the Support ticket list, `POST /support-tickets`, §5.32) — see
 /// REQUIREMENTS.md §10. Which flow runs is decided by [authProvider]'s
 /// status, not a route argument, so this screen behaves correctly no

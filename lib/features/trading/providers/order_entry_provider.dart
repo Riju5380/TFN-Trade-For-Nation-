@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument_model.dart';
 
-/// Supported order types per PAPER_TRADING_FEATURES.md feature specification.
+/// Supported order types per REQUIREMENTS.md Appendix A feature specification.
 enum OrderType {
   /// Executes immediately at current market price.
   market,

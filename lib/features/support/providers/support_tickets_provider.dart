@@ -1,6 +1,6 @@
 /// Riverpod provider for the signed-in user's Support ticket list.
 ///
-/// See `FLUTTER_APP_API_GUIDE.md` §5.31 and REQUIREMENTS.md §10 — a plain,
+/// See `docs/FLUTTER_APP_API_GUIDE.md` §5.31 and REQUIREMENTS.md §10 — a plain,
 /// unpaginated list (a user's own ticket count is expected to stay small),
 /// so this stays much simpler than News' paginated feed.
 library;

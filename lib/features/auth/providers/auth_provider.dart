@@ -1,7 +1,7 @@
 /// Riverpod provider for the app's authentication session.
 ///
 /// Replaces the Phase 1 in-memory `displayName` stand-in with a real session
-/// backed by `AuthRepository` (see `FLUTTER_APP_API_GUIDE.md`) and persisted
+/// backed by `AuthRepository` (see `docs/FLUTTER_APP_API_GUIDE.md`) and persisted
 /// via `SessionStorage`.
 library;
 
@@ -65,7 +65,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       : super(const AuthState.unknown());
 
   /// A stand-in device label sent as `device_name` on login — see
-  /// `FLUTTER_APP_API_GUIDE.md` §5.4. Only used to label the token; no
+  /// `docs/FLUTTER_APP_API_GUIDE.md` §5.4. Only used to label the token; no
   /// "manage your devices" screen exists yet to show it.
   String get _deviceName => 'TFN Flutter App (${Platform.operatingSystem})';
 
@@ -97,7 +97,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
   /// Reports the signup OTP as verified — [accessToken] is what MSG91's
   /// `verifyOTP` handed back after confirming the code was correct (see
   /// `otp_screen.dart`); the backend independently re-verifies it with
-  /// MSG91 before logging the user in for real (`FLUTTER_APP_API_GUIDE.md`
+  /// MSG91 before logging the user in for real (`docs/FLUTTER_APP_API_GUIDE.md`
   /// §3). The token this returns never expires, so it's always persisted.
   Future<void> verifySignupOtp(
       {required String phoneNumber, required String accessToken}) async {

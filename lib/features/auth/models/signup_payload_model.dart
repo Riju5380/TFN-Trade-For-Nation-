@@ -1,6 +1,6 @@
 /// Data model bundling everything `POST /register` needs.
 ///
-/// See `FLUTTER_APP_API_GUIDE.md` §5.2. Also carried along to the OTP screen
+/// See `docs/FLUTTER_APP_API_GUIDE.md` §5.2. Also carried along to the OTP screen
 /// (via [OtpScreenArgs] in `otp_screen_args_model.dart`) so the Resend
 /// button can re-submit the exact same registration and request a fresh
 /// code — the doc's documented recovery path for a dead OTP code.

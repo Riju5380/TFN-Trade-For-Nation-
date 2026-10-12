@@ -1,5 +1,5 @@
 /// Thin HTTP wrapper for talking to the backend described in
-/// `FLUTTER_APP_API_GUIDE.md`.
+/// `docs/FLUTTER_APP_API_GUIDE.md`.
 library;
 
 import 'dart:convert';

@@ -3,7 +3,7 @@
 /// Displays a paginated, server-backed list of approved news articles, with
 /// category filter chips (always a fresh network fetch) and a search bar
 /// that filters only the article(s) already loaded — see
-/// `NEWS_API_APP_DEVELOPER_GUIDE.md`, which has no backend search endpoint.
+/// `docs/NEWS_GUIDE.md`, which has no backend search endpoint.
 library;
 
 import 'package:flutter/material.dart';

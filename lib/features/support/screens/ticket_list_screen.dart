@@ -1,6 +1,6 @@
 /// Support ticket list — reachable from the top bar's Support icon.
 ///
-/// Shows the signed-in user's own tickets (`FLUTTER_APP_API_GUIDE.md`
+/// Shows the signed-in user's own tickets (`docs/FLUTTER_APP_API_GUIDE.md`
 /// §5.31), each just a lead-capture record — see REQUIREMENTS.md §10 for
 /// why there's no message thread anywhere in this feature. Tapping a ticket
 /// opens `TicketDetailScreen`; the floating action button opens

@@ -12,7 +12,7 @@ import '../models/course_model.dart';
 
 /// Everything the Courses screens need from the backend.
 ///
-/// One method per endpoint documented in `FLUTTER_APP_API_GUIDE.md`
+/// One method per endpoint documented in `docs/FLUTTER_APP_API_GUIDE.md`
 /// §5.12–5.23. Every method requires a Bearer [token] — Courses has no
 /// public/anonymous access.
 abstract class CourseRepository {
@@ -226,8 +226,7 @@ class ApiCourseRepository implements CourseRepository {
 
   @override
   Future<Course> enrollFree(int courseId, {required String token}) async {
-    final json =
-        await _client.post('/courses/$courseId/enroll', token: token);
+    final json = await _client.post('/courses/$courseId/enroll', token: token);
     return Course.fromJson(json['data'] as Map<String, dynamic>);
   }
 

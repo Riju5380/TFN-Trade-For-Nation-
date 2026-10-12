@@ -5,7 +5,7 @@
 /// subscription for sent/hidden/unhidden events, and a polling fallback
 /// while the socket is down — the same shape `live_calls_provider.dart`
 /// uses, per ARCHITECTURE.md. The access rule
-/// (`COMMUNITY_CHAT_API_GUIDE.md` §1) gates both viewing and sending
+/// (`docs/COMMUNITY_CHAT_GUIDE.md` §1) gates both viewing and sending
 /// identically, so [ChatEligibility.notEligible] blocks the realtime
 /// subscription entirely, not just the send button.
 library;

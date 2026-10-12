@@ -1,7 +1,7 @@
 /// Data model for the authenticated user in TFN (Trade For Nation).
 ///
 /// Mirrors the `User` JSON object returned by the backend — see
-/// `FLUTTER_APP_API_GUIDE.md` §5.2 (and §5.6, which returns the same shape
+/// `docs/FLUTTER_APP_API_GUIDE.md` §5.2 (and §5.6, which returns the same shape
 /// unwrapped).
 library;
 

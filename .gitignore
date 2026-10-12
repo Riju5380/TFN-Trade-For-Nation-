@@ -120,3 +120,7 @@ app.*.symbols
 !/dev/ci/**/Gemfile.lock
 # MSG91 OTP widget secrets (see otp_secrets.example.json)
 otp_secrets.json
+
+# IDE files
+.idea/
+*.iml

@@ -4,8 +4,8 @@ import '../features/trading/models/instrument_model.dart';
 ///
 /// Used by [OptionsScreen] to display dummy options watchlist data prior to
 /// Phase 5 backend API integration. A full option-chain view (Call/Put
-/// filter, strike ladder, expiry selector) is a separate PAPER_TRADING_FEATURES.md
-/// §6 feature for a later pass — this is a flat contract list for now.
+/// filter, strike ladder, expiry selector) is a separate REQUIREMENTS.md
+/// Appendix A.6 feature for a later pass — this is a flat contract list for now.
 const List<Instrument> mockOptionsContracts = [
   Instrument(
     symbol: 'NIFTY24DEC24000CE',

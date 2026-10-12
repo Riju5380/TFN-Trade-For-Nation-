@@ -14,7 +14,7 @@ import '../widgets/password_field.dart';
 
 /// Signup screen for new user registration.
 ///
-/// Calls `POST /register` (see `FLUTTER_APP_API_GUIDE.md` §5.2), then
+/// Calls `POST /register` (see `docs/FLUTTER_APP_API_GUIDE.md` §5.2), then
 /// triggers a real OTP send via [OtpProviderService] and navigates to
 /// [OtpScreen] via `context.push('/otp')` to verify the phone number and
 /// complete the signup.
@@ -61,7 +61,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   ///
   /// Calls `POST /register` with the entered fields, then triggers a real
   /// OTP send via [OtpProviderService] and moves to the OTP screen — the
-  /// account isn't usable until that succeeds (`FLUTTER_APP_API_GUIDE.md`
+  /// account isn't usable until that succeeds (`docs/FLUTTER_APP_API_GUIDE.md`
   /// §5.2/§5.3).
   Future<void> _onSignUpPressed() async {
     if (_isSubmitting) return;

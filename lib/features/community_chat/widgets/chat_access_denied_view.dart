@@ -2,7 +2,7 @@
 ///
 /// Shown when the Admin-configured access rule currently excludes the user
 /// from the room — applies identically to viewing and sending, per
-/// `COMMUNITY_CHAT_APP_DEV_GUIDE.md` §1. The `403`'s `required` field
+/// `docs/COMMUNITY_CHAT_GUIDE.md` §0. The `403`'s `required` field
 /// (added 21 Aug 2026, §3.1's table) names exactly which rule is active, so
 /// this shows a targeted message + only the relevant unlock button(s)
 /// instead of always offering both — see [ChatAccessRequirement].

@@ -4,7 +4,7 @@
 /// has an independent multi-step lifecycle (load questions → track
 /// per-question selections → submit → score) that shouldn't rebuild the
 /// whole course detail screen on every answer tap, and
-/// `COURSES_WORKFLOW.md` explicitly frames exams as "a separate top-level
+/// `docs/COURSES_GUIDE.md` Part B explicitly frames exams as "a separate top-level
 /// flow", reached via its own screen rather than through module content.
 library;
 

@@ -20,14 +20,14 @@ enum LoginMethod {
 }
 
 /// The one login error the API doc says needs distinct handling — see
-/// `FLUTTER_APP_API_GUIDE.md` §5.4's table of three 422 causes, only
+/// `docs/FLUTTER_APP_API_GUIDE.md` §5.4's table of three 422 causes, only
 /// distinguishable by exact message text.
 const _unverifiedPhoneMessage =
     'Verify your phone number with the OTP sent at signup before logging in.';
 
 /// Login screen supporting Email or Phone login modes.
 ///
-/// Calls `POST /login` (`FLUTTER_APP_API_GUIDE.md` §5.4) and navigates to
+/// Calls `POST /login` (`docs/FLUTTER_APP_API_GUIDE.md` §5.4) and navigates to
 /// `/home` on success — the router's `redirect` (see `app_router.dart`)
 /// also enforces this once [authProvider]'s status flips.
 class LoginScreen extends ConsumerStatefulWidget {

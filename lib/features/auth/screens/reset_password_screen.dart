@@ -8,7 +8,7 @@ import '../widgets/password_field.dart';
 
 /// Screen allowing users to define a new password following OTP entry.
 ///
-/// Calls `POST /forgot-password/reset` (`FLUTTER_APP_API_GUIDE.md` §5.8)
+/// Calls `POST /forgot-password/reset` (`docs/FLUTTER_APP_API_GUIDE.md` §5.8)
 /// with the new password, plus whichever of [ResetPasswordArgs.code]
 /// (email — checked by the backend itself) or
 /// [ResetPasswordArgs.accessToken] (phone — already verified by MSG91 on

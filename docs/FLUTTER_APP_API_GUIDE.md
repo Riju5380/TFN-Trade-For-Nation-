@@ -2,12 +2,14 @@
 
 > **Audience:** the Flutter mobile app developer. This document is everything needed to connect
 > the app to this Laravel backend — base URLs, auth flow, every endpoint that exists today, exact
-> request/response shapes, error formats, and rate limits. It reflects the actual code as of
-> **12 August 2026**, not a plan — every example below was verified against the real Form
-> Requests, Controllers, and Model in this repo (Courses/Exams: verified via a live curl
-> walkthrough with a real Sanctum token — browse → detail → rate → mark modules complete →
-> unlock an exam → take it → hit its retry cooldown → pass it and confirm a real certificate
-> was generated, then approved/revoked/reissued/verified publicly — not just read from source).
+> request/response shapes, error formats, and rate limits. Sections up to 5.30 reflect the actual
+> code as of **12 August 2026** — every example was verified against the real Form Requests,
+> Controllers, and Model in this repo (Courses/Exams: verified via a live curl walkthrough with a
+> real Sanctum token — browse → detail → rate → mark modules complete → unlock an exam → take it
+> → hit its retry cooldown → pass it and confirm a real certificate was generated, then
+> approved/revoked/reissued/verified publicly — not just read from source). **Section 5.31–5.34
+> (Support) and the `required` field on Chat's 403s (5.28–5.29) were added 21 August 2026**,
+> verified directly against the running controllers, not just read from source.
 >
 > **Read this before writing any networking code.** Two things below are easy to miss and will
 > waste your time if skipped: the OTP request shape for signup/reset depends on the backend's
@@ -35,8 +37,8 @@ always true, which is exactly why News and Certificates had a gap until today.
 | **Exams** | ✅ Complete (one exam per course, Question Bank, Results) | ✅ Built 12 Aug 2026 — Section 5.16–5.20. **Passing an exam now generates a real certificate** — see the callout right after this table |
 | **Paper Trading** | ✅ Subscription payment flow only (Settings/Wallet/Quarter-reset — Phases 4.1–4.4) | ✅ Built 13 Aug 2026 — Section 5.24–5.26. **Actual stock trading (buy/sell, portfolio, Phase 4.5) is not part of this** — still not built |
 | **Live Calls** | ✅ Complete (post/schedule/outcome-tracking, per-call audience) | ✅ Built 14 Aug 2026 — Section 5.27 (backlog) + Section 10 (realtime via Reverb/Echo — **first WebSocket endpoint in this guide**, read Section 10 before integrating) |
-| **Realtime Community Chat** | ✅ **Phase 5 fully complete (18–19 Aug 2026)** — message feed, Mute/Ban, Admin post-as-TFN, Hide/Unhide, profanity filter, and reports/review queue all real. **The same Admin-configurable Course-purchase/Paper-Trading-subscription rule now gates both viewing and sending identically (19 Aug 2026)** — if you can't write, you can't view either | ✅ **Global room built 18 Aug 2026** — Section 5.28–5.29 (backlog/send) + Section 11 (realtime). **Mute/Ban** — 5.29's `403` shape. **Hide/Unhide** — Section 11's `.chat.message.hidden`/`.chat.message.unhidden`. **Profanity filter (19 Aug 2026)** — 5.29's `422` "restricted content" shape, silent redaction. **Reports (19 Aug 2026)** — Section 5.30, `POST /chat/messages/{id}/report`. **View+send access rule (19 Aug 2026)** — 5.28/5.29's "Not eligible" `403` shapes, checked before Mute/Ban; realtime channel is now private per-user (Section 11) as a result |
-| **Support** | ✅ Complete (`Admin\SupportController`, Blade, `/admin/support` — internal ticket queue, not something the app talks to) | ✅ Built 21 Aug 2026 — Section 5.31–5.34. Lead-capture tickets only — **no reply/message endpoint exists by design**, see the callout after 5.34 |
+| **Realtime Community Chat** | ✅ **Phase 5 fully complete (18–19 Aug 2026)** — message feed, Mute/Ban, Admin post-as-TFN, Hide/Unhide, profanity filter, and reports/review queue all real. **Both viewing and sending can be gated by an Admin-configurable Course-purchase/Paper-Trading-subscription rule (19 Aug 2026)** | ✅ **Global room built 18 Aug 2026** — Section 5.28–5.29 (backlog/send) + Section 11 (realtime). **Mute/Ban** — 5.29's `403` shape. **Hide/Unhide** — Section 11's `.chat.message.hidden`/`.chat.message.unhidden`. **Profanity filter (19 Aug 2026)** — 5.29's `422` "restricted content" shape, silent redaction. **Reports (19 Aug 2026)** — Section 5.30, `POST /chat/messages/{id}/report`. **View+send access rule (19 Aug 2026)** — 5.28/5.29's "Not eligible" `403` shape, checked before Mute/Ban. **`required` field on that 403 (21 Aug 2026)** names exactly which rule is active |
+| **Support** | ✅ **Phase 9 built 21 Aug 2026** — merged text-ticket/phone-callback queue (Decisions Log items 24/25), one admin queue, guest (logged-out) ticket creation, auto-link on registration | ✅ Built 21 Aug 2026 — Section 5.31–5.34. **No reply/message endpoint** — real conversations happen outside the app (WhatsApp for `text`, phone for `call`), read Section 5.31's intro before building a detail screen |
 
 **⚠️ Updated 13 Aug 2026 — the payment gateway is chosen (Razorpay) and course purchases are
 now fully built. Read this before you build the purchase/checkout screen:**
@@ -739,7 +741,8 @@ Not paginated. Use these IDs as the `category_id` filter on 5.12.
             "locked": true,
             "external_url": null,
             "document_url": null,
-            "notes": null
+            "notes": null,
+            "video": null
           }
         ]
       }
@@ -773,6 +776,101 @@ identical treatment either way, so you can't use this to detect "unpublished" vs
 existed."
 
 No rate limit beyond requiring a valid token.
+
+---
+
+### 5.14a The `video` object — lesson video streaming (added 12 Oct 2026)
+
+Every content item of type `"Video"` now carries a `video` field in place of the old
+`external_url`-as-a-link approach. This is a real change to how Video-type content works — not
+an addition alongside the old behavior.
+
+**`video` is `null`** when the admin hasn't uploaded anything for this content item yet (same
+treatment whether or not the user has access — there's simply nothing to show).
+
+**Otherwise `video` is an object with a `status`:**
+
+| `status` | Meaning | Other fields present |
+|---|---|---|
+| `"processing"` | Admin uploaded a file; MediaConvert hasn't finished transcoding it yet | none |
+| `"failed"` | Transcoding failed | none — show a generic "video unavailable" message, not a technical error |
+| `"unavailable"` | Transcoded and ready, but CloudFront signing isn't currently configured on the backend (should not happen in production) | none |
+| `"ready"` | Fully playable | `hls_url`, `cookies`, `expires_at` (see below) |
+
+**Response — Video content item, status `"ready"`, user has course access:**
+```json
+{
+  "id": 15,
+  "title": "Lesson 1 — Introduction",
+  "content_type": "Video",
+  "order": 1,
+  "locked": false,
+  "external_url": null,
+  "document_url": null,
+  "notes": null,
+  "video": {
+    "status": "ready",
+    "hls_url": "https://dt692wse38lab.cloudfront.net/courses/12/15/v1760269876/source.m3u8",
+    "cookies": {
+      "CloudFront-Policy": "eyJTdGF0ZW1lbnQ...",
+      "CloudFront-Signature": "Nalm3...",
+      "CloudFront-Key-Pair-Id": "K17BUJBV1UHQ16"
+    },
+    "expires_at": "2026-10-12T21:30:00+00:00"
+  }
+}
+```
+
+**Response — Video content item, still processing:**
+```json
+{ "...": "same shape", "video": { "status": "processing" } }
+```
+
+**Response — user has no access to the course (`locked: true`):** `video` is `null`, exactly like
+`external_url`/`document_url`/`notes` are — same "degrades to null until purchased" rule as every
+other content field in this endpoint.
+
+**Why `cookies` is a set of three, and why it covers the whole course, not just this lesson:**
+CloudFront rejects every request to this distribution — the master playlist, every quality
+rendition, every video segment — unless it carries a valid signed cookie. Laravel signs all
+three cookie values together, scoped to every video in **this entire course**
+(`courses/{course_id}/*`), not just this one lesson. Practically: fetch course detail once,
+attach the same three cookies to every video player you open for any lesson in that course —
+you do **not** need to re-fetch per lesson, only when the user opens a *different* course, or
+after `expires_at` has passed (default 3 hours, admin-configurable).
+
+**How to actually play it (Flutter):** use `better_player` — plain `video_player`/`chewie` don't
+support attaching custom headers to the data source, which is required here since the
+authorization lives in a `Cookie` header, not the URL itself.
+
+```dart
+Map<String, String> buildVideoHeaders(Map<String, dynamic> cookies) {
+  final cookieHeader = cookies.entries
+      .map((e) => '${e.key}=${e.value}')
+      .join('; ');
+  return {'Cookie': cookieHeader};
+}
+
+final video = content['video'];
+if (video != null && video['status'] == 'ready') {
+  final dataSource = BetterPlayerDataSource(
+    BetterPlayerDataSourceType.network,
+    video['hls_url'],
+    headers: buildVideoHeaders(video['cookies']),
+  );
+  // ... hand this to BetterPlayerController as usual
+} else if (video != null) {
+  // show "Processing" / "Unavailable" / "Failed" state based on video['status']
+} else {
+  // no video uploaded for this content item yet
+}
+```
+
+**Expiry handling:** before resuming a previously-opened video (e.g. app returned from
+background), compare the current time against the stored `expires_at`. If it has passed,
+re-fetch `GET /courses/{id}` to get a fresh cookie set before resuming playback — an expired
+cookie makes CloudFront return `403` on every request (playlist and segments alike), which looks
+like a broken/corrupted stream if the app doesn't catch it ahead of time.
 
 ---
 
@@ -1245,7 +1343,7 @@ No rate limit beyond requiring a valid token.
 
 > **A dedicated, complete guide to this entire feature (this endpoint + Section 10's realtime
 > delivery + the audience/eligibility rules + a full field reference) lives in
-> `LIVE_CALLS_API_GUIDE.md`.** Read that file if you're integrating Live Calls specifically —
+> `LIVE_CALLS_GUIDE.md`.** Read that file if you're integrating Live Calls specifically —
 > this section and Section 10 remain here as part of the full API reference, but the dedicated
 > guide is the easier starting point for this one feature.
 
@@ -1296,7 +1394,7 @@ Paper Trading/Course status on every call — there's no way to request a differ
 `audience` value you send would do anything even if you tried.
 
 > **For the full field-by-field reference and worked examples, see the dedicated
-> `LIVE_CALLS_API_GUIDE.md`** (Section 3) — this section stays a quick summary.
+> `LIVE_CALLS_GUIDE.md`** (Section 3) — this section stays a quick summary.
 
 Call this once on app start/resume to populate the feed, then rely on Section 10's realtime
 socket for anything posted while you're connected — don't poll this endpoint on a timer.
@@ -1350,9 +1448,19 @@ which changed from a single shared public channel to a private per-user one spec
 of this. The setting defaults to "any logged-in user," so this won't occur unless an Admin has
 actively changed it.
 
-**`required` (added 21 Aug 2026)** names exactly which rule is active: `course`, `paper_trading`,
-`paper_trading_or_course`, or `course_and_paper_trading` — see `COMMUNITY_CHAT_API_GUIDE.md`
-§3.1 for the full table of what each means and what to show the user for each one.
+**`required` (added 21 Aug 2026)** names exactly which rule is active, so you can show a
+targeted call to action instead of a generic one:
+
+| `required` value | What it means | Suggested UI |
+|---|---|---|
+| `course` | Needs an active **paid** course purchase (free/comped enrollments don't count) | Show only "Explore Courses" |
+| `paper_trading` | Needs an active Paper Trading subscription | Show only "Subscribe to Paper Trading" |
+| `paper_trading_or_course` | Needs **either** one | Show both buttons |
+| `course_and_paper_trading` | Needs **both** | Show both, and say both are required, not either/or |
+
+`required` will never be `"all"` in practice — that value means everyone qualifies, so it can
+never be the reason for a `403`. Treat an unrecognized value as "show both buttons," the same
+safe fallback you'd have used before this field existed.
 
 No rate limit beyond requiring a valid token.
 
@@ -1447,15 +1555,25 @@ in `GET /chat/messages` and (if you had it open live) you'll receive `.chat.mess
 
 ---
 
-### 5.31 `GET /support-tickets` — list your own support tickets — requires auth (added 21 Aug 2026)
+### 5.31–5.34 Support (added 21 Aug 2026, Phase 9)
 
-> A support ticket is a **lead-capture record**, not a chat — once raised, a human support team
-> follows up outside the app (WhatsApp for `channel: "text"`, phone call for `channel: "call"`).
-> There is deliberately no reply/message endpoint — see the callout after 5.34.
+**Read this before building anything here — a support ticket is a lead-capture record, not an
+in-app conversation.** Once raised, a human support team reaches out to the person entirely
+**outside this app**: over WhatsApp if the ticket's `channel` is `text`, or by phone if it's
+`call`. There is no reply/message endpoint anywhere in this feature — don't build a chat-style
+detail screen for a ticket. `status` (`open`/`in_progress`/`resolved`/`rejected`) is purely
+informational, driven by the support team's own admin panel; you never set it directly.
+
+The genuinely unusual part of this feature: **one of the four endpoints below needs no login at
+all.** Build a "Contact support" entry point reachable on your login/registration screens (or a
+persistent help link) for someone who's stuck and can't log in yet — see 5.34.
+
+### 5.31 `GET /support-tickets` — list your own tickets — requires auth
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Response — 200:** a plain array (not paginated), newest-first by `updated_at`:
+**Response — 200:** a plain array (not paginated — a user's own ticket count stays small),
+newest-first by last update:
 ```json
 {
   "data": [
@@ -1472,12 +1590,10 @@ in `GET /chat/messages` and (if you had it open live) you'll receive `.chat.mess
   ]
 }
 ```
-`status` is one of `open`, `in_progress`, `resolved`, `closed` — purely informational, driven by
-the support team's own admin panel; your app never sets it directly.
 
 No rate limit beyond requiring a valid token.
 
-### 5.32 `POST /support-tickets` — raise a ticket (logged in) — requires auth (added 21 Aug 2026)
+### 5.32 `POST /support-tickets` — raise a ticket — requires auth
 
 **Headers:** `Authorization: Bearer <token>`
 
@@ -1490,62 +1606,45 @@ No rate limit beyond requiring a valid token.
   "contact_phone_number": "+919888888888"
 }
 ```
+
 | Field | Rules |
 |---|---|
 | `channel` | required, one of `text`, `call` |
-| `subject` | required, string, max 255 — required for both channels |
+| `subject` | **required**, string, max 255 — required for both channels, not just `text` |
 | `description` | optional, string |
-| `contact_phone_number` | optional, string, max 20 — **omit entirely** to use the account's own verified phone number; only send it when the user wants a different number contacted for this ticket |
+| `contact_phone_number` | optional, string, max 20 — **omit entirely** to use the account's own verified phone number; only send it when the user wants a *different* number contacted for this specific ticket |
 
-**Response — 201:**
-```json
-{
-  "data": {
-    "id": 13,
-    "channel": "call",
-    "subject": "Refund not received",
-    "description": "Paid on the 18th, still nothing.",
-    "status": "open",
-    "contact_phone_number": "+919888888888",
-    "created_at": "2026-08-21T07:00:00+00:00",
-    "updated_at": "2026-08-21T07:00:00+00:00"
-  }
-}
-```
-`contact_phone_number` in the response reflects what was actually saved — if you omitted the
-field, this is the account's own number, so read it back here rather than separately calling
-`GET /user`.
+**Response — 201:** same single-ticket shape as 5.31's `data` items, wrapped in `{"data": {...}}`.
+`contact_phone_number` in the response reflects what actually got saved, so you can read it back
+here instead of separately calling 5.6 (`GET /user`).
 
-**Validation errors — 422** (see Section 6 for the general shape):
-```json
-{ "message": "The given data was invalid.", "errors": { "subject": ["The subject field is required."] } }
-```
+**Validation errors — 422** (see Section 6): `channel`/`subject` missing or invalid.
 
 No rate limit beyond requiring a valid token.
 
-### 5.33 `GET /support-tickets/{id}` — one of your own tickets — requires auth (added 21 Aug 2026)
+### 5.33 `GET /support-tickets/{id}` — one of your own tickets — requires auth
 
 **Headers:** `Authorization: Bearer <token>`
 
-**Response — 200:** same single-ticket shape as 5.32's response, wrapped the same way.
+**Response — 200:** same single-ticket shape as 5.32's response.
 
-**Response — 404:** the ticket doesn't exist, **or it exists but belongs to someone else** —
-both cases return the identical body below, deliberately, so this endpoint can't be used to
-probe whether a given ticket id exists:
+**Response — 404:** the ticket doesn't exist, **or belongs to someone else** — both cases return
+the identical empty body below, deliberately, so this endpoint can't be used to probe whether a
+given ticket id exists:
 ```json
 { "message": "" }
 ```
 
 No rate limit beyond requiring a valid token.
 
-### 5.34 `POST /support-tickets/guest` — raise a ticket while logged out — no auth required (added 21 Aug 2026)
+### 5.34 `POST /support-tickets/guest` — raise a ticket while logged out — **no auth required**
 
-**This is the one endpoint in the entire backend that needs no Bearer token.** Build a "Contact
-support" entry point on the Login/Signup screens (see REQUIREMENTS.md sections 1 and 10) that
-posts here — e.g. "can't receive the signup OTP."
+**This is the one endpoint in the entire API that needs no Bearer token.** Build a "Contact
+support" form reachable on your login/registration screens that posts here — for someone stuck
+at the OTP/registration step, or without an account at all.
 
-**Headers:** none required — specifically no `Authorization` header (this endpoint never reads
-`request()->user()`, so sending a token from an already-logged-in user is simply ignored).
+**Headers:** none required — specifically, no `Authorization` header. (Sending one anyway is
+harmless; this endpoint never reads it.)
 
 **Body:**
 ```json
@@ -1556,6 +1655,7 @@ posts here — e.g. "can't receive the signup OTP."
   "description": "Tried three times, nothing arrives."
 }
 ```
+
 | Field | Rules |
 |---|---|
 | `phone_number` | **required** here (unlike 5.32 — there's no account to fall back to), string, max 20 |
@@ -1563,28 +1663,20 @@ posts here — e.g. "can't receive the signup OTP."
 | `subject` | required, string, max 255 |
 | `description` | optional, string |
 
-**Response — 201:** same single-ticket shape as 5.32, except there is no way for the app to read
+**Response — 201:** same shape as 5.32's response, except there is no way for the app to read
 this ticket back later — the guest has no token to call 5.33 with. Show a simple confirmation
-("We'll be in touch") rather than navigating to a detail screen. If this same phone number later
-completes registration, this ticket auto-attaches to that account and simply appears in 5.31's
-list once they're logged in — no app action needed.
+("We'll be in touch") rather than navigating to a detail screen.
 
-**Validation errors — 422:**
-```json
-{ "message": "The given data was invalid.", "errors": { "phone_number": ["The phone number field is required."] } }
-```
+**If this same phone number later completes registration** (5.2), this ticket is automatically
+attached to that new account, no action needed from your app — it'll simply appear in 5.31's list
+once they're logged in.
 
-**Rate limited — 429** (5 requests per minute per IP, same limit as `/register` and `/login`):
-```json
-{ "message": "Too Many Attempts." }
-```
-Comes with a `Retry-After` header (seconds), per-**IP** not per-device.
+**Validation errors — 422** (see Section 6): any field missing/invalid, most commonly
+`phone_number`.
 
-> **There is deliberately no reply/message/status-update endpoint anywhere in this module.**
-> An in-app reply thread was built and removed the same day it didn't match how the support team
-> actually works (WhatsApp/phone, outside the app). Build the ticket detail screen (5.33) to show
-> only `subject`/`description`/`status`/`channel`/`contact_phone_number` — never a message
-> thread or a "reply" button.
+**Rate limit — 5 requests per minute per IP** (same as 5.2/5.4), returning the standard `429`
+shape (Section 7). This is per-**IP**, not per-device — expected if you're hammering this
+endpoint from one network during a testing sprint, not a bug.
 
 ---
 
@@ -1625,6 +1717,12 @@ actually useful, specific text is inside `errors`. A `403`'s `message` **is** th
 | `GET /courses`, `GET /course-categories`, `GET /courses/{id}`, `POST /courses/{id}/rating` | none (only requires a valid token) |
 | `GET /courses/{id}/exams`, `GET /exams/{id}`, `POST /exams/{id}/attempts`, `GET /exams/{id}/attempts` | none — `max_attempts`/`retry_wait_days` (Section 5.16–5.18) are the real limiting factors for attempts, not a rate limit |
 | `POST /courses/{id}/modules/{moduleId}/complete` | none (only requires a valid token) |
+| `GET /support-tickets`, `POST /support-tickets`, `GET /support-tickets/{id}` | none (only requires a valid token) |
+| `POST /support-tickets/guest` | 5/minute per IP — the one endpoint here that needs no token at all |
+
+This table doesn't yet cover Paper Trading, Live Calls, or Chat's endpoints (added 13–19 Aug
+2026) — none of them carry a rate limit beyond requiring a valid token, but this table itself
+hasn't been backfilled for them; ask the backend team to confirm if it matters for your case.
 
 These are per-**IP**, not per-user or per-device — heavy testing from one office/NAT'd network
 can hit them faster than expected; that's expected behavior, not a bug, if you see a `429`
@@ -1672,8 +1770,8 @@ rigidly — all three value fields exist on every row, and only the relevant one
 
 | Content type (typical) | Which field holds the real content |
 |---|---|
-| Video | `external_url` — **always a link**, never an uploaded file. A video is hosted on cloud storage (YouTube/Vimeo/S3/etc.) and the admin pastes the link in; there's no `video_path`/upload for video at all (removed from the schema entirely — decided directly, since videos should never live on this app's own server) |
-| Links | `external_url` — same field a Video item uses, just conceptually "any link" rather than specifically a video |
+| Video | **Changed 12 Oct 2026 — see Section 5.14a.** No longer `external_url`. An admin uploads the raw file through the admin panel; it's transcoded to HLS and streamed from a private CloudFront distribution. The `video` object in 5.14a replaces anything this row previously said about `external_url`/pasted links for Video items |
+| Links | `external_url` — a plain link, same field Video used to share before the 12 Oct 2026 change above |
 | PDF / Documents | `document_url` — a real, uploaded file on this backend's own storage |
 | Notes | `notes` — plain text, typed directly into the admin panel, no file at all |
 | Quiz | none of the above yet — a Quiz-type content item is currently just a labeled placeholder row (still not linked to a real Exam — that reuse mechanism isn't built) |
@@ -1887,7 +1985,7 @@ the connection once it checks the key and finds no match, which looks identical 
 problem from the outside but isn't).
 
 **App-side, two things were found that are still not fixed as of 18 Aug 2026** — both already
-tracked as known gaps in the app repo's own `LIVE_CALLS_APP_GUIDE.md` Section 11: (1) the shipped
+tracked as known gaps in the app repo's own `LIVE_CALLS_GUIDE.md` §B11: (1) the shipped
 app is compiled with local-dev connection defaults (`host: localhost`, `wsPort: 8080`,
 `encrypted: false`) — **`localhost` on a phone means the phone itself**, so a build with these
 defaults can never connect no matter what the backend does; every real build needs the production
@@ -1954,7 +2052,7 @@ it and your listener silently never fires even though the event genuinely arrive
   "published_at": "2026-08-14T09:15:00+00:00"
 }
 ```
-(See Section 5.27's note above, or `LIVE_CALLS_API_GUIDE.md` Section 3, for the full field
+(See Section 5.27's note above, or `LIVE_CALLS_GUIDE.md` Section 3, for the full field
 reference — `segment`/`strike_price`/`option_type`/`expiry_date`/`validity_type`/`validity_date`
 were added 15 Aug 2026.)
 This is deliberately the same shape both ways so you can reuse one parsing model for both the
@@ -2081,5 +2179,5 @@ client-side.
 **If the connection can't be established:** not fatal — `GET /chat/messages` (5.28) always works
 independently. Same polling-fallback recommendation as Live Calls (Section 10's last paragraph)
 applies here — and as of 18 Aug 2026, **neither feature actually has this fallback implemented
-in the app yet** (see `LIVE_CALLS_API_GUIDE.md` Section 6.2a for the fuller incident writeup);
+in the app yet** (see `LIVE_CALLS_GUIDE.md` Section 6.2a for the fuller incident writeup);
 worth building once, shared by both features, rather than twice.

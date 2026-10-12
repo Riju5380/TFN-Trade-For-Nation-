@@ -1,7 +1,7 @@
 /// Live Calls screen — reachable from Home's "Live Calls" quick action.
 ///
 /// Displays the real backend-backed feed of structured trading calls (see
-/// `LIVE_CALLS_API_GUIDE.md`), populated once from `GET /live-calls` and
+/// `docs/LIVE_CALLS_GUIDE.md`), populated once from `GET /live-calls` and
 /// then kept live via a Reverb socket subscription. There's no client-side
 /// lock/upsell gate anymore — the backend's per-call `audience` field means
 /// an ineligible user simply never receives a given call in the first

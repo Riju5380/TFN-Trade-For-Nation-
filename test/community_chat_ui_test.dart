@@ -14,7 +14,7 @@ import 'helpers/fake_courses.dart';
 import 'helpers/fake_live_calls.dart';
 
 /// Automated tests for the Community Chat feature (REQUIREMENTS.md §3,
-/// `COMMUNITY_CHAT_API_GUIDE.md`).
+/// `docs/COMMUNITY_CHAT_GUIDE.md`).
 ///
 /// Split into two groups, same reasoning as `news_ui_test.dart`:
 /// [CommunityChatNotifier]'s async/timer-driven logic (pagination, realtime

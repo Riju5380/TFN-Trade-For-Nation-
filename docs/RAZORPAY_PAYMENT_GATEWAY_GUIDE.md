@@ -203,7 +203,7 @@ what makes the test steps below make sense rather than feel arbitrary.
 
 ## 5. Course purchases — the flow in full
 
-*(Full request/response contract: `PHASE2_COURSES_SECTION_GUIDE.md` Section 6,
+*(Full request/response contract: `COURSES_GUIDE.md` Part A Section 6,
 `FLUTTER_APP_API_GUIDE.md` Sections 5.22–5.23. Summarized here for completeness.)*
 
 1. App calls `POST /api/v1/courses/{id}/purchase` (no body) → backend creates a Razorpay Order
@@ -325,7 +325,7 @@ edit a webhook's URL at any time without needing a new secret.
    gateway) with zero app update required.
 3. On the SDK's payment-success callback, immediately call the matching `.../verify` endpoint
    with the three fields the callback provides — don't unlock any UI state client-side before
-   that call returns `200` (see the note in `PHASE2_COURSES_SECTION_GUIDE.md` Section 6.2 on
+   that call returns `200` (see the note in `COURSES_GUIDE.md` Part A Section 6.2 on
    why a successful SDK callback alone isn't proof the payment is recorded).
 4. On the SDK's payment-failure/cancellation callback, no backend call is needed — the
    `CoursePurchase`/`SubscriptionPayment` row simply stays `pending`, and calling `purchase()`/

@@ -1,7 +1,7 @@
 /// Data models for the Courses feature in TFN (Trade For Nation).
 ///
 /// Mirrors the JSON shapes returned by the real backend — see
-/// `FLUTTER_APP_API_GUIDE.md` §5.12–5.20 and §9 for the exact fields and the
+/// `docs/FLUTTER_APP_API_GUIDE.md` §5.12–5.20 and §9 for the exact fields and the
 /// business rules behind them.
 library;
 
@@ -35,7 +35,19 @@ class CourseCategory {
 /// over exhaustively. This enum is the real, stable dispatch key for
 /// "what should tapping this row do".
 enum ContentPayloadKind {
-  /// Open [ModuleContent.externalUrl] — used by both "Video" and "Links".
+  /// Play [ModuleContent.video] — an uploaded lesson video whose status is
+  /// `ready` (§5.14a). Checked before [link], since Video content no longer
+  /// uses `external_url`.
+  video,
+
+  /// An uploaded video exists but can't be played yet — still processing,
+  /// failed, or unavailable (§5.14a). The row shows a status instead of
+  /// opening anything, and doesn't block "mark module complete" because
+  /// there's nothing the user could watch.
+  videoNotReady,
+
+  /// Open [ModuleContent.externalUrl] — used by "Links" (and any old Video
+  /// item still stored as a plain link).
   link,
 
   /// Open [ModuleContent.documentUrl] — used by "PDF"/"Documents".
@@ -46,6 +58,105 @@ enum ContentPayloadKind {
 
   /// Nothing to open (locked, or a "Quiz" placeholder row per §9.1).
   none,
+}
+
+/// Where an uploaded lesson video is in the backend's pipeline — the
+/// `video.status` field from §5.14a.
+enum VideoStatus {
+  /// The Admin uploaded a file; it's still being converted for streaming.
+  processing,
+
+  /// Conversion failed — show a generic "video unavailable" message.
+  failed,
+
+  /// Converted, but the backend can't sign playback cookies right now
+  /// (shouldn't happen in production).
+  unavailable,
+
+  /// Fully playable — [ContentVideo.hlsUrl] and [ContentVideo.cookies] are set.
+  ready,
+
+  /// A status value this app version doesn't know yet — treated like
+  /// [unavailable] so a future backend change can't crash the app.
+  unknown;
+
+  /// Maps the backend's raw `status` string to a [VideoStatus].
+  static VideoStatus fromApi(String? raw) {
+    switch (raw) {
+      case 'processing':
+        return VideoStatus.processing;
+      case 'failed':
+        return VideoStatus.failed;
+      case 'unavailable':
+        return VideoStatus.unavailable;
+      case 'ready':
+        return VideoStatus.ready;
+      default:
+        return VideoStatus.unknown;
+    }
+  }
+}
+
+/// An uploaded lesson video streamed from CloudFront (§5.14a).
+///
+/// When [status] is [VideoStatus.ready], playing it needs both the
+/// [hlsUrl] *and* the three signed [cookies] — CloudFront rejects every
+/// request (playlist and each video segment) that doesn't carry them. The
+/// cookies cover every video in the same course and expire at [expiresAt].
+class ContentVideo {
+  /// Where this video is in the upload → convert → ready pipeline.
+  final VideoStatus status;
+
+  /// The HLS master playlist URL (`.m3u8`). Only set when [status] is ready.
+  final String? hlsUrl;
+
+  /// The CloudFront signed cookies (`CloudFront-Policy`,
+  /// `CloudFront-Signature`, `CloudFront-Key-Pair-Id`). Empty unless ready.
+  final Map<String, String> cookies;
+
+  /// When [cookies] stop working (default ~3 hours after the course was
+  /// fetched). After this, re-fetch `GET /courses/{id}` for fresh ones.
+  final DateTime? expiresAt;
+
+  /// Constructs a [ContentVideo].
+  const ContentVideo({
+    required this.status,
+    this.hlsUrl,
+    this.cookies = const {},
+    this.expiresAt,
+  });
+
+  /// Parses a [ContentVideo] from the backend's `video` object.
+  factory ContentVideo.fromJson(Map<String, dynamic> json) {
+    final rawCookies = json['cookies'];
+    final rawExpiry = json['expires_at'] as String?;
+    return ContentVideo(
+      status: VideoStatus.fromApi(json['status'] as String?),
+      hlsUrl: json['hls_url'] as String?,
+      cookies: rawCookies is Map
+          ? rawCookies.map((key, value) => MapEntry('$key', '$value'))
+          : const {},
+      expiresAt: rawExpiry == null ? null : DateTime.tryParse(rawExpiry),
+    );
+  }
+
+  /// True only when the video can actually be played right now.
+  bool get isPlayable =>
+      status == VideoStatus.ready && hlsUrl != null && cookies.isNotEmpty;
+
+  /// True once [expiresAt] has passed — the cookies would now get a `403`
+  /// from CloudFront, so the course must be re-fetched before playing.
+  bool get isExpired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
+
+  /// The HTTP headers the video player must send with every request — the
+  /// three cookies joined into one `Cookie` header, e.g.
+  /// `CloudFront-Policy=…; CloudFront-Signature=…; CloudFront-Key-Pair-Id=…`.
+  Map<String, String> get httpHeaders {
+    final cookieHeader = cookies.entries
+        .map((entry) => '${entry.key}=${entry.value}')
+        .join('; ');
+    return {'Cookie': cookieHeader};
+  }
 }
 
 /// One content item inside a [CourseModule].
@@ -69,8 +180,9 @@ class ModuleContent {
   /// `has_access` was `false` when this was fetched).
   final bool locked;
 
-  /// The link/video URL, for content types like "Video"/"Links". `null`
-  /// while locked, or if this content type doesn't use this field.
+  /// The link URL, for content types like "Links". `null` while locked, or
+  /// if this content type doesn't use this field. Video no longer uses this
+  /// field since 12 Oct 2026 — see [video].
   final String? externalUrl;
 
   /// The uploaded document URL, for content types like "PDF"/"Documents".
@@ -80,6 +192,10 @@ class ModuleContent {
   /// Plain admin-typed text, for the "Notes" content type. `null` while
   /// locked, or if this content type doesn't use this field.
   final String? notes;
+
+  /// The uploaded lesson video, for "Video" content (§5.14a). `null` while
+  /// locked, or when nothing has been uploaded for this item yet.
+  final ContentVideo? video;
 
   /// Constructs a [ModuleContent].
   const ModuleContent({
@@ -91,6 +207,7 @@ class ModuleContent {
     this.externalUrl,
     this.documentUrl,
     this.notes,
+    this.video,
   });
 
   /// Parses a [ModuleContent] from the backend's JSON object shape.
@@ -104,6 +221,9 @@ class ModuleContent {
       externalUrl: json['external_url'] as String?,
       documentUrl: json['document_url'] as String?,
       notes: json['notes'] as String?,
+      video: json['video'] is Map<String, dynamic>
+          ? ContentVideo.fromJson(json['video'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -112,6 +232,12 @@ class ModuleContent {
   /// the right thing to dispatch UI behavior on.
   ContentPayloadKind get payloadKind {
     if (locked) return ContentPayloadKind.none;
+    final video = this.video;
+    if (video != null) {
+      return video.isPlayable
+          ? ContentPayloadKind.video
+          : ContentPayloadKind.videoNotReady;
+    }
     if (externalUrl != null) return ContentPayloadKind.link;
     if (documentUrl != null) return ContentPayloadKind.document;
     if (notes != null) return ContentPayloadKind.notes;
@@ -195,7 +321,9 @@ class CourseModule {
   /// gate on.
   bool allContentConsumed(Set<int> consumedContentIds) {
     return contents
-        .where((content) => content.payloadKind != ContentPayloadKind.none)
+        .where((content) =>
+            content.payloadKind != ContentPayloadKind.none &&
+            content.payloadKind != ContentPayloadKind.videoNotReady)
         .every((content) => consumedContentIds.contains(content.id));
   }
 }
@@ -225,7 +353,7 @@ class Course {
 
   /// Server-computed `price == 0` — always branch purchase UI off this,
   /// never re-derive it from [price] directly (§6 of
-  /// `PHASE2_COURSES_SECTION_GUIDE.md`).
+  /// `docs/COURSES_GUIDE.md`).
   final bool isFree;
 
   /// Topic category, or `null` if the course has none assigned.
@@ -368,6 +496,18 @@ class Course {
       modules: modules ?? this.modules,
     );
   }
+
+  /// Finds the content item with [contentId] in any of this course's
+  /// modules, or `null` if it isn't there. Used by the video player to pick
+  /// up fresh CloudFront cookies after re-fetching the course (§5.14a).
+  ModuleContent? findContent(int contentId) {
+    for (final module in modules) {
+      for (final content in module.contents) {
+        if (content.id == contentId) return content;
+      }
+    }
+    return null;
+  }
 }
 
 /// One page of the `GET /courses` paginated response — mirrors [NewsPage]'s
@@ -453,7 +593,7 @@ class CoursePurchaseOrder {
 
   /// The Razorpay Key ID to open Checkout with — never hardcode this in the
   /// app, always use whatever this response returns (§8 of
-  /// `RAZORPAY_PAYMENT_GATEWAY_GUIDE.md`).
+  /// `docs/RAZORPAY_PAYMENT_GATEWAY_GUIDE.md`).
   final String? key;
 
   /// A human-readable message — populated on the "already has access" path,

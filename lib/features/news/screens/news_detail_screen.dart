@@ -1,7 +1,7 @@
 /// Detailed view screen for a single news article in TFN (Trade For Nation).
 ///
 /// Renders whatever fields the backend actually returned — image, category,
-/// and published date are all optional per `NEWS_API_APP_DEVELOPER_GUIDE.md`,
+/// and published date are all optional per `docs/NEWS_GUIDE.md`,
 /// so every part of this screen falls back gracefully instead of assuming
 /// they're present.
 library;

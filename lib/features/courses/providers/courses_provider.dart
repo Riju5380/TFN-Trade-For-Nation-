@@ -1,7 +1,7 @@
 /// Riverpod provider for the Courses feed.
 ///
 /// Replaces the Phase 1 static mock list with a real, paginated feed backed
-/// by [CourseRepository] (see `FLUTTER_APP_API_GUIDE.md` §5.12). Unlike
+/// by [CourseRepository] (see `docs/FLUTTER_APP_API_GUIDE.md` §5.12). Unlike
 /// News, `q` (search) is a real server-side param here too — see
 /// [CoursesFeedNotifier.setSearchQuery].
 library;

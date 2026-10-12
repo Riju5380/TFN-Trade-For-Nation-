@@ -25,7 +25,7 @@ abstract class OtpProviderService {
   Future<void> retryOtp(String reqId);
 
   /// Verifies [otp] against [reqId] and returns the access token MSG91
-  /// hands back on success (see `FLUTTER_APP_API_GUIDE.md` §3) — this is
+  /// hands back on success (see `docs/FLUTTER_APP_API_GUIDE.md` §3) — this is
   /// what gets forwarded to the backend as `access_token`, not [reqId].
   /// Throws [OtpProviderException] if the code is wrong, expired, or MSG91
   /// is unreachable.

@@ -3,7 +3,7 @@
 /// Replaces the Phase 1 static mock feed with a real backend-backed one:
 /// one REST fetch for the backlog (`GET /live-calls`), plus a live socket
 /// subscription for anything posted afterward — see
-/// `LIVE_CALLS_API_GUIDE.md` §6.6's recommended integration flow. There is
+/// `docs/LIVE_CALLS_GUIDE.md` §6.6's recommended integration flow. There is
 /// no client-side access gate anymore — the backend's `audience` field
 /// (§5) means an ineligible user simply never receives a given call, rather
 /// than the whole feed being locked behind a switch.

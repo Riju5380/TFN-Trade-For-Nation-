@@ -4,7 +4,7 @@
 /// to the backend/API — screens and providers go through
 /// [CommunityChatRepository] and never call [ApiClient] directly. Like
 /// `live_calls/repository/`, this one also owns the realtime half
-/// (`COMMUNITY_CHAT_API_GUIDE.md` §4) via [ReverbSocketService]. It
+/// (`docs/COMMUNITY_CHAT_GUIDE.md` §4) via [ReverbSocketService]. It
 /// additionally normalizes a few backend quirks that have no structured
 /// error code of their own — see the three exceptions below — so that
 /// quirk-handling lives in exactly one place instead of being repeated in
@@ -25,7 +25,7 @@ import '../models/chat_message_model.dart';
 const _accessRuleMessagePrefix = 'You do not currently meet the requirements';
 
 /// Which specific rule is currently gating the room, per the `403`'s
-/// `required` field (added 21 Aug 2026, `COMMUNITY_CHAT_APP_DEV_GUIDE.md`
+/// `required` field (added 21 Aug 2026, `docs/COMMUNITY_CHAT_GUIDE.md`
 /// §3.1's table). `required` is never `"all"` in practice — that value
 /// means everyone qualifies, so it can never be the reason for a `403`.
 enum ChatAccessRequirement {

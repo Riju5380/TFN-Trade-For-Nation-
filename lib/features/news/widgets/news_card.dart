@@ -7,7 +7,7 @@ import '../models/news_model.dart';
 /// Displays one [News] article: image (if present), category badge (if
 /// present), title, a content preview, and a relative-time string —
 /// falling back gracefully wherever the backend allows a field to be
-/// `null` (see `NEWS_API_APP_DEVELOPER_GUIDE.md` §6's data-safety checklist).
+/// `null` (see `docs/NEWS_GUIDE.md` §6's data-safety checklist).
 class NewsCard extends StatelessWidget {
   /// The [News] article to display.
   final News news;
