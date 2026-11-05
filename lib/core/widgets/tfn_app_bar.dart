@@ -38,45 +38,72 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     return AppBar(
       toolbarHeight: _primaryHeight,
-      titleSpacing: 12,
+      titleSpacing: 16,
       // The back button (when needed) lives in the secondary row instead,
       // so the branded row never shows one.
       automaticallyImplyLeading: pageTitle == null,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // `icon.png` (not `logo_foreground.png`, which bakes in an opaque
-          // white background) is the one with real transparency, so it
-          // blends into the top bar instead of showing a white square.
-          Image.asset(
-            'assets/icon/icon.png',
-            height: 46,
-            width: 46,
-            fit: BoxFit.contain,
+          // The logo sits on a small rounded tile (same look as the splash
+          // and the default course/news banner).
+          Container(
+            width: 42,
+            height: 42,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+            ),
+            child: Image.asset(
+              'assets/images/tfn_logo.png',
+              fit: BoxFit.contain,
+            ),
           ),
           const SizedBox(width: 10),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'TFN',
-                style: theme.appBarTheme.titleTextStyle?.copyWith(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TFN',
+                  style: theme.appBarTheme.titleTextStyle?.copyWith(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                    height: 1.1,
+                  ),
                 ),
-              ),
-              Text(
-                'Trade For Nation',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                Text(
+                  'Trade For Nation',
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
-      actions: actions,
+      // Round action buttons, 8px apart, with 16px to the screen edge.
+      actions: [
+        if (actions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < actions.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  actions[i],
+                ],
+              ],
+            ),
+          ),
+      ],
       bottom: pageTitle == null
           ? null
           : PreferredSize(
@@ -94,8 +121,10 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
                     Expanded(
                       child: Text(
                         pageTitle,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 19,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

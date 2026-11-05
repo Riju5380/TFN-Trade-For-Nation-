@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/config/feature_flags.dart';
 import '../repository/community_chat_repository.dart';
 
 /// Access-denied message with links to whichever of Courses/Paper Trading
@@ -49,11 +50,21 @@ class ChatAccessDeniedView extends StatelessWidget {
 
   /// Whether the "Explore Courses" button should show — every case except
   /// the one that's exclusively about Paper Trading.
-  bool get _showCourses => requirement != ChatAccessRequirement.paperTrading;
+  ///
+  /// Shown whenever Paper Trading is off in this build, since Courses is then
+  /// the only unlock path left.
+  bool get _showCourses =>
+      !kPaperTradingEnabled ||
+      requirement != ChatAccessRequirement.paperTrading;
 
   /// Whether the "Paper Trading" button should show — every case except
   /// the one that's exclusively about a course purchase.
-  bool get _showPaperTrading => requirement != ChatAccessRequirement.course;
+  ///
+  /// Always `false` while Paper Trading isn't part of the build
+  /// ([kPaperTradingEnabled]) — its Wallet destination doesn't exist, so the
+  /// button would be a dead end.
+  bool get _showPaperTrading =>
+      kPaperTradingEnabled && requirement != ChatAccessRequirement.course;
 
   @override
   Widget build(BuildContext context) {

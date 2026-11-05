@@ -8,15 +8,88 @@ import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_live_calls.dart';
 
 /// Matches Home's time-of-day-dependent greeting, used here just to confirm
-/// the app landed on Home after a successful login/signup. The name comes
-/// from the logged-in fake user — see helpers/fake_auth.dart.
-final _homeGreeting = find.textContaining(
-    RegExp(r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$'));
+/// the app landed on Home after a successful login/signup. (The first name
+/// below it comes from the logged-in fake user — see helpers/fake_auth.dart.)
+final _homeGreeting =
+    find.textContaining(RegExp(r'^Good (morning|afternoon|evening|night)$'));
+
+/// Puts [tester] in a tall 800x1400 window for the current test.
+///
+/// The redesigned auth screens are taller than Flutter's default 800x600
+/// test window, which pushed their buttons off-screen so taps missed. The
+/// width stays 800 because the test font is much wider than the real fonts
+/// and would overflow a true phone width. The size is reset automatically
+/// when the test ends.
+void _usePhoneViewport(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1400);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
 
 void main() {
   testWidgets(
+      'Terms link on Login opens the Terms page, and "I Agree" ticks the box',
+      (WidgetTester tester) async {
+    _usePhoneViewport(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...loggedOutAuthOverrides(),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
+        ],
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Login's second checkbox is the Terms one (first is Remember me).
+    Checkbox termsBox() => tester.widget<Checkbox>(find.byType(Checkbox).at(1));
+    expect(termsBox().value, isFalse);
+
+    await tester.ensureVisible(find.text('Terms & Conditions'));
+    await tester.tap(find.text('Terms & Conditions'));
+    await tester.pumpAndSettle();
+
+    // The page is readable while logged out (public route).
+    expect(find.text('Terms & Conditions'), findsOneWidget);
+    expect(find.text('Version v1.3 · 15 Jul 2026'), findsOneWidget);
+
+    await tester.tap(find.text('I Agree'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(termsBox().value, isTrue);
+  });
+
+  testWidgets('Going back from the Terms page leaves the Terms box unticked',
+      (WidgetTester tester) async {
+    _usePhoneViewport(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ...loggedOutAuthOverrides(),
+          ...liveCallsOverrides(),
+          ...communityChatOverrides(),
+        ],
+        child: const TfnApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Terms & Conditions'));
+    await tester.tap(find.text('Terms & Conditions'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<Checkbox>(find.byType(Checkbox).at(1)).value, isFalse);
+  });
+
+  testWidgets(
       'Unauthenticated app launch lands on Login, and requires Terms acceptance to submit',
       (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -53,6 +126,7 @@ void main() {
 
   testWidgets('Forgot password -> OTP -> Reset password flow returns to Login',
       (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: loggedOutAuthOverrides(),
@@ -103,13 +177,18 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Reset Password'));
     await tester.pumpAndSettle();
 
+    // A successful reset now ends on a confirmation screen, which links back
+    // to Log In (it replaced the old snackbar on the Login screen).
+    expect(find.text('Password updated'), findsOneWidget);
+
+    await tester.tap(find.text('Back to log in'));
+    await tester.pumpAndSettle();
     expect(find.text('Welcome Back'), findsOneWidget);
-    expect(
-        find.text('Password reset successful. Please log in.'), findsOneWidget);
   });
 
   testWidgets('Signup -> OTP verify logs the user in and lands on Home',
       (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -163,8 +242,8 @@ void main() {
 
   testWidgets(
       'Signup sends a real OTP via the provider, and Resend retries the '
-      'same request instead of re-registering',
-      (WidgetTester tester) async {
+      'same request instead of re-registering', (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
       ProviderScope(
@@ -210,8 +289,8 @@ void main() {
 
   testWidgets(
       'Forgot password by email never touches the MSG91 provider — plain '
-      'code submitted directly to the backend',
-      (WidgetTester tester) async {
+      'code submitted directly to the backend', (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
       ProviderScope(
@@ -245,10 +324,14 @@ void main() {
     // straight through to Reset Password unchecked.
     expect(otpProviderService.lastVerifiedOtp, isNull);
     expect(find.text('Create New Password'), findsOneWidget);
-  });
+  },
+      // Email reset is temporarily disabled: the screen always starts on the
+      // phone method (see forgot_password_screen.dart).
+      skip: true);
 
   testWidgets('OTP screen shows the provider\'s error when the code is wrong',
       (WidgetTester tester) async {
+    _usePhoneViewport(tester);
     final otpProviderService = FakeOtpProviderService()
       ..verifyOtpError =
           const OtpProviderException('That code is incorrect or has expired.');
@@ -286,8 +369,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
     await tester.pumpAndSettle();
 
-    expect(find.text('That code is incorrect or has expired.'),
-        findsOneWidget);
+    expect(find.text('That code is incorrect or has expired.'), findsOneWidget);
     // Still on the OTP screen — verification never reached the backend.
     expect(find.text('Enter Verification Code'), findsOneWidget);
   });

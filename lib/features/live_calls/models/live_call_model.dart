@@ -303,8 +303,10 @@ extension LiveCallTimeFrameLabel on LiveCallTimeFrame {
 /// Short display labels for [LiveCallOptionType].
 extension LiveCallOptionTypeLabel on LiveCallOptionType {
   /// "CE" or "PE", as traders expect to read them.
-  String get label =>
-      switch (this) { LiveCallOptionType.ce => 'CE', LiveCallOptionType.pe => 'PE' };
+  String get label => switch (this) {
+        LiveCallOptionType.ce => 'CE',
+        LiveCallOptionType.pe => 'PE'
+      };
 }
 
 /// Short display labels for [LiveCallStatus].

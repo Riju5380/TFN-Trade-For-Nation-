@@ -92,6 +92,25 @@ class CertificatesNotifier extends StateNotifier<CertificatesState> {
 
   /// Re-fetches (pull-to-refresh).
   Future<void> refresh() => fetch();
+
+  /// Background refresh used by auto-refresh: no spinner, no error, and the
+  /// current list stays if the request fails.
+  Future<void> refreshSilently() async {
+    final token = _ref.read(authProvider).token;
+    if (token == null || state.isLoading) return;
+    try {
+      final certificates = await _repository.fetchCertificates(token: token);
+      if (!mounted) return;
+      state = state.copyWith(certificates: certificates);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401) {
+        await _ref.read(authProvider.notifier).logout();
+      }
+    } catch (_) {
+      // Ignored: keep showing the last good data.
+    }
+  }
 }
 
 /// Provider exposing [CertificatesState] and [CertificatesNotifier].

@@ -73,6 +73,9 @@ class MainShellScreen extends StatelessWidget {
         _onBackPressed(context);
       },
       child: Scaffold(
+        // The bottom bar floats: pages run behind it, and each page adds its
+        // own bottom space (read from MediaQuery) so nothing stays hidden.
+        extendBody: true,
         appBar: DynamicTopBar(
           currentIndex: navigationShell.currentIndex,
         ),

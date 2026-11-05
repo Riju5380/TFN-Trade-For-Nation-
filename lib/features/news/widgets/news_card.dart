@@ -1,130 +1,131 @@
-/// Card widget for a single News article in the feed.
+/// The story row used throughout the News feed.
 library;
 
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_banner.dart';
 import '../models/news_model.dart';
+import '../utils/news_format.dart';
 
-/// Displays one [News] article: image (if present), category badge (if
-/// present), title, a content preview, and a relative-time string —
-/// falling back gracefully wherever the backend allows a field to be
-/// `null` (see `docs/NEWS_GUIDE.md` §6's data-safety checklist).
+/// A compact story row: category and age above a three-line headline, with a
+/// small square picture (or the default banner) on the right.
+///
+/// When the headline is shorter than three lines, the first words of the
+/// article fill the rest of the space, so every row has the same height and
+/// look whatever the headline length (a short headline would otherwise leave
+/// an empty gap beside the picture).
 class NewsCard extends StatelessWidget {
   /// The [News] article to display.
   final News news;
 
-  /// Callback executed when the card is tapped.
+  /// Callback executed when the row is tapped.
   final VoidCallback onTap;
+
+  /// How many lines the headline and the excerpt share between them.
+  static const int _maxTitleLines = 3;
 
   /// Constructs a [NewsCard].
   const NewsCard({super.key, required this.news, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12.0),
-      clipBehavior: Clip.antiAlias,
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final category = news.category;
+
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (news.imageUrl != null) _buildImageHeader(context),
-            Padding(
-              padding: const EdgeInsets.all(12.0),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (news.category != null) ...[
-                    _buildCategoryBadge(context),
-                    const SizedBox(height: 6.0),
-                  ],
-                  Text(
-                    news.title,
-                    style: const TextStyle(
-                      fontSize: 16.0,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      if (category != null) ...[
+                        Flexible(
+                          child: Text(
+                            category,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: 'JetBrainsMono',
+                              fontSize: 12,
+                              color: colors.primary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '  ·  ',
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                      Text(
+                        newsAge(news.publishedAt),
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: colors.onSurfaceVariant),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 6.0),
-                  Text(
-                    news.content,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13.0, color: Colors.grey[700]),
-                  ),
-                  const SizedBox(height: 8.0),
-                  Text(
-                    _formatDate(news.publishedAt),
-                    style: TextStyle(fontSize: 11.0, color: Colors.grey[600]),
+                  const SizedBox(height: 6),
+                  LayoutBuilder(
+                    builder: (context, box) {
+                      final titleStyle =
+                          theme.textTheme.titleSmall?.copyWith(height: 1.3);
+                      // Measure the headline to see how many lines it takes.
+                      final painter = TextPainter(
+                        text: TextSpan(text: news.title, style: titleStyle),
+                        maxLines: _maxTitleLines,
+                        textDirection: Directionality.of(context),
+                        textScaler: MediaQuery.textScalerOf(context),
+                      )..layout(maxWidth: box.maxWidth);
+                      final titleLines = painter.computeLineMetrics().length;
+                      final excerptLines = _maxTitleLines - titleLines;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            news.title,
+                            maxLines: _maxTitleLines,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                          ),
+                          if (excerptLines > 0) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              news.content.replaceAll(RegExp(r'\s+'), ' '),
+                              maxLines: excerptLines,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 92,
+                height: 92,
+                child: AppBannerImage(imageUrl: news.imageUrl),
               ),
             ),
           ],
         ),
       ),
     );
-  }
-
-  /// Builds the article's image header — only called when [News.imageUrl]
-  /// is non-null.
-  Widget _buildImageHeader(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Image.network(
-        news.imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: Colors.grey[300],
-          child: const Icon(Icons.broken_image, size: 48, color: Colors.grey),
-        ),
-        loadingBuilder: (context, child, loadingProgress) {
-          if (loadingProgress == null) return child;
-          return Container(
-            color: Colors.grey[200],
-            child: const Center(
-              child: CircularProgressIndicator(strokeWidth: 2.0),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// Builds a pill badge for [News.category] — only called when non-null.
-  Widget _buildCategoryBadge(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-      decoration: BoxDecoration(
-        color: primaryColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4.0),
-      ),
-      child: Text(
-        news.category!,
-        style: TextStyle(
-          fontSize: 11.0,
-          fontWeight: FontWeight.bold,
-          color: primaryColor,
-        ),
-      ),
-    );
-  }
-
-  /// Formats [publishedAt] into a relative time string, falling back to
-  /// "Date unavailable" for the documented `null` edge case rather than
-  /// crashing a date parser.
-  String _formatDate(DateTime? publishedAt) {
-    if (publishedAt == null) return 'Date unavailable';
-    final difference = DateTime.now().difference(publishedAt);
-    if (difference.inMinutes < 60) {
-      return '${difference.inMinutes} mins ago';
-    } else if (difference.inHours < 24) {
-      return '${difference.inHours} hours ago';
-    } else {
-      return '${difference.inDays} days ago';
-    }
   }
 }

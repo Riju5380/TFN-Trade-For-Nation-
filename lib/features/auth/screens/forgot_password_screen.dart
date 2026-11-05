@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/otp/otp_provider_exception.dart';
 import '../../../core/otp/otp_provider_service.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/app_icon_badge.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
@@ -105,47 +108,47 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Forgot Password'),
-      ),
+      // Back arrow only; the headline below is the page title.
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: AppIconBadge(icon: Icons.lock_outline),
+              ),
+              const SizedBox(height: 20),
+              Text(
                 'Reset your Password',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineLarge?.copyWith(fontSize: 28),
               ),
               const SizedBox(height: 8),
               Text(
                 'Select how you would like to receive password reset instructions.',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
-                ),
+                style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 24),
 
               // Reset Method Selector (Email vs Phone) — Email is disabled,
               // see notice below.
               SegmentedButton<ResetMethod>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment<ResetMethod>(
                     value: ResetMethod.email,
                     label: Text('Email'),
-                    icon: Icon(Icons.email_outlined),
                     enabled: false,
                   ),
                   ButtonSegment<ResetMethod>(
                     value: ResetMethod.phone,
                     label: Text('Phone'),
-                    icon: Icon(Icons.phone_android_outlined),
                   ),
                 ],
                 selected: {_resetMethod},
@@ -160,23 +163,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+                  color: colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusXl),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline, size: 18, color: Colors.amber),
+                    Icon(Icons.info_outline,
+                        size: 18, color: colors.onSecondaryContainer),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Email OTP verification is temporarily disabled. '
                         'Please use your registered mobile number to verify '
                         'and reset your password.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSecondaryContainer,
                         ),
                       ),
                     ),
@@ -187,39 +189,37 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
               // Email or Phone input field
               if (_resetMethod == ResetMethod.email)
-                TextField(
+                AppTextField(
+                  label: 'Email address',
                   controller: _identifierController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address',
-                    hintText: 'Enter your registered email',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
-                  ),
+                  hintText: 'Enter your registered email',
                 )
               else
-                Row(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CountryCodePicker(
-                      initialCountry: _selectedCountry,
-                      onChanged: (country) {
-                        setState(() {
-                          _selectedCountry = country;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _identifierController,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number',
-                          hintText: 'Enter registered phone',
-                          border: OutlineInputBorder(),
+                    const AppFieldLabel('Phone number'),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CountryCodePicker(
+                          initialCountry: _selectedCountry,
+                          onChanged: (country) {
+                            setState(() {
+                              _selectedCountry = country;
+                            });
+                          },
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            controller: _identifierController,
+                            keyboardType: TextInputType.phone,
+                            hintText: '10-digit number',
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -230,10 +230,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   padding: const EdgeInsets.only(bottom: 12.0),
                   child: Text(
                     _errorMessage!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
 
@@ -241,25 +241,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _onSubmitPressed,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size.fromHeight(52),
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: colors.onPrimary,
+                        ),
                       )
-                    : const Text(
-                        'Send Reset Request',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                    : const Text('Send Reset Request'),
               ),
             ],
           ),

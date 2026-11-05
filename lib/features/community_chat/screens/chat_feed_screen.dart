@@ -86,47 +86,52 @@ class _ActiveFeedState extends ConsumerState<_ActiveFeed> {
     final currentUserId = ref.watch(authProvider).user?.id;
     final messages = state.messages;
 
-    return Column(
-      children: [
-        Expanded(
-          child: messages.isEmpty
-              ? const Center(child: Text('No messages yet — say hello!'))
-              : ListView.builder(
-                  controller: _scrollController,
-                  reverse: true,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12.0, vertical: 8.0),
-                  itemCount: messages.length + (state.isLoadingOlder ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (index >= messages.length) {
-                      return const Padding(
-                        padding: EdgeInsets.all(12.0),
-                        child: Center(
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        ),
-                      );
-                    }
-                    final message = messages[index];
-                    return MessageBubble(
-                      message: message,
-                      isMe: message.userId == currentUserId,
-                    );
-                  },
-                ),
-        ),
-        MessageInputBar(
-          enabled: !state.isRestricted,
-          disabledMessage: state.restrictionMessage,
-          errorText: state.sendError,
-          isSending: state.isSending,
-          onSend: (text) =>
-              ref.read(communityChatProvider.notifier).sendMessage(text),
-        ),
-      ],
-    );
+    // Padding keeps the message box above the floating bottom bar.
+    return Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: Column(
+          children: [
+            Expanded(
+              child: messages.isEmpty
+                  ? const Center(child: Text('No messages yet — say hello!'))
+                  : ListView.builder(
+                      controller: _scrollController,
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12.0, vertical: 8.0),
+                      itemCount:
+                          messages.length + (state.isLoadingOlder ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= messages.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(12.0),
+                            child: Center(
+                              child: SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ),
+                          );
+                        }
+                        final message = messages[index];
+                        return MessageBubble(
+                          message: message,
+                          isMe: message.userId == currentUserId,
+                        );
+                      },
+                    ),
+            ),
+            MessageInputBar(
+              enabled: !state.isRestricted,
+              disabledMessage: state.restrictionMessage,
+              errorText: state.sendError,
+              isSending: state.isSending,
+              onSend: (text) =>
+                  ref.read(communityChatProvider.notifier).sendMessage(text),
+            ),
+          ],
+        ));
   }
 }

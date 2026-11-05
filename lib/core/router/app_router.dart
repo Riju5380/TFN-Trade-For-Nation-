@@ -23,6 +23,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../config/feature_flags.dart';
 import '../widgets/coming_soon_screen.dart';
 import '../../features/auth/models/otp_screen_args_model.dart';
 import '../../features/auth/models/reset_password_args_model.dart';
@@ -30,8 +31,10 @@ import '../../features/auth/providers/auth_provider.dart';
 import '../../features/auth/screens/forgot_password_screen.dart';
 import '../../features/auth/screens/login_screen.dart';
 import '../../features/auth/screens/otp_screen.dart';
+import '../../features/auth/screens/password_updated_screen.dart';
 import '../../features/auth/screens/reset_password_screen.dart';
 import '../../features/auth/screens/signup_screen.dart';
+import '../../features/auth/screens/terms_screen.dart';
 import '../../features/auth/screens/splash_screen.dart';
 import '../../features/community_chat/screens/chat_feed_screen.dart';
 import '../../features/courses/models/course_content_args.dart';
@@ -40,12 +43,15 @@ import '../../features/courses/screens/course_detail_screen.dart';
 import '../../features/courses/screens/courses_screen.dart';
 import '../../features/courses/screens/document_viewer_screen.dart';
 import '../../features/courses/screens/exam_screen.dart';
+import '../../features/courses/screens/my_notes_screen.dart';
 import '../../features/courses/screens/video_player_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/live_calls/screens/live_calls_screen.dart';
 import '../../features/news/models/news_model.dart';
 import '../../features/news/screens/news_detail_screen.dart';
 import '../../features/news/screens/news_screen.dart';
+import '../../features/profile/screens/change_password_screen.dart';
+import '../../features/profile/screens/privacy_policy_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/shell/screens/main_shell_screen.dart';
 import '../../features/support/screens/contact_support_form_screen.dart';
@@ -67,6 +73,12 @@ const _publicRoutes = [
   '/otp',
   '/forgot-password',
   '/reset-password',
+  '/privacy',
+  // Terms & Conditions must be readable before an account exists (linked
+  // from the Terms checkbox on Login and Sign Up).
+  '/terms',
+  // Shown right after a password reset, while still logged out.
+  '/password-updated',
   // The "Contact support" entry point on Login/Signup posts to the guest
   // ticket endpoint (§5.34) and must stay reachable before login —
   // REQUIREMENTS.md §10. '/support' and '/support/:id' are NOT public: a
@@ -174,16 +186,20 @@ final List<RouteBase> _routes = <RouteBase>[
       // Portfolio buttons + swipeable Watchlist/Futures/Options/Commodity
       // tab selector (REQUIREMENTS.md §2b). Equity, Forex, and IPOs were
       // removed from scope (REQUIREMENTS.md §2's removal note).
-      StatefulShellBranch(
-        routes: <RouteBase>[
-          GoRoute(
-            path: '/market',
-            builder: (BuildContext context, GoRouterState state) {
-              return const MarketScreen();
-            },
-          ),
-        ],
-      ),
+      //
+      // Only present when [kPaperTradingEnabled] — keep this branch's
+      // position in sync with BottomNavBar and kTopBarConfigs.
+      if (kPaperTradingEnabled)
+        StatefulShellBranch(
+          routes: <RouteBase>[
+            GoRoute(
+              path: '/market',
+              builder: (BuildContext context, GoRouterState state) {
+                return const MarketScreen();
+              },
+            ),
+          ],
+        ),
 
       // Branch 3: Courses tab
       StatefulShellBranch(
@@ -217,19 +233,20 @@ final List<RouteBase> _routes = <RouteBase>[
   // would render each screen's own app bar underneath `MainShellScreen`'s
   // `DynamicTopBar` (two stacked top bars) and keep the bottom nav bar
   // showing behind a full-screen detail view, neither of which is wanted.
-  GoRoute(
-    path: '/market/detail',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      final instrument = state.extra as Instrument?;
-      if (instrument == null) {
-        return const Scaffold(
-          body: Center(child: Text('Instrument details not found')),
-        );
-      }
-      return InstrumentDetailScreen(instrument: instrument);
-    },
-  ),
+  if (kPaperTradingEnabled)
+    GoRoute(
+      path: '/market/detail',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        final instrument = state.extra as Instrument?;
+        if (instrument == null) {
+          return const Scaffold(
+            body: Center(child: Text('Instrument details not found')),
+          );
+        }
+        return InstrumentDetailScreen(instrument: instrument);
+      },
+    ),
   GoRoute(
     path: '/courses/:id',
     parentNavigatorKey: _rootNavigatorKey,
@@ -276,6 +293,35 @@ final List<RouteBase> _routes = <RouteBase>[
     },
   ),
   GoRoute(
+    path: '/password-updated',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const PasswordUpdatedScreen();
+    },
+  ),
+  GoRoute(
+    path: '/terms',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      // Opened from Profile with `extra: false` it is read-only (no "I Agree").
+      return TermsScreen(showAgree: state.extra != false);
+    },
+  ),
+  GoRoute(
+    path: '/privacy',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const PrivacyPolicyScreen();
+    },
+  ),
+  GoRoute(
+    path: '/change-password',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ChangePasswordScreen();
+    },
+  ),
+  GoRoute(
     path: '/forgot-password',
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
@@ -292,13 +338,14 @@ final List<RouteBase> _routes = <RouteBase>[
   ),
 
   // Top-level routes outside the shell navigation structure
-  GoRoute(
-    path: '/wallet',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      return const WalletScreen();
-    },
-  ),
+  if (kPaperTradingEnabled)
+    GoRoute(
+      path: '/wallet',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const WalletScreen();
+      },
+    ),
   GoRoute(
     path: '/profile',
     parentNavigatorKey: _rootNavigatorKey,
@@ -385,37 +432,38 @@ final List<RouteBase> _routes = <RouteBase>[
   // this should combine Order Book + Position Book into one screen, or
   // stay as two separate destinations, is an open question pending client
   // confirmation — placeholder until that's resolved.
-  GoRoute(
-    path: '/orders',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'Orders');
-    },
-  ),
+  if (kPaperTradingEnabled)
+    GoRoute(
+      path: '/orders',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Orders');
+      },
+    ),
   // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b).
-  GoRoute(
-    path: '/portfolio',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'Portfolio');
-    },
-  ),
+  if (kPaperTradingEnabled)
+    GoRoute(
+      path: '/portfolio',
+      parentNavigatorKey: _rootNavigatorKey,
+      builder: (BuildContext context, GoRouterState state) {
+        return const ComingSoonScreen(title: 'Portfolio');
+      },
+    ),
   // Certifications — now fully scoped, no longer a ComingSoonScreen
   // placeholder. Lists every course whose certificate has been admin-approved.
+  // My Notes — every note taken across lessons, grouped and searchable.
+  GoRoute(
+    path: '/my-notes',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const MyNotesScreen();
+    },
+  ),
   GoRoute(
     path: '/certifications',
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
       return const CertificationsScreen();
-    },
-  ),
-  // Notification inbox is not yet built — the top bar's Notification icon
-  // (all tabs except Market) opens this placeholder in the meantime.
-  GoRoute(
-    path: '/notifications',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'Notifications');
     },
   ),
 ];

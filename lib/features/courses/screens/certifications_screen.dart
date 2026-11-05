@@ -11,6 +11,7 @@ library;
 import 'package:file_saver/file_saver.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/auto_refresh.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/widgets/app_inline_message.dart';
@@ -28,9 +29,13 @@ class CertificationsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(certificatesProvider);
 
-    return Scaffold(
-      appBar: const TfnAppBar(pageTitle: 'Certifications'),
-      body: _buildBody(context, ref, state),
+    return AutoRefresh(
+      onRefresh: () =>
+          ref.read(certificatesProvider.notifier).refreshSilently(),
+      child: Scaffold(
+        appBar: const TfnAppBar(pageTitle: 'Certifications'),
+        body: _buildBody(context, ref, state),
+      ),
     );
   }
 

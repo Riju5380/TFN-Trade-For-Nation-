@@ -1,28 +1,40 @@
 /// Detail screen for a single course in TFN (Trade For Nation).
 ///
-/// Shows description, module checklist, exam, and either a Buy button (no
-/// access) or progress + rating + certificate state (has access), per
-/// REQUIREMENTS.md §6. Fetches by [courseId] via [courseDetailProvider] —
-/// no `Course` object is passed through the route anymore (see
-/// `app_router.dart`'s `:id`-based route), so this screen always shows
-/// fresh `has_access`/progress rather than a possibly-stale snapshot.
+/// One page for both kinds of visitor, per REQUIREMENTS.md §6:
+/// - **Explore** (course not owned): hero, title, stats, the average rating,
+///   about, a locked curriculum, and a bottom bar with the price and a Buy /
+///   Enroll button.
+/// - **Purchased** (has access): the same top, then a progress card with a
+///   "Continue learning" button, a card to rate the course, the average
+///   rating, the curriculum with completion checkboxes, and the exam.
+///
+/// Premium courses (priced above ₹10,000) add gold accents. Fetches by
+/// [courseId] via [courseDetailProvider] — no `Course` object is passed
+/// through the route (see `app_router.dart`'s `:id`-based route), so this
+/// screen always shows fresh `has_access`/progress rather than a possibly
+/// stale snapshot.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/auto_refresh.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/utils/rupee_format.dart';
 import '../../../core/widgets/app_inline_message.dart';
-import '../../../core/widgets/tfn_app_bar.dart';
 import '../models/course_model.dart';
 import '../providers/course_detail_provider.dart';
 import '../providers/course_exams_provider.dart';
 import '../widgets/certificate_card.dart';
+import '../widgets/course_hero.dart';
+import '../widgets/course_progress_card.dart';
+import '../widgets/course_rating_card.dart';
+import '../widgets/course_rating_summary.dart';
+import '../widgets/course_stat_tiles.dart';
 import '../widgets/exam_card.dart';
 import '../widgets/module_section.dart';
-import '../widgets/rating_stars.dart';
 
 /// Displays full detail for the course identified by [courseId].
-class CourseDetailScreen extends ConsumerWidget {
+class CourseDetailScreen extends ConsumerStatefulWidget {
   /// The id of the course to show — from the `/courses/:id` route.
   final int courseId;
 
@@ -30,25 +42,141 @@ class CourseDetailScreen extends ConsumerWidget {
   const CourseDetailScreen({super.key, required this.courseId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(courseDetailProvider(courseId));
+  ConsumerState<CourseDetailScreen> createState() => _CourseDetailScreenState();
+}
 
-    return Scaffold(
-      appBar: TfnAppBar(pageTitle: state.course?.title ?? 'Course Detail'),
-      body: _buildBody(context, ref, state),
-      bottomNavigationBar: state.course == null || state.course!.hasAccess
-          ? null
-          : _BuyButton(courseId: courseId, state: state),
+class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
+  /// How far down the page must be scrolled before the status bar gets a
+  /// solid background (about when the hero has gone past it).
+  static const double _scrimThreshold = 120;
+
+  final ScrollController _scroll = ScrollController();
+
+  /// Whether the page has been scrolled far enough to need the status-bar
+  /// strip.
+  bool _scrolled = false;
+
+  int get courseId => widget.courseId;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Flips [_scrolled] when the page crosses the threshold, so the strip fades
+  /// in/out without rebuilding on every pixel.
+  void _onScroll() {
+    final scrolled = _scroll.hasClients && _scroll.offset > _scrimThreshold;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
+  }
+
+  /// Wraps the page in [AutoRefresh] so the course (progress, access, rating,
+  /// exams) updates itself while the student has it open.
+  @override
+  Widget build(BuildContext context) {
+    return AutoRefresh(
+      interval: const Duration(seconds: 30),
+      onRefresh: () async {
+        await ref
+            .read(courseDetailProvider(courseId).notifier)
+            .refreshSilently();
+        // Exams only exist for owned courses; re-fetch them with the course.
+        if (ref.read(courseDetailProvider(courseId)).course?.hasAccess ??
+            false) {
+          ref.invalidate(courseExamsProvider(courseId));
+        }
+      },
+      child: _buildPage(context),
     );
   }
 
-  Widget _buildBody(
-      BuildContext context, WidgetRef ref, CourseDetailState state) {
-    if (state.isLoading && state.course == null) {
-      return const Center(child: CircularProgressIndicator());
+  Widget _buildPage(BuildContext context) {
+    final state = ref.watch(courseDetailProvider(courseId));
+    final course = state.course;
+
+    // Before the course has loaded there is no hero to hold a back button, so
+    // show a plain app bar with loading / error content.
+    if (course == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: _buildPlaceholder(ref, state),
+      );
     }
 
-    if (state.loadError != null && state.course == null) {
+    final top = MediaQuery.paddingOf(context).top;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          RefreshIndicator(
+            // Pull-to-refresh sits below the hero's status-bar padding.
+            edgeOffset: top,
+            onRefresh: () =>
+                ref.read(courseDetailProvider(courseId).notifier).refresh(),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CourseHero(course: course),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                    child: _buildContent(context, ref, state, course),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Once the hero has scrolled away, a solid strip sits behind the
+          // clock and battery icons so page content never shows through them.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _scrolled ? 1 : 0,
+                duration: const Duration(milliseconds: 150),
+                child: ColoredBox(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                ),
+              ),
+            ),
+          ),
+          // Back button, pinned so it is reachable at any scroll position.
+          Positioned(
+            left: 12,
+            top: top + 8,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.pop(),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0x73000000),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(44, 44),
+              ),
+              icon: const Icon(Icons.arrow_back_rounded, size: 22),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar:
+          course.hasAccess ? null : _BuyBar(courseId: courseId, state: state),
+    );
+  }
+
+  /// Loading spinner or the error message with a retry.
+  Widget _buildPlaceholder(WidgetRef ref, CourseDetailState state) {
+    if (state.loadError != null) {
       return AppInlineMessage(
         message: state.loadError!,
         icon: Icons.error_outline_rounded,
@@ -56,249 +184,170 @@ class CourseDetailScreen extends ConsumerWidget {
             ref.read(courseDetailProvider(courseId).notifier).fetch(),
       );
     }
-
-    final course = state.course!;
-    return RefreshIndicator(
-      onRefresh: () =>
-          ref.read(courseDetailProvider(courseId).notifier).refresh(),
-      child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildThumbnail(context, course),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (course.category != null)
-                    _buildCategoryChip(context, course),
-                  const SizedBox(height: 8),
-                  Text(course.title,
-                      style: Theme.of(context).textTheme.headlineSmall),
-                  if (course.instructorName.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text('by ${course.instructorName}',
-                        style: Theme.of(context).textTheme.bodyMedium),
-                  ],
-                  const SizedBox(height: 8),
-                  RatingStars(
-                      rating: course.averageRating,
-                      reviewCount: course.ratingCount),
-                  if (course.hasAccess)
-                    _RatingPicker(courseId: courseId, state: state),
-                  const Divider(height: 32),
-                  if (course.description.isNotEmpty) ...[
-                    Text(course.description,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(height: 1.6)),
-                    const SizedBox(height: 16),
-                  ],
-                  if (course.hasAccess) _buildProgress(context, course),
-                  if (course.courseCompleted == true) ...[
-                    const SizedBox(height: 16),
-                    const CertificateCard(),
-                  ],
-                  const SizedBox(height: 24),
-                  _SectionHeader(title: 'Modules (${course.modules.length})'),
-                  if (state.moduleError != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Text(state.moduleError!,
-                          style: TextStyle(
-                              color: Theme.of(context).colorScheme.error)),
-                    ),
-                  for (final module in course.modules)
-                    ModuleSection(
-                      module: module,
-                      courseId: courseId,
-                      showConsumeHint: course.hasAccess &&
-                          !module.isCompleted &&
-                          !module.allContentConsumed(state.consumedContentIds),
-                      onMarkComplete: !course.hasAccess ||
-                              state.completingModuleIds.contains(module.id) ||
-                              !module
-                                  .allContentConsumed(state.consumedContentIds)
-                          ? null
-                          : () => ref
-                              .read(courseDetailProvider(courseId).notifier)
-                              .completeModule(module.id),
-                    ),
-                  if (course.hasAccess) ...[
-                    const SizedBox(height: 16),
-                    const _SectionHeader(title: 'Exam'),
-                    _ExamSection(courseId: courseId),
-                  ],
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return const Center(child: CircularProgressIndicator());
   }
 
-  Widget _buildThumbnail(BuildContext context, Course course) {
+  /// Everything under the hero, in order.
+  Widget _buildContent(
+    BuildContext context,
+    WidgetRef ref,
+    CourseDetailState state,
+    Course course,
+  ) {
     final theme = Theme.of(context);
-    final thumbnailUrl = course.thumbnailUrl;
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: thumbnailUrl == null
-          ? Container(
-              color: theme.colorScheme.surfaceContainerHigh,
-              child: Icon(Icons.broken_image,
-                  size: 48, color: theme.colorScheme.onSurfaceVariant),
-            )
-          : Image.network(
-              thumbnailUrl,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Container(
-                color: theme.colorScheme.surfaceContainerHigh,
-                child: Icon(Icons.broken_image,
-                    size: 48, color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-    );
-  }
+    final colors = theme.colorScheme;
 
-  Widget _buildCategoryChip(BuildContext context, Course course) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(4.0),
-      ),
-      child: Text(
-        course.category!.name,
-        style: theme.textTheme.labelSmall
-            ?.copyWith(color: theme.colorScheme.primary),
-      ),
-    );
-  }
-
-  Widget _buildProgress(BuildContext context, Course course) {
-    final progress = course.courseProgressPercent ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(value: progress / 100, minHeight: 8),
-        ),
-        const SizedBox(height: 4),
-        Text('${progress.toStringAsFixed(0)}% complete',
-            style: Theme.of(context).textTheme.bodySmall),
+        // Title block
+        if (course.category != null) ...[
+          _CategoryChip(name: course.category!.name),
+          const SizedBox(height: 10),
+        ],
+        Text(course.title, style: theme.textTheme.headlineMedium),
+        if (course.isPremium) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: 56,
+            height: 3,
+            decoration: BoxDecoration(
+              color: colors.tertiary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ],
+        if (course.instructorName.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _InstructorRow(name: course.instructorName),
+        ],
+        const SizedBox(height: 16),
+        CourseStatTiles(course: course),
+        const SizedBox(height: 16),
+
+        // Owners: progress + rating
+        if (course.hasAccess) ...[
+          CourseProgressCard(course: course),
+          const SizedBox(height: 12),
+          CourseRatingCard(courseId: courseId),
+          if (course.courseCompleted == true) ...[
+            const SizedBox(height: 12),
+            const CertificateCard(),
+          ],
+          const SizedBox(height: 12),
+        ],
+
+        // Everyone: what students think
+        CourseRatingSummary(course: course),
+
+        // About
+        if (course.description.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const _SectionHeader(title: 'About this course'),
+          Text(
+            course.description,
+            style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
+          ),
+        ],
+
+        // Curriculum
+        const SizedBox(height: 20),
+        const _SectionHeader(title: 'Curriculum'),
+        if (state.moduleError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8.0),
+            child:
+                Text(state.moduleError!, style: TextStyle(color: colors.error)),
+          ),
+        for (var i = 0; i < course.modules.length; i++)
+          ModuleSection(
+            module: course.modules[i],
+            courseId: courseId,
+            hasAccess: course.hasAccess,
+            number: i + 1,
+            showConsumeHint: course.hasAccess &&
+                !course.modules[i].isCompleted &&
+                !course.modules[i].allContentConsumed(state.consumedContentIds),
+            onMarkComplete: !course.hasAccess ||
+                    state.completingModuleIds.contains(course.modules[i].id) ||
+                    !course.modules[i]
+                        .allContentConsumed(state.consumedContentIds)
+                ? null
+                : () => ref
+                    .read(courseDetailProvider(courseId).notifier)
+                    .completeModule(course.modules[i].id),
+          ),
+
+        // Exam
+        if (course.hasAccess) ...[
+          const SizedBox(height: 12),
+          const _SectionHeader(title: 'Exam'),
+          _ExamSection(courseId: courseId),
+        ],
       ],
     );
   }
 }
 
-/// Row of 5 tappable stars letting the user pick, then submit, their own
-/// rating (§5.15) — only rendered when [Course.hasAccess] is true. Tapping a
-/// star only updates the local [_selectedStars] preview (filled up to that
-/// value, blank/outline the rest) — nothing is sent until the submit button
-/// is pressed, so the user can see and change their pick first.
-class _RatingPicker extends ConsumerStatefulWidget {
-  final int courseId;
-  final CourseDetailState state;
+/// Small green pill with the course's category name.
+class _CategoryChip extends StatelessWidget {
+  final String name;
 
-  const _RatingPicker({required this.courseId, required this.state});
-
-  @override
-  ConsumerState<_RatingPicker> createState() => _RatingPickerState();
-}
-
-class _RatingPickerState extends ConsumerState<_RatingPicker> {
-  /// The star count the user has picked but not yet submitted (0 = none
-  /// picked yet).
-  int _selectedStars = 0;
-
-  Future<void> _submit() async {
-    await ref
-        .read(courseDetailProvider(widget.courseId).notifier)
-        .rate(_selectedStars);
-  }
+  const _CategoryChip({required this.name});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final state = widget.state;
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 8.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Rate this course: ', style: theme.textTheme.bodySmall),
-              ...List.generate(5, (index) {
-                final starValue = index + 1;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                  child: IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 24,
-                      minHeight: 24,
-                      maxWidth: 24,
-                      maxHeight: 24,
-                    ),
-                    style: const ButtonStyle(
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: Icon(
-                      starValue <= _selectedStars
-                          ? Icons.star_rounded
-                          : Icons.star_border_rounded,
-                      size: 20,
-                      color: Colors.amber,
-                    ),
-                    onPressed: state.isRating
-                        ? null
-                        : () => setState(() => _selectedStars = starValue),
-                  ),
-                );
-              }),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: 'Submit rating',
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 26,
-                  minHeight: 26,
-                  maxWidth: 26,
-                  maxHeight: 26,
-                ),
-                style: const ButtonStyle(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                icon: state.isRating
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2.0),
-                      )
-                    : const Icon(Icons.check_circle_rounded, size: 22),
-                color: theme.colorScheme.primary,
-                onPressed:
-                    state.isRating || _selectedStars == 0 ? null : _submit,
-              ),
-            ],
-          ),
-          if (state.ratingError != null)
-            Text(state.ratingError!,
-                style: TextStyle(color: theme.colorScheme.error)),
-        ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer,
+        borderRadius: BorderRadius.circular(6),
       ),
+      child: Text(
+        name,
+        style: theme.textTheme.labelSmall
+            ?.copyWith(color: theme.colorScheme.primary),
+      ),
+    );
+  }
+}
+
+/// A small round initial plus "by <instructor>".
+class _InstructorRow extends StatelessWidget {
+  final String name;
+
+  const _InstructorRow({required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            name.characters.first.toUpperCase(),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text('by $name', style: theme.textTheme.bodyMedium),
+        ),
+      ],
     );
   }
 }
@@ -336,61 +385,93 @@ class _ExamSection extends ConsumerWidget {
   }
 }
 
-/// The bottom bar action for a course the user doesn't have access to yet —
-/// "Enroll — Free" for a free course (§5.21), or "Buy Course — ₹X" for a
-/// priced one (real Razorpay checkout, §5.22–5.23).
-class _BuyButton extends ConsumerWidget {
+/// The bottom bar for a course the user doesn't own yet: the price on the
+/// left and "Buy Course" (real Razorpay checkout, §5.22–5.23) or "Enroll —
+/// Free" (§5.21) on the right. Premium courses show a gold price and button.
+class _BuyBar extends ConsumerWidget {
   final int courseId;
   final CourseDetailState state;
 
-  const _BuyButton({required this.courseId, required this.state});
+  const _BuyBar({required this.courseId, required this.state});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final course = state.course!;
     final notifier = ref.read(courseDetailProvider(courseId).notifier);
+    final gold = course.isPremium;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (state.purchaseError != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Text(state.purchaseError!,
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error)),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        border: Border(top: BorderSide(color: colors.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (state.purchaseError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Text(state.purchaseError!,
+                      style: TextStyle(color: colors.error)),
+                ),
+              Row(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Price', style: theme.textTheme.bodySmall),
+                      Text(
+                        course.isFree ? 'Free' : formatRupees(course.price),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontFamily: 'JetBrainsMono',
+                          fontWeight: FontWeight.w500,
+                          color: gold ? colors.tertiary : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: gold ? colors.tertiary : null,
+                        foregroundColor: gold ? colors.onTertiary : null,
+                      ),
+                      onPressed: state.isPurchasing
+                          ? null
+                          : () => course.isFree
+                              ? notifier.enroll()
+                              : notifier.purchase(),
+                      child: state.isPurchasing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              course.isFree ? 'Enroll — Free' : 'Buy Course'),
+                    ),
+                  ),
+                ],
               ),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: state.isPurchasing
-                    ? null
-                    : () =>
-                        course.isFree ? notifier.enroll() : notifier.purchase(),
-                child: state.isPurchasing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(course.isFree
-                        ? 'Enroll — Free'
-                        : 'Buy Course — ₹${course.price.toStringAsFixed(0)}'),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Bold section label used between the description, modules, and exam
-/// sections on the detail screen.
+/// Bold section label used between the about, curriculum and exam sections.
 class _SectionHeader extends StatelessWidget {
   final String title;
 
@@ -399,8 +480,8 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+      padding: const EdgeInsets.only(bottom: 10.0),
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 }

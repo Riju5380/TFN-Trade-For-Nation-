@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../../../core/otp/otp_provider_exception.dart';
 import '../../../core/otp/otp_provider_service.dart';
 import '../models/otp_purpose_model.dart';
@@ -11,6 +13,7 @@ import '../providers/auth_provider.dart';
 import '../providers/username_availability_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
+import '../widgets/terms_checkbox_row.dart';
 
 /// Signup screen for new user registration.
 ///
@@ -141,36 +144,34 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final usernameCheck = ref.watch(usernameAvailabilityProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sign Up'),
-      ),
+      // Back arrow only (Sign Up is pushed from Log In); the headline below
+      // carries the page title, as in the redesign.
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Create your TFN Account',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
               Text(
-                'Start paper trading risk-free with virtual money',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
-                ),
+                'Create your TFN Account',
+                style: theme.textTheme.headlineLarge?.copyWith(fontSize: 28),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 6),
+              Text(
+                kPaperTradingEnabled
+                    ? 'Start paper trading risk-free with virtual money'
+                    : 'Learn trading and join the community',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 24),
 
               // Phone Number with Country Code Picker
+              const AppFieldLabel('Phone number'),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -184,59 +185,41 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextField(
+                    child: AppTextField(
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: 'Phone Number',
-                        hintText: 'Enter 10-digit number',
-                        border: const OutlineInputBorder(),
-                        errorText: _fieldErrors['phone_number'],
-                      ),
+                      hintText: '10-digit number',
+                      errorText: _fieldErrors['phone_number'],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
 
-              // Email Field
-              TextField(
+              AppTextField(
+                label: 'Email address',
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'Email Address',
-                  hintText: 'name@example.com',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['email'],
-                ),
+                hintText: 'name@example.com',
+                errorText: _fieldErrors['email'],
               ),
               const SizedBox(height: 16),
 
-              // Full Name Field
-              TextField(
+              AppTextField(
+                label: 'Full name',
                 controller: _fullNameController,
                 keyboardType: TextInputType.name,
-                decoration: InputDecoration(
-                  labelText: 'Full Name',
-                  hintText: 'Enter your full name',
-                  prefixIcon: const Icon(Icons.badge_outlined),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['name'],
-                ),
+                hintText: 'Enter your full name',
+                errorText: _fieldErrors['name'],
               ),
               const SizedBox(height: 16),
 
               // Username Field — checked live against GET /check-username.
-              TextField(
+              AppTextField(
+                label: 'Username',
                 controller: _usernameController,
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  hintText: 'Choose unique username',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['username'],
-                ),
+                hintText: 'Choose unique username',
+                errorText: _fieldErrors['username'],
                 onChanged: (value) => ref
                     .read(usernameAvailabilityProvider.notifier)
                     .onUsernameChanged(value),
@@ -259,13 +242,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 labelText: 'Password',
                 hintText: 'Create a password (min 8 characters)',
               ),
-              const SizedBox(height: 4),
               if (_fieldErrors['password'] != null)
-                Text(
-                  _fieldErrors['password']!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    _fieldErrors['password']!,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.error),
+                  ),
                 ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
               // Confirm Password Field
               PasswordField(
@@ -276,27 +262,20 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               const SizedBox(height: 16),
 
               // Terms & Conditions checkbox — required by POST /register.
-              Row(
-                children: [
-                  Checkbox(
-                    value: _termsAccepted,
-                    onChanged: (value) =>
-                        setState(() => _termsAccepted = value ?? false),
-                  ),
-                  const Expanded(
-                      child: Text('I agree to the Terms & Conditions')),
-                ],
+              TermsCheckboxRow(
+                value: _termsAccepted,
+                onChanged: (value) => setState(() => _termsAccepted = value),
               ),
 
               if (_formError != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
                   child: Text(
                     _formError!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               const SizedBox(height: 8),
@@ -305,25 +284,18 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _onSignUpPressed,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size.fromHeight(52),
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
                       )
-                    : const Text(
-                        'Sign Up',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                    : const Text('Sign Up'),
               ),
               const SizedBox(height: 20),
 
@@ -338,7 +310,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       'Log in',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                   ),
@@ -374,24 +346,28 @@ class _UsernameAvailabilityHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final base = theme.textTheme.bodySmall;
+
     switch (state.status) {
       case UsernameAvailability.idle:
         return const SizedBox.shrink();
       case UsernameAvailability.checking:
-        return const Text('Checking availability…',
-            style: TextStyle(fontSize: 12, color: Colors.grey));
+        return Text('Checking availability…', style: base);
       case UsernameAvailability.available:
-        return const Text('✓ Username available',
-            style: TextStyle(fontSize: 12, color: Colors.green));
+        return Text('✓ Username available',
+            style: base?.copyWith(
+                color: colors.primary, fontWeight: FontWeight.w600));
       case UsernameAvailability.error:
-        return const Text("Couldn't check availability",
-            style: TextStyle(fontSize: 12, color: Colors.grey));
+        return Text("Couldn't check availability", style: base);
       case UsernameAvailability.taken:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('✗ Username taken',
-                style: TextStyle(fontSize: 12, color: Colors.red)),
+            Text('✗ Username taken',
+                style: base?.copyWith(
+                    color: colors.error, fontWeight: FontWeight.w600)),
             if (state.suggestions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6.0),

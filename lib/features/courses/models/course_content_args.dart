@@ -36,6 +36,10 @@ class CourseContentArgs {
   /// module's "mark complete" checkbox/button.
   final int? contentId;
 
+  /// Where to start playing, overriding the saved resume point. Used when
+  /// jumping to a note from My Notes. `null` = resume as usual.
+  final Duration? startAt;
+
   /// Constructs [CourseContentArgs].
   const CourseContentArgs({
     required this.url,
@@ -45,5 +49,6 @@ class CourseContentArgs {
     this.courseId,
     this.moduleId,
     this.contentId,
+    this.startAt,
   });
 }

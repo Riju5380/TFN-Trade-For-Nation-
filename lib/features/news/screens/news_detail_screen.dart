@@ -8,9 +8,10 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/widgets/app_banner.dart';
 import '../models/news_model.dart';
 import '../providers/news_filter_provider.dart';
+import '../utils/news_format.dart';
 
 /// Detail screen displaying full content for a selected [News] article, with
 /// a left/right swipe to move to the next/previous article in the list the
@@ -38,7 +39,7 @@ class NewsDetailScreen extends ConsumerStatefulWidget {
 class _NewsDetailScreenState extends ConsumerState<NewsDetailScreen> {
   late final PageController _pageController;
 
-  /// Tracks which article is currently visible, so the top bar's title row
+  /// Tracks which article is currently visible, so the "3 / 12" pager
   /// updates as the user swipes — starts at the tapped article's own index.
   late int _currentIndex;
 
@@ -61,33 +62,125 @@ class _NewsDetailScreenState extends ConsumerState<NewsDetailScreen> {
     super.dispose();
   }
 
+  /// Slides to the page [delta] away (-1 previous, +1 next).
+  void _go(int delta) {
+    _pageController.animateToPage(
+      _currentIndex + delta,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final articles = ref.watch(filteredNewsProvider);
-    final currentTitle = articles.isEmpty || _currentIndex >= articles.length
-        ? widget.news.title
-        : articles[_currentIndex].title;
 
     return Scaffold(
-      appBar: TfnAppBar(pageTitle: currentTitle),
       // A near-empty list would only happen if the underlying feed cleared
       // out from under this screen — fall back to just the tapped article
       // rather than showing a blank swipe view.
       body: articles.isEmpty
           ? _NewsDetailBody(news: widget.news)
-          : PageView.builder(
-              controller: _pageController,
-              itemCount: articles.length,
-              onPageChanged: (index) => setState(() => _currentIndex = index),
-              itemBuilder: (context, index) =>
-                  _NewsDetailBody(news: articles[index]),
+          : Stack(
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  itemCount: articles.length,
+                  onPageChanged: (index) =>
+                      setState(() => _currentIndex = index),
+                  itemBuilder: (context, index) =>
+                      _NewsDetailBody(news: articles[index]),
+                ),
+                if (articles.length > 1)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 24 + MediaQuery.paddingOf(context).bottom,
+                    child: Center(
+                      child: _PagerPill(
+                        position: _currentIndex + 1,
+                        total: articles.length,
+                        onPrevious: _currentIndex > 0 ? () => _go(-1) : null,
+                        onNext: _currentIndex < articles.length - 1
+                            ? () => _go(1)
+                            : null,
+                      ),
+                    ),
+                  ),
+              ],
             ),
     );
   }
 }
 
-/// The scrollable content for one article: image (if present), category
-/// badge (if present), title, published date, and full body text.
+/// The small floating "‹ 3 / 12 ›" control that makes it obvious you can move
+/// between stories (swiping still works too).
+class _PagerPill extends StatelessWidget {
+  final int position;
+  final int total;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
+
+  const _PagerPill({
+    required this.position,
+    required this.total,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? colors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Previous story',
+            onPressed: onPrevious,
+            icon: const Icon(Icons.chevron_left_rounded),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(
+              '$position / $total',
+              style: TextStyle(
+                fontFamily: 'JetBrainsMono',
+                fontSize: 13,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Next story',
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_right_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The scrollable content for one article: a collapsing picture (or the
+/// default TFN banner) with a round back button, then category, headline,
+/// date and reading time, and the full text.
 class _NewsDetailBody extends StatelessWidget {
   final News news;
 
@@ -95,106 +188,147 @@ class _NewsDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final primaryColor = colorScheme.primary;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final category = news.category;
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (news.imageUrl != null) _buildImage(context),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (news.category != null) ...[
-                  _buildCategoryBadge(context, primaryColor),
-                  const SizedBox(height: 8.0),
-                ],
-                Text(
-                  news.title,
-                  style: const TextStyle(
-                    fontSize: 20.0,
-                    fontWeight: FontWeight.bold,
-                    height: 1.3,
+    return CustomScrollView(
+      slivers: [
+        SliverAppBar(
+          pinned: true,
+          automaticallyImplyLeading: false,
+          expandedHeight: 260,
+          leadingWidth: 64,
+          backgroundColor: theme.scaffoldBackgroundColor,
+          surfaceTintColor: Colors.transparent,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Center(
+              child: Tooltip(
+                message: 'Back',
+                child: Material(
+                  color: Colors.black45,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(Icons.arrow_back_rounded,
+                          color: Colors.white, size: 22),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 10.0),
-                Row(
-                  children: [
-                    Icon(Icons.access_time,
-                        size: 14.0, color: Colors.grey[600]),
-                    const SizedBox(width: 4.0),
-                    Text(
-                      _formatDate(news.publishedAt),
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        color: Colors.grey[600],
-                      ),
+              ),
+            ),
+          ),
+          flexibleSpace: FlexibleSpaceBar(
+            collapseMode: CollapseMode.pin,
+            background: Stack(
+              fit: StackFit.expand,
+              children: [
+                AppBannerImage(imageUrl: news.imageUrl),
+                // Keeps the back button readable on any picture.
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.center,
+                      colors: [Color(0x66000000), Color(0x00000000)],
                     ),
-                  ],
-                ),
-                const Divider(height: 24.0, thickness: 1.0),
-                Text(
-                  news.content,
-                  style: TextStyle(
-                    fontSize: 15.0,
-                    height: 1.6,
-                    color: colorScheme.onSurface,
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  /// Renders [News.imageUrl] — only called when it's non-null.
-  Widget _buildImage(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 16 / 9,
-      child: Image.network(
-        news.imageUrl!,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => Container(
-          color: Colors.grey[300],
-          child: const Center(
-            child: Icon(Icons.broken_image, size: 48, color: Colors.grey),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            // The bottom gap keeps the last lines clear of the pager pill.
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 110),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (category != null) ...[
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      category,
+                      style: TextStyle(
+                        fontFamily: 'JetBrainsMono',
+                        fontSize: 11,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                Text(
+                  news.title,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 25,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 6,
+                  children: [
+                    _MetaItem(
+                      icon: Icons.access_time,
+                      text: newsFullDate(news.publishedAt),
+                    ),
+                    _MetaItem(
+                      icon: Icons.menu_book_outlined,
+                      text: '${readMinutes(news)} min read',
+                    ),
+                  ],
+                ),
+                Divider(height: 36, color: colors.outlineVariant),
+                Text(
+                  news.content,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
+                    height: 1.7,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
+}
 
-  /// Builds a pill badge for [News.category] — only called when non-null.
-  Widget _buildCategoryBadge(BuildContext context, Color primaryColor) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3.0),
-      decoration: BoxDecoration(
-        color: primaryColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(4.0),
-      ),
-      child: Text(
-        news.category!,
-        style: TextStyle(
-          fontSize: 12.0,
-          fontWeight: FontWeight.bold,
-          color: primaryColor,
-        ),
-      ),
+/// An icon followed by a short muted line of text (date, reading time).
+class _MetaItem extends StatelessWidget {
+  final IconData icon;
+  final String text;
+
+  const _MetaItem({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: muted),
+        const SizedBox(width: 6),
+        Text(text, style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+      ],
     );
-  }
-
-  /// Formats [publishedAt] into a readable date/time string, falling back
-  /// to "Date unavailable" for the documented `null` edge case rather than
-  /// crashing a date parser.
-  String _formatDate(DateTime? publishedAt) {
-    if (publishedAt == null) return 'Date unavailable';
-    return '${publishedAt.day}/${publishedAt.month}/${publishedAt.year} at '
-        '${publishedAt.hour.toString().padLeft(2, '0')}:'
-        '${publishedAt.minute.toString().padLeft(2, '0')}';
   }
 }

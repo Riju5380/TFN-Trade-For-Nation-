@@ -180,6 +180,41 @@ class CoursesFeedNotifier extends StateNotifier<CoursesFeedState> {
     }
   }
 
+  /// Background refresh used by auto-refresh: re-fetches page 1 without a
+  /// spinner or error, and keeps the current list if it fails.
+  ///
+  /// Skipped once the user has scrolled into later pages (replacing the list
+  /// with page 1 would yank them back to the top) or while another load runs.
+  Future<void> refreshSilently() async {
+    final token = _ref.read(authProvider).token;
+    if (token == null) return;
+    if (state.isLoading || state.isLoadingMore || state.currentPage > 1) return;
+    try {
+      final page = await _repository.fetchCourses(
+        categoryId: state.selectedCategoryId,
+        q: state.searchQuery,
+        page: 1,
+        token: token,
+      );
+      if (!mounted) return;
+      // Ignore the result if the user changed filter/search meanwhile.
+      if (state.isLoading || state.isLoadingMore || state.currentPage > 1) {
+        return;
+      }
+      state = state.copyWith(
+        courses: page.courses,
+        currentPage: page.currentPage,
+        hasNextPage: page.hasNextPage,
+      );
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await _ref.read(authProvider.notifier).logout();
+      }
+    } catch (_) {
+      // Ignored: keep showing the last good data.
+    }
+  }
+
   /// Shared implementation for [loadInitial]/[refresh]/[selectCategory]/
   /// [setSearchQuery] — all fetch page 1 and replace the current list.
   Future<void> _fetchFirstPage({required bool showLoading}) async {

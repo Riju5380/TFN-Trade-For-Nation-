@@ -28,10 +28,10 @@ class CourseCategoryChips extends ConsumerWidget {
       data: (categories) {
         if (categories.isEmpty) return const SizedBox.shrink();
         return SizedBox(
-          height: 28.0,
+          height: 34.0,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
             children: [
               Padding(
                 padding: const EdgeInsets.only(right: 8.0),
@@ -58,15 +58,13 @@ class CourseCategoryChips extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const SizedBox(height: 28.0),
+      loading: () => const SizedBox(height: 34.0),
       error: (_, __) => const SizedBox.shrink(),
     );
   }
 }
 
-/// Compact category filter chip — slimmer than the default [FilterChip]
-/// chrome (tighter padding, shrink-wrapped tap target) so the filter row
-/// takes less vertical space above the course list.
+/// One category pill: filled green-tint when selected, outlined otherwise.
 class _CompactFilterChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -81,25 +79,36 @@ class _CompactFilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FilterChip(
-      label: Text(label),
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      button: true,
       selected: selected,
-      onSelected: (_) => onSelected(),
-      selectedColor: theme.colorScheme.primaryContainer,
-      checkmarkColor: theme.colorScheme.primary,
-      // `primaryContainer` itself is a saturated, mid-dark green in light
-      // mode and a bright, light-ish green in dark mode — the opposite of
-      // what `onSurface` assumes. `onPrimaryContainer` is the token
-      // actually designed as this fill's contrasting pair, giving light
-      // text in light mode (against the darker fill) and dark text in
-      // dark mode (against the brighter fill) once selected.
-      labelStyle: selected
-          ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
-          : null,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+      child: Material(
+        color: selected ? colors.primaryContainer : Colors.transparent,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? Colors.transparent : colors.outlineVariant,
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onSelected,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Center(
+              child: Text(
+                label,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: selected
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

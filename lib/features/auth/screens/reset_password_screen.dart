@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/widgets/app_icon_badge.dart';
 import '../models/reset_password_args_model.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/password_field.dart';
+import '../widgets/password_strength_meter.dart';
 
 /// Screen allowing users to define a new password following OTP entry.
 ///
@@ -76,13 +78,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             passwordConfirmation: confirmPassword,
           );
       if (!mounted) return;
-      context.go('/login');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password reset successful. Please log in.'),
-          duration: Duration(seconds: 3),
-        ),
-      );
+      // Finish on the confirmation screen (it links back to Log In).
+      context.go('/password-updated');
     } on ApiException catch (e) {
       setState(() {
         _errorMessage = e.message;
@@ -94,32 +91,33 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Set New Password'),
-      ),
+      // Back arrow only; the headline below is the page title.
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: AppIconBadge(icon: Icons.key_outlined),
+              ),
+              const SizedBox(height: 20),
+              Text(
                 'Create New Password',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineLarge?.copyWith(fontSize: 28),
               ),
               const SizedBox(height: 8),
               Text(
                 'Your new password must be different from previously used passwords.',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
-                ),
+                style: theme.textTheme.bodySmall,
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
 
               // New Password Field
               PasswordField(
@@ -131,6 +129,15 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     setState(() => _errorMessage = null);
                   }
                 },
+              ),
+              const SizedBox(height: 12),
+
+              // Live strength feedback; rebuilds as the user types.
+              ListenableBuilder(
+                listenable: _newPasswordController,
+                builder: (context, _) => PasswordStrengthMeter(
+                  password: _newPasswordController.text,
+                ),
               ),
               const SizedBox(height: 16),
 
@@ -154,16 +161,15 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.error_outline,
-                          color: Colors.red, size: 18),
+                      Icon(Icons.error_outline, color: colors.error, size: 18),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(
-                              color: Colors.red,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.error,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -176,25 +182,18 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _onResetPasswordPressed,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size.fromHeight(52),
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: colors.onPrimary,
+                        ),
                       )
-                    : const Text(
-                        'Reset Password',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                    : const Text('Reset Password'),
               ),
             ],
           ),

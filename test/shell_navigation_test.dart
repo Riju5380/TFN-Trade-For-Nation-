@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/config/feature_flags.dart';
 import 'package:tfn/core/storage/haptics_storage.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
@@ -13,7 +15,7 @@ import 'helpers/fake_live_calls.dart';
 ///
 /// Verifies tab switching across Home, Community Chat, Market, Courses, and
 /// News tabs, per-tab top bar icon configuration (Live Calls shortcut +
-/// Wallet only on Market, Notification everywhere else, Profile everywhere),
+/// Wallet only on Market, Support everywhere else, Profile everywhere),
 /// and navigation to the Live Calls, Wallet, and Profile screens.
 void main() {
   testWidgets('Shell navigation tab switching and top bar routing test',
@@ -33,72 +35,76 @@ void main() {
     await tester.pumpAndSettle();
 
     // 1. Verify initial tab is Home Screen, with Notification (not Wallet) in the top bar.
-    // Greeting varies with time of day, so match any of the 4 possible
-    // greetings; the name comes from the logged-in fake user (helpers/fake_auth.dart).
+    // The greeting varies with time of day, so match any of the 4 possible
+    // greetings; it and the first name (from the logged-in fake user in
+    // helpers/fake_auth.dart) are separate Text widgets on the Home screen.
     expect(
-      find.textContaining(RegExp(
-          r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$')),
+      find.textContaining(RegExp(r'^Good (morning|afternoon|evening|night)$')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.text('Priya'), findsOneWidget);
+    expect(find.byTooltip('Support'), findsOneWidget);
     expect(find.byTooltip('Wallet'), findsNothing);
 
     // 2. Tap Chat tab destination (bottom nav label is short "Chat"; the tab
     //    itself is the global Community Chat feed).
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Chat'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Notifications'), findsOneWidget);
+    expect(find.byTooltip('Support'), findsOneWidget);
     expect(find.byTooltip('Wallet'), findsNothing);
 
-    // 3. Tap Market tab destination — defaults to the Watchlist sub-tab,
-    //    and swaps the Notification icon for Wallet in the top bar.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    expect(find.text('NIFTY24DECFUT'), findsOneWidget);
-    expect(find.byTooltip('Live Calls'), findsOneWidget);
-    expect(find.byTooltip('Wallet'), findsOneWidget);
-    expect(find.byTooltip('Notifications'), findsNothing);
+    if (kPaperTradingEnabled) {
+      // 3. Tap Market tab destination — defaults to the Watchlist sub-tab,
+      //    and swaps the Notification icon for Wallet in the top bar.
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Market'));
+      await tester.pumpAndSettle();
+      expect(find.text('NIFTY24DECFUT'), findsOneWidget);
+      expect(find.byTooltip('Live Calls'), findsOneWidget);
+      expect(find.byTooltip('Wallet'), findsOneWidget);
+      expect(find.byTooltip('Support'), findsNothing);
 
-    // 3b. Tap the Live Calls shortcut — Market-only, immediately left of
-    //     Wallet — and confirm it opens the real Live Calls screen.
-    await tester.tap(find.byTooltip('Live Calls'));
-    await tester.pumpAndSettle();
-    expect(find.text('Live Calls'), findsOneWidget); // AppBar title
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+      // 3b. Tap the Live Calls shortcut — Market-only, immediately left of
+      //     Wallet — and confirm it opens the real Live Calls screen.
+      await tester.tap(find.byTooltip('Live Calls'));
+      await tester.pumpAndSettle();
+      expect(find.text('Live Calls'), findsOneWidget); // AppBar title
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
 
     // 4. Tap Courses tab destination — now the real Explore/Purchased sub-tabs.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
     await tester.pumpAndSettle();
-    expect(find.text('Explore Courses'), findsOneWidget);
+    expect(find.text('Search courses'), findsOneWidget);
 
     // 5. Tap News tab destination — the feed itself is now real, fetched
     //    data (no dummy headline to assert on), so check the screen's
     //    static search bar instead, same way Market's checks lean on a
     //    static element rather than fetched data where one exists.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Search loaded articles by title or content...'),
-      findsOneWidget,
-    );
+    expect(find.text('Search news'), findsOneWidget);
 
-    // 6. Wallet is Market-only now — switch back to Market before reaching it.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Wallet'));
-    await tester.pumpAndSettle();
-    expect(find.text('Wallet Screen'), findsOneWidget);
+    if (kPaperTradingEnabled) {
+      // 6. Wallet is Market-only now — switch back to Market before reaching it.
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Market'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Wallet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wallet Screen'), findsOneWidget);
 
-    // Go back from Wallet screen to shell via AppBar back button
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+      // Go back from Wallet screen to shell via AppBar back button
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
 
     // 7. Profile is present on every tab, including Market.
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Priya Singh'), findsOneWidget);
-    expect(find.text('Log Out'), findsOneWidget);
+    // Log out sits below the fold on a phone-sized screen, so it only needs
+    // to exist in the tree here, not be on screen.
+    expect(find.text('Log out', skipOffstage: false), findsOneWidget);
   });
 
   /// Records every `HapticFeedback.vibrate` call made through
@@ -124,8 +130,7 @@ void main() {
     return calls;
   }
 
-  testWidgets(
-      'Tab switches play a light haptic on the default System setting',
+  testWidgets('Tab switches play a light haptic on the default System setting',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -141,14 +146,15 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
       await tester.pumpAndSettle();
     });
 
     expect(calls, contains('HapticFeedbackType.selectionClick'));
   });
 
-  testWidgets('Tab switches also play a light haptic on the explicit On setting',
+  testWidgets(
+      'Tab switches also play a light haptic on the explicit On setting',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -165,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
       await tester.pumpAndSettle();
     });
 
@@ -189,7 +195,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
       await tester.pumpAndSettle();
     });
 

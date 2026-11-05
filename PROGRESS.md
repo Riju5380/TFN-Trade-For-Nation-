@@ -49,6 +49,581 @@ respective backend contracts arrived.
 > that have since been merged or renamed. They are left as written because
 > they are historical records. See the "Docs cleanup" entry for the mapping.
 
+### [Test suite back to green] — 2026-11-05
+
+The 7 failing tests were all stale against deliberate app changes, not app bugs. Only test files changed (no `lib/` edits):
+
+- **Paper Trading is off** (`kPaperTradingEnabled = false`): `market_ui_test.dart` is skipped while the flag is off (it returns by itself when the flag flips); the chat access-denied test now asserts the "Paper Trading" button is absent when off; `shell_navigation_test.dart` guards its Market/Wallet steps behind the flag, and its 3 haptic tests tap the Courses tab instead of Market.
+- **Redesigned screens**: Home greeting and first name are separate `Text`s; Courses shows "Search courses"; News shows "Search news"; Profile's button is "Log out" (below the fold, so checked with `skipOffstage: false`).
+- **Forgot password is phone-only** (email OTP temporarily disabled): the email-flow test in `auth_ui_test.dart` is skipped until email reset returns.
+- Result: `flutter test` → 227 passed, 2 skipped, 0 failed. `flutter analyze`: 2 existing deprecation infos in `exam_question_tile.dart` (RadioGroup), untouched.
+
+### [Home simplified: courses lead, streak is compact] — 2026-11-04
+
+The ring + seven bars + long streak message was too much, and the app earns from selling courses, so Home was reordered and slimmed (mockup first, then built):
+
+- Order is now: greeting (+ streak pill) → slim **Continue learning** card (`continue_learning_card.dart`; only for students with a last lesson or a purchased course) → **Courses for you** (`home_courses_for_you.dart`; a sideways row of un-bought courses with banner, category, rating, price, gold frame for premium; "See all" opens Courses) → compact **streak + weekly goal** card (`week_streak_card.dart`: flame, "N day streak", "35 min to reach your 3h goal", a thin progress bar, a live "6h 12m left today" chip while the streak needs today's study; tap to change the goal) → quick actions → latest news.
+- Removed the ring, day bars and big streak message (`week_hero_card.dart` deleted). Goal storage, streak rule and countdown logic are unchanged.
+- Study time now also counts **documents**: `StudyTimeTicker` (`courses/utils/study_time_ticker.dart`) adds 5 s every 5 s while a lesson document is open and loaded and the app is in front (nothing in the background); the document viewer starts it in `initState` and stops/saves it in `dispose`. Video still counts its own playing time. So reading counts toward the streak (1 min/day) and the weekly goal. The weekly goal can now go up to **10 hours** (choices 1h, 2h, 3h, 5h, 7h, 10h). The "How your streak works" text mentions documents. The viewer wiring itself is not covered by a widget test (it needs a real PDF); the ticker is.
+- Streak card: the chosen weekly goal is now always shown ("Goal 3h ✎", tap to change) with "1h 20m this week" under the bar; tapping the flame (or the streak pill by the greeting) opens a short "How your streak works" sheet (a study day = 1+ minute of lesson video playing; it grows daily, stays safe until midnight, resets after a missed day; the weekly bar runs Mon-Sun; all saved on the phone only).
+- Quick actions now each have their own colour family from the logo rim (saffron Live calls, green Community, blue My notes, gold Certificates) instead of one shared look (`HomeActionTone`).
+- On-device fix: the course cards were taller than their content (shortened the row to 226) and three quick-action hints were cut off with "…" (now "Expert calls", "Join the chat", "Earned so far").
+- Tests: `home_ui_test.dart` updated (courses row, order, streak states, goal change). Full suite: 8 known failures.
+
+### [Home redesigned: weekly goal ring, streak countdown, new quick actions] — 2026-11-04
+
+Mockups first in Claude Design, then built.
+
+- **Hero card** (`week_hero_card.dart`): a ring of this calendar week's study time against a weekly goal (default 3h, picked from 1h/2h/3h/5h via the pencil; kept on the phone — `weekly_goal_provider.dart`), seven day bars (Mon-Sun), a streak message and the lesson to continue. A streak that still needs today's study shows a live "time left before it resets" countdown (saffron); studying today turns it green; reaching the goal turns the ring gold. Streak pill beside the greeting.
+- **Quick actions** (`home_quick_actions.dart`): 2x2 cards — Live calls (highlighted, NEW tag on a realtime call), Community, My notes, Certificates — with three new own icons (`liveCalls`, `notes`, `certificate`).
+- **Latest news** (`home_latest_news.dart`): the 3 newest stories as the same rows as the News tab. Faint TFN brand mark kept at the bottom.
+- Removed: the old tile grid (`QuickActionBlock`), `LearningDashboard`, the rotating subtitles, the greeting fade, and the paper-trading banner/IPO tiles (that feature is off for this release; re-add on Home if it returns).
+- Fixed along the way: the icon path parser mis-read arcs whose flags are glued to the next number (`01-.5.5`); rewritten as a scanner, with a test.
+- Tests: `home_ui_test.dart` rewritten (greeting, quick actions, NEW tag, streak states, goal change); auth tests' Home matcher updated. Full suite: 8 known failures (paper trading + forgot-password).
+
+### [News: top story no longer a big card] — 2026-11-04
+
+The large "featured" card made the first story look like an advert (its picture often carries marketing text). Removed `NewsFeaturedCard`: every story, including the latest, is now the same compact row (category + age, three-line headline, small picture).
+
+Follow-up: a row whose headline is shorter than 3 lines (e.g. "Tata Stock Fall") left an empty gap beside its picture, so it looked different from the others. The rest of the 3 lines is now filled with the start of the article text (measured with a `TextPainter`), so every row looks alike.
+
+### [Profile redesigned + Change password + Privacy policy + new Terms look] — 2026-11-04
+
+Mockups first in Claude Design, then built.
+
+- **Profile** (`profile_screen.dart`): identity card (initials, name, @username, "Phone verified" badge), Courses/Certificates/Notes counts, "My learning" shortcuts (My notes, Certifications, Live calls), read-only Account details, a Password row, Appearance + Haptics, Help and legal (Support, Terms, Privacy), Log out (now asks first) and a "Delete my account" link that opens a new support ticket (no delete endpoint exists).
+- **Change password** (`/change-password`): the backend has no change-while-signed-in endpoint, so it sends a one-time code to the account's phone (masked, `maskPhone`) and hands over to the existing OTP + reset screens. Email is not offered because reset-by-email is switched off. After the reset, `PasswordUpdatedScreen` ends a signed-in session, so the user logs in again with the new password.
+- **Privacy policy** (`/privacy`, public): new page; **Terms** restyled. Both use the shared `LegalPage`. Terms opened from Profile (`extra: false`) are read-only (no "I Agree"). Both are DRAFT wording needing legal review before release.
+- Follow-up: Appearance/Haptics used Material's `SegmentedButton`, which squeezed "System" into "Syste / m" next to its tick icon. Replaced with plain text pills (`AppPillSwitch`, `core/widgets/app_pill_switch.dart`) matching the design.
+- Tests: `profile_test.dart` (new); `profile_ui_test.dart` scrolls to the haptics button. Full suite: 9 known failures.
+
+### [Notification icon and page removed] — 2026-11-04
+
+The bell in the top bar and the `/notifications` "coming soon" page are gone (the app has no notification feature or backend for it). Removed `showNotification` from `TopBarConfig`, the bell icon from `TfnIcons`, the route, and updated tests. Support, Live Calls badge and Profile are unchanged. (Push notifications mentioned in REQUIREMENTS.md remain a possible future feature.)
+
+### [News redesign + own icon set + new top/bottom bars] — 2026-11-04
+
+Mockups first in Claude Design, then built.
+
+- **Own icons** (`lib/core/icons/`): `TfnIcons` (home, chat, courses, news, support, notifications) are SVG path text pasted from the design; `parseSvgPath` is a small parser (no new package) and `TfnIcon` paints them. Active icons are bolder (2.3 line + 30% body tint).
+- **Bottom bar**: floating rounded bar, all tabs labelled, selected tab has a green pill (`TfnNavItem`). Tests now find tabs by `TfnNavItem`.
+- **Top bar**: logo on a rounded tile, round 44px `TfnActionButton`s (Support, Notifications, Profile). Profile shows the user's initials (`initialsOf`). Pushed pages keep a second row with back + title.
+- **News feed**: search + pill chips scroll away; the top story is a big `NewsFeaturedCard`, the rest compact `NewsCard` rows; stories with no picture show the default TFN banner.
+- **Article page**: collapsing picture/banner with a round back button, category pill, headline, date + estimated reading time (`readMinutes`, ~200 wpm — the API has none), and a "3 / 12" pager pill (swipe still works).
+- **Shared**: banner moved to `core/widgets/app_banner.dart` (`AppDefaultBanner`, `AppBannerImage`); new `AppSearchField` (used by Courses and News) drops focus when the keyboard is hidden with Back or you tap elsewhere.
+- Tests: `tfn_icons_test`, `shell_bars_test`, `news_redesign_test`, `app_banner_test` (renamed); `news_ui_test` updated (and now passes). Full suite: 9 known failures (paper-trading flag + forgot-password).
+
+### [Courses tab redesigned + default TFN banner] — 2026-11-04
+
+Mockups first in Claude Design (dark + light), then built.
+
+- New `widgets/course_banner.dart`: `DefaultCourseBanner` (green gradient, faint rings, TFN logo tile; topic-neutral because the catalogue also holds e.g. meditation courses) and `CourseBanner` (image, falling back to the default when there is no URL, while loading, or on error). Used by the course card and the course-detail hero (replaces the old chart-line fallback and the grey broken-image icon).
+- `CourseCard` rebuilt: banner with category label + premium badge, title/instructor, then rating + price (Explore) or progress bar + access chip (Purchased).
+- New `widgets/course_tab_switch.dart`: pill-style Explore | Purchased switch (with owned-count badge) replaces the underline tab bar; category chips are now pill-shaped; search box uses the theme style.
+- Tests: `course_banner_test.dart`; `courses_ui_test.dart` updated for the new labels ("Purchased") and chip finders. Full suite unchanged (10 known failures).
+- Follow-up: the search box, category chips and Explore/Purchased switch now sit above the swipeable pages and stay still (before, each page carried its own pinned copy, which jittered during a swipe); the switch is exactly 40px + 4px padding all round (it was stretched taller than its pills). Default-banner rings are clipped to the banner.
+- Follow-up 2: a fixed header left too little room for the list, so the page is now a `NestedScrollView`: the search box and chips scroll away as you read, the Explore/Purchased switch stays pinned (still outside the swipeable pages, so it still doesn't move when swiping).
+- Follow-up 3: pressing Back hid the keyboard but left the search box focused (still looking active). It now drops focus when the keyboard goes away, and when you tap elsewhere on the page.
+
+### [Auto refresh on every Courses page] — 2026-11-04
+
+Courses list (Explore/Purchased), course detail (incl. exams) and Certifications now refresh themselves, on top of pull-to-refresh.
+
+- New `lib/core/widgets/auto_refresh.dart` (`AutoRefresh`): refreshes on a timer (60s; 30s on course detail), when the app resumes, and when the screen becomes visible again. Never while hidden/backgrounded, never overlapping, never twice within 15s.
+- New silent refreshes (`refreshSilently()`) on `CourseDetailNotifier`, `CertificatesNotifier`, `CoursesFeedNotifier`: no spinner, no error, old data stays on failure; skipped while the user is rating/buying/ticking a class; the courses feed skips once the user has paged past page 1.
+- Tests: `test/auto_refresh_test.dart`. Full suite unchanged (10 known failures).
+
+### [Auto refresh on every Courses page] — 2026-11-04
+
+Courses list (Explore/Purchased), course detail (incl. exams) and Certifications now refresh themselves, on top of pull-to-refresh.
+
+- New `lib/core/widgets/auto_refresh.dart` (`AutoRefresh`): refreshes on a timer (60s; 30s on course detail), when the app resumes, and when the screen becomes visible again. Never while hidden/backgrounded, never overlapping, never twice within 15s.
+- New silent refreshes (`refreshSilently()`) on `CourseDetailNotifier`, `CertificatesNotifier`, `CoursesFeedNotifier`: no spinner, no error, old data stays on failure; skipped while the user is rating/buying/ticking a class; the courses feed skips once the user has paged past page 1.
+- Tests: `test/auto_refresh_test.dart`. Full suite unchanged (10 known failures).
+
+### [Continue learning opens the first lesson (video OR document) of the first unfinished class] — 2026-11-04
+- Srijit's rule: "Continue learning" should open the first module each time
+  until the user marks it complete, and the first lesson can be a video or a
+  document. Before, the course-page button only looked for VIDEOS, so a class
+  that began with a PDF was skipped (or a later class's video was opened).
+- `utils/lesson_launcher.dart`: new `nextLesson(course)` = first openable
+  lesson (video, link, document or notes; skipping locked / unlinked /
+  still-processing items) of the FIRST class not ticked complete. It never
+  moves to a later class: if that class has nothing openable it returns null
+  (button hidden) rather than jumping ahead. Replaces `nextVideoLesson`.
+- The open logic that lived inside `ModuleContentTile` moved to a shared
+  `openModuleContent(...)` (+ `videoStatusText`, `ModuleNotesSheet` widget), so
+  tapping a lesson row and tapping Continue behave identically for every type.
+  `CourseProgressCard` calls it.
+- Resume is unchanged: a video still continues from the saved position (saved
+  every 5s, cleared on finish).
+- Home's "Continue learning" card is a different thing: it reopens the last
+  lesson you started (stored on the phone).
+- Tests: 6 `nextLesson` tests (first lesson of first unfinished class, doc-first
+  class opens the document, stays on the same class until ticked, skips an
+  unopenable item but never a class, null when all done / nothing openable) +
+  progress-card test for a doc-first class. `courses_ui_test` still passes.
+  Full suite: 10 failures (unchanged, none new).
+- On device: with Module 1 already ticked (50%), Continue correctly opened the
+  first lesson of "Second Module" (a video). The doc-first case is covered by
+  unit tests; not reproduced on this phone because the test course's PDF class
+  was already complete. Also seen working: a submitted 3-star rating shows
+  "Thanks for rating!" with the stars and Change rating.
+
+### [Course details page redesigned (Explore + Purchased), with rating] — 2026-11-04
+- Built from the approved Claude Design boards (Explore, Premium, Purchased,
+  Rating states; dark + light). `course_detail_screen.dart` rewritten; new
+  widgets: `course_hero.dart` (picture or branded chart-line fallback, back
+  button, PREMIUM badge or access chip, gold edge for premium),
+  `course_stat_tiles.dart` (duration / students / modules; a tile with no data
+  is left out), `course_progress_card.dart` (percent, bar, "N of M classes
+  complete", "Continue learning" -> next unfinished video via
+  `nextVideoLesson` + `openLessonVideo`), `course_rating_summary.dart`,
+  `course_rating_card.dart`; `module_section.dart` restyled as cards.
+- EXPLORE (not owned): hero, title, stats, rating summary with "Students who
+  buy this course can rate it", About, collapsed locked numbered curriculum,
+  bottom bar with price + "Buy Course" / "Enroll — Free" (gold for premium).
+- PURCHASED: progress + Continue, rating card, rating summary, About,
+  curriculum (open, checkbox marks a class complete — same gating and hint as
+  before), exam. Buying a course now opens its curriculum straight away
+  (`ExpansionTile` keyed by access).
+- RATING: API only has `average_rating`, `rating_count` and a 1-5 submit
+  (replaces your earlier one) — no review text, no per-star breakdown, and it
+  never returns YOUR rating. So: summary shows average + count; owners get a
+  star picker -> word (Poor/Fair/Okay/Good/Excellent) -> Submit -> "Thanks for
+  rating! / Change rating". The last rating submitted is remembered on the
+  phone per user (`my_rating_provider.dart`); not synced across devices.
+- Tests: `test/course_detail_widgets_test.dart` (15 pass). Updated
+  `courses_ui_test.dart` for the new layout (back tooltip, "100%", rating =
+  tap star then Submit, locked curriculum collapsed, robust list finder).
+  This also FIXED 3 tests that were failing before (buying, enrolling,
+  rating). Full suite: 10 failures now (was 13): the remaining ones are the 8
+  paper-trading-flag tests + auth forgot-password + news widget.
+- Verified on device (Archisman account, light mode): a purchased premium
+  course (hero, Lifetime access chip, gold edge + rule, stats, progress +
+  Continue, rating card, About, curriculum) and a free Explore course (stats,
+  rating summary + lock note, locked numbered class, price bar). Fixed after
+  seeing it: removed the odd "–" for no ratings, tightened class rows, and a
+  locked class no longer says "complete".
+- NOT done on device: actually submitting a rating (it would change real
+  data on the account), the Buy flow, dark mode, a course with a real picture
+  on the new hero.
+- Follow-up fixes after Srijit said "check the screen" (screenshots of his
+  phone showed two real bugs):
+  1) Picking 5 stars made the word "Excellent" overflow the card ("RIGHT
+     OVERFLOWED BY 24 PIXELS"). Cause: each star `IconButton` was wider than
+     the intended 44px (Material's own min size/padding) so five stars + the
+     longest word did not fit. Fix: stars are exact 44x44 `SizedBox`es, the
+     word sits in `Expanded` + `FittedBox(scaleDown)` as a safety net, and the
+     row is a reusable `RatingStarsPicker`. Regression tests in
+     `course_detail_widgets_test.dart` (verified to FAIL without the fix:
+     "overflowed by 66 pixels"). Re-checked on device: five stars + "Excellent"
+     at full size, Submit active.
+  2) Scrolling the page let content show through the clock/battery icons (no
+     app bar, hero scrolled away). Fix: a solid strip fades in behind the
+     status bar after ~120px of scroll, and the back button is now drawn by the
+     screen (pinned top-left) instead of inside the hero. Re-checked on device.
+
+### [Document search with highlighted matches + real page thumbnails (viewer moved to pdfrx)] — 2026-11-04
+- Srijit's ask: a search button on top that finds text in the document, shows
+  that page with the text highlighted, following the design. flutter_pdfview
+  cannot read page text, so the viewer was moved to `pdfrx` (pubspec: added
+  `pdfrx`, removed `flutter_pdfview`). Builds for Android fine; `flutter test`
+  unaffected (no native-assets hook).
+- `document_viewer_screen.dart` rewritten on `PdfViewer.data` +
+  `PdfTextSearcher`. Kept: bytes download, retry, last page, bookmark, night
+  mode (colour-inversion filter instead of the old native flag), watermark,
+  SecureScreen, premium gold, mark-consumed on the last page, strip, keys.
+- Search: search icon in the app bar -> the bar becomes a search field (X to
+  close); `widgets/document_search_bar.dart` shows "Match 3 of 12 · page 5",
+  "Searching… 40%" or "No matches", with previous/next arrows. Every match is
+  highlighted in brand gold, the active one in saffron; first match is shown
+  automatically; case-insensitive; 500ms typing delay.
+- Page strip now shows real page thumbnails (`PdfPageView`) with the number on
+  a chip (numbers only when no document, e.g. tests).
+- BUG fixed during testing: `PdfTextSearcher` needs the opened document at
+  construction; creating it lazily during the first build crashed with "Null
+  check operator used on a null value". It is now created in `onViewerReady`
+  (`_searcher` is nullable; highlights painted via `_paintSearchMatches`).
+- BUG fixed: the library moves to the next match without notifying, so the
+  counter stayed on "Match 1"; `_stepMatch` now rebuilds after each step.
+- BUG fixed (found while testing with two accounts on one phone): notes,
+  bookmarks, last page, study time and resume points were keyed only by lesson
+  id, so a second account inherited the first one's data (the PDF opened on
+  "page 7 of 7" from another account's saved page). `ScopedStudyStorage`
+  prefixes every key with `u<userId>:`; `studyStorageProvider` rebuilds per
+  user. Study data saved before this change is no longer read (it was unscoped).
+- Tests: `test/study_scope_and_search_bar_test.dart` (7 pass: per-user
+  isolation, key prefix, every search-bar state, stepping); `document_page_strip_test`
+  (7) still passes. Full suite: same 13 failures, none new.
+- Verified on device (Archisman Saha account, premium course, 7-page PDF):
+  search "Prices" -> "Match 1 of 4 · page 1" with gold highlights; two taps on
+  next -> "Match 3 of 4 · page 2" scrolled with the active match in saffron;
+  lowercase query matched "Prices"; "platform" -> 15 matches all highlighted;
+  strip shows real thumbnails with page 2 in green.
+- NOT built (still in the design): the text-selection toolbar to save your own
+  highlight, add a note, or copy. Not verified: search on a scanned PDF (no
+  text layer -> "No matches"), dark theme.
+
+### [Document viewer: page strip replaces Go-to-page; one bookmark button] — 2026-11-04
+- Srijit reported: (1) "Go to page" showed an error, (2) wanted the centre
+  button to show all pages in a horizontal scroll to jump anywhere, tap the
+  page to go back to normal, (3) asked why there were two bookmark icons.
+- (1) Cause: the dialog's `TextEditingController` was disposed right after
+  `showDialog` returned, while the dialog was still animating out and
+  rebuilding its TextField. The dialog and `_askPageAndJump` are removed.
+- (2) New `widgets/document_page_strip.dart` `DocumentPageStrip`: tapping the
+  "Page X of N" pill opens a horizontal strip of one tile per page (current
+  page green, bookmarked pages carry a saffron bookmark, auto-scrolls to the
+  current page, a "Bookmarked (n)" chip filters to saved pages). Tap a tile to
+  jump; while the strip is open an overlay over the page makes a tap on the
+  page close it (the page can't be scrolled in that mode). Tiles show page
+  NUMBERS, not page pictures (flutter_pdfview can't render other pages).
+- (3) The two icons were my design: one toggled this page's bookmark and one
+  opened a list. Now there is ONE bookmark button (toggle); the saved-pages
+  list lives behind the strip's "Bookmarked" chip.
+- Keys added to the screen's Column sections so inserting the strip can never
+  rebuild the PDF view (same lesson as the video note field).
+- Tests: `test/document_page_strip_test.dart` (7 pass: tiles + tap, current
+  page selected, auto-scroll to a far page, bookmark icons, bookmarks-only
+  list + empty state, chip toggle). Tile semantics now read "Page 2" once.
+  Full suite still the same 13 failures, none new.
+- Verified on device: strip opens from the pill, current page green, page 2
+  bookmark shown, tapping tile 7 jumped to page 7, tapping the page closed
+  the strip, single bookmark icon in the top bar. NOT verified on device: the
+  "Bookmarked" filter chip.
+
+### [Redesign step 5: new document (PDF) viewer] — 2026-11-04
+- `document_viewer_screen.dart` rewritten around `flutter_pdfview` (no new
+  packages). Kept: download-by-bytes, error + retry, "reached last page" ->
+  `markContentConsumed`, Mark module complete button, certificate-PDF reuse.
+- New: toolbar with title + "Page X of N", reading-progress line (gold for
+  premium courses, plus the PREMIUM badge), previous/next, tappable page pill
+  -> "Go to page" dialog, bookmark toggle + bookmarks list sheet, night
+  reading mode (the viewer's own `nightMode`, inverted colors), remembers the
+  last page read and the night setting, faint diagonal watermark (name + last
+  3 phone digits), screenshot/recording blocking via `SecureScreen` (release
+  builds, Android only). Bookmarks / last page / night setting are stored ON
+  THE PHONE (`providers/document_study_provider.dart`); a certificate PDF
+  (no content id) shows no bookmark buttons and remembers nothing.
+- NOT built (the PDF library can't do it; needs a different one, e.g. pdfrx):
+  page thumbnails, in-document search, text highlights.
+- Same lessons as the video screen applied: storage cached in `initState`, no
+  `ref` in `dispose()`.
+- Tests: `test/document_study_test.dart` (7 pass: bookmarks toggle/sort/persist/
+  per-document/corrupt data, last page incl. page 0 and garbage values, night
+  mode). Full suite still the same 13 failures, none new.
+- Verified on device (debug build, light mode, a 62-page PDF): toolbar, page
+  counter, progress line, watermark, night mode on/off, Next, bookmark toggle,
+  and persistence (left and reopened -> opened on page 2, night mode kept,
+  page 2 still bookmarked). NOT verified: the Go-to-page dialog and bookmarks
+  sheet (adb taps cannot focus text fields / not exercised), release-build
+  screenshot blocking, dark app theme.
+- Side effect: the test PDF on Srijit's phone now has a bookmark on page 2,
+  last page 2 and night mode on (local data only).
+
+### [Premium UI for courses priced above ₹10,000] — 2026-11-04
+- Rule (Srijit): a course is premium when `price > 10000` (exactly 10,000 is
+  NOT premium). `Course.isPremium` / `Course.premiumPriceThreshold` in
+  `course_model.dart`. Uses the price already in the API; no backend change.
+- Premium experience (gold = the logo's gold, the theme's `tertiary`, so it
+  adapts to light/dark): `widgets/premium_badge.dart` gold "PREMIUM" pill;
+  course card gets a gold frame + glow, the badge on the picture and a gold
+  price; course detail page gets the badge, a gold edge under the picture, a
+  gold rule under the title, gold progress bar and a gold Buy button; video
+  player gets a gold seek bar and the badge above the lesson title (new
+  `accentColor` on `LessonVideoOverlay`); Home "Continue learning" card gets a
+  gold frame + "PREMIUM · CONTINUE LEARNING" for premium courses.
+- Prices now use Indian grouping via `core/utils/rupee_format.dart`
+  (`₹50,000`, `₹1,25,000`) on course cards and the Buy button.
+- No fake perks were added (no invented mentoring/priority claims): the
+  premium experience is visual only, plus the access/notes/dashboard features
+  above. Real premium perks need the business to define them.
+- Tests: `test/premium_course_test.dart` (6 pass: the 10,000 boundary, rupee
+  grouping, badge on/off, purchased premium card). Full suite still the same
+  13 failures, none new.
+- Seen on device (light mode): premium course card and detail page look right
+  (the first Explore course is ₹50,000). Fixed the dashboard's cut-off
+  "Certificat…" label (FittedBox). NOT seen: premium video player (seek bar +
+  badge) and Continue card, because the test account's purchased courses are
+  not priced above ₹10,000; dark mode unchecked.
+
+### [Premium learning features: dashboard, access tracker, My Notes] — 2026-11-04
+- Srijit's brief: courses are premium and bought by premium customers, so add
+  features to match. Chosen: Learning dashboard, Access & validity tracker,
+  My Notes hub. Asked "who counts as premium" — skipped, so no membership
+  badge/tier was built (premium = anyone with a purchased course).
+- LEARNING DASHBOARD (`features/home/widgets/learning_dashboard.dart`, shown
+  on Home when the user has a purchased course or a last lesson): "Continue
+  learning" card (last lesson, course progress from course detail, "Resume
+  at 0:17" -> reopens the video there) + 4 stats: study time this week, day
+  streak, notes, certificates (approved, from API). Study time counts the
+  seconds a lesson video was actually playing (5s timer in the video screen),
+  streak = consecutive days with >= 60s. Study time / streak / last lesson /
+  notes are stored ON THE PHONE only (`study_activity_provider.dart`,
+  `models/study_activity_model.dart`); not synced, lost on uninstall.
+- ACCESS TRACKER (`widgets/course_access_chip.dart`, on purchased course cards
+  and the course detail page): "Lifetime access" (gold) / "30-day access" /
+  "N days left" / "Access expired". IMPORTANT LIMIT: the API does NOT return a
+  purchase's `expires_at` (COURSES_GUIDE §9.1), only the course's
+  `validity_days`. So today the chip can only show lifetime vs an N-day
+  window, never "days left" — it deliberately does not guess. `Course` now
+  parses an optional `access_expires_at`; the countdown, "expiring soon"
+  (<= 7 days) and "expired" states switch on as soon as the backend sends it.
+  BACKEND ASK: add `access_expires_at` (ISO 8601, null for lifetime) to
+  course objects when `has_access` is true.
+- MY NOTES (`screens/my_notes_screen.dart`, route `/my-notes`, entry points:
+  Home "My Notes" card + dashboard Notes stat): all notes across lessons,
+  grouped by course/lesson, searchable, tap a note -> opens that video at that
+  moment (`utils/lesson_launcher.dart` `openLessonVideo`, refreshes expired
+  video cookies; `CourseContentArgs.startAt`), delete, "Copy all notes".
+  A small index (`lesson_refs`) records which lesson each note belongs to;
+  notes taken before this change have no index entry and will not appear.
+- Tests: `test/premium_learning_test.dart` (20 pass): study time/streak math,
+  notifier batching + reload, every access state + the optional field,
+  notes hub grouping, My Notes screen render/search/delete/empty. Full suite:
+  still the same 13 failures, none new.
+- NOT seen on device yet: the phone was locked (keyguard) when I tried to
+  screenshot Home. Dashboard, chips, My Notes and "Resume" untested on a real
+  screen; dark mode unchecked.
+
+### [Redesign step 4: new video lesson player] — 2026-11-04
+- `video_player_screen.dart` rewritten: Chewie removed, replaced by TFN's own
+  controls (`widgets/lesson_video_overlay.dart`): play/pause, +/-10s, seek
+  bar with buffered range and saffron note markers, clock, playback speed
+  (0.5x-2x sheet), fullscreen (landscape + hidden system bars, back exits
+  fullscreen first), auto-hiding controls, screen kept awake while playing.
+- All previous logic kept: CloudFront cookie refresh on resume, "finished"
+  latch -> `markContentConsumed`, Mark module complete button gating.
+- New: resume where you left off (saved every 5s, cleared on finish);
+  timestamped notes (tap to jump, delete); Lessons tab (all ready video
+  lessons in the course, tap to switch); "Up next" 5s autoplay countdown
+  with Cancel / Play now; faint watermark (name + last 3 phone digits).
+- Screenshot/recording blocking: `core/security/secure_screen.dart` +
+  `MainActivity.kt` (`FLAG_SECURE` over a `tfn/secure_screen` channel).
+  RELEASE BUILDS ONLY (debug allows screenshots on purpose). Android only;
+  iOS has no equivalent switch (watermark is the deterrent there).
+- Notes and resume points are stored ON THE DEVICE only (`study_storage.dart`,
+  secure storage) — the backend has no notes API, so they do not sync across
+  devices and vanish on uninstall.
+- NOT built: manual quality picker (HLS adapts automatically; `video_player`
+  does not expose renditions) and picture-in-picture (needs native work);
+  "Chapters" (the backend sends none) — Lessons list covers navigation.
+- pubspec: `chewie` removed, `wakelock_plus` added (was only a transitive dep).
+- Tests: `test/lesson_study_test.dart` (8 pass) + `helpers/fake_study_storage.dart`.
+  Full suite still the same 13 failures, none new.
+- Seen on device (debug build, light mode): video plays, controls auto-hide,
+  clock advances, tabs/notes bar/mark-complete render. Fixed after that first
+  look: watermark moved top-right (it sat beside the play button), tabs lost
+  the stray checkmark, and the app-wide chip theme now uses Inter (was the
+  spaced monospace label style) — this also changes the course filter chips.
+- Not yet tried on device: fullscreen, speed sheet, adding/deleting a note,
+  Lessons tab, Up next autoplay (the only video lesson in the test course has
+  no next lesson), dark mode, release-build screenshot blocking.
+- Play/pause restyled at Srijit's request ("a little big", "make it modern"):
+  now a 56px frosted-glass circle (blur + translucent white + thin border,
+  white icon) instead of a 64px solid green disc; the +/-10 skips are plain
+  white icons with a soft shadow, no dark circles. Checked on device.
+  (`_GlassPlayButton` / `_SkipButton` in `lesson_video_overlay.dart`.)
+- Add-note check: could NOT be done through adb. Taps injected with
+  `adb shell input tap` do not focus ANY Flutter text field on this phone
+  (the Courses search bar behaves the same, `mInputShown=false`), while
+  chips/buttons respond normally — so this looks like an injection artifact,
+  not a note-field bug, but it is unconfirmed on a real finger.
+- To get evidence anyway, the note field + "+" button were moved out of the
+  screen into `LessonAddNoteBar` (in `widgets/lesson_study_panels.dart`) and
+  covered by `test/lesson_add_note_bar_test.dart` (3 pass): tap + type + "+"
+  saves at the current time and clears; the keyboard Done key saves; the hint
+  follows playback; blank text is ignored. Full suite: still 13 failures,
+  none new.
+- Lessons tab verified on device (shows "first video / Class 1 / Playing").
+- BUG 1 (reported by Srijit): note field never opened the keyboard. My earlier
+  "adb taps don't focus fields" theory was wrong — the search bar works on a
+  real finger. Real cause: opening the keyboard hides the title + Mark
+  complete button (`if (!keyboardOpen)` in the screen's Column); without
+  Keys Flutter re-matches the remaining children by position, rebuilds the
+  note bar from scratch and drops focus, closing the keyboard instantly.
+  Fix: a `ValueKey` on every section of that Column
+  (`video_player_screen.dart`). Regression test
+  `test/lesson_keyboard_focus_test.dart` proves the field loses text+focus
+  without keys and keeps both with keys. NOT yet confirmed by a finger on the
+  phone (adb taps can't focus text fields here).
+- BUG 2 (reported by Srijit): video kept playing after going Back. Real
+  cause: `dispose()` called `_saveResume()` first, which used `ref.read`;
+  Riverpod throws "Cannot use ref after the widget was disposed" while the
+  screen is torn down, aborting `dispose()` before `_disposePlayer()` — the
+  player and its 5s timer leaked (log: Unhandled Exception ... _saveResume).
+  Only happened if the video had not finished (a finished video skipped the
+  save). Fix: storage cached in `initState` (`_storage`), `dispose()` always
+  releases the player in a `finally`, `pause()` before `dispose()`, a
+  `mounted` check after `play()`, and playback now pauses when the app is
+  backgrounded. VERIFIED on device: audio track gone ~1s after system Back,
+  no Flutter errors (before: still `state:started` after 6+s).
+- Lesson: never use `ref` in `dispose()`; and always key children of a Column
+  whose siblings are conditionally removed.
+- The document viewer is still the old one.
+
+### [Fixes from first look on device: OTP overflow, country picker style, phone hints] — 2026-11-04
+- Seen on the phone (user was logged out): the OTP screen showed "BOTTOM
+  OVERFLOWED BY 6.7 PIXELS" with the keyboard open (my icon chip made it too
+  tall). `otp_screen.dart` body is now a `SingleChildScrollView`.
+- `country_code_picker.dart` button now matches the text fields (same fill,
+  border color, 12px radius, 54px height, centered).
+- Phone hints shortened to "10-digit number" on Log In, Sign Up and Forgot
+  (the longer ones were cut off with "...").
+- Forgot password screen re-checked on device after the fix: looks right.
+  OTP fix is covered by the scroll change but not re-checked visually. Sign
+  up, New password, Password updated and dark mode still not seen on device.
+- Auth tests: still only the 1 pre-existing forgot-password failure.
+
+### [Redesign step 3: Sign up, OTP, Forgot password, New password + new Password updated screen] — 2026-11-04
+- Restyled (logic and copy untouched): `signup_screen.dart`,
+  `otp_screen.dart`, `forgot_password_screen.dart`,
+  `reset_password_screen.dart`. All use label-above fields (`AppTextField`
+  now also takes `errorText`), theme colors instead of hard-coded red/green,
+  52px buttons, back-arrow-only app bar with the headline in the body.
+- New widgets: `core/widgets/app_icon_badge.dart` (tinted icon chip),
+  `features/auth/widgets/password_strength_meter.dart` (visual only, never
+  blocks submit).
+- New screen: `password_updated_screen.dart` at public route
+  `/password-updated`. A successful reset now goes there (button -> Log In)
+  instead of Login + snackbar. `auth_ui_test.dart` reset-flow test updated.
+- OTP boxes are now equal-width (fill the row) with rounded theme borders.
+- Tests: new `test/password_strength_test.dart` (2 pass). Full suite: same 13
+  failures as before, none new.
+- NOT yet checked on device: the phone has a saved session, so these
+  logged-out screens have not been seen. Dark mode also unchecked.
+- Next: see these on the phone, then video player + document viewer.
+
+### [Splash hold shortened from 2s to 1.5s] — 2026-11-04
+- `splashMinDurationProvider` in `splash_provider.dart` is now 1500ms (was
+  2000ms) at Srijit's request. Doc comment in `splash_screen.dart` updated.
+- Release build reinstalled on the phone. Total launch is now roughly 0.35s
+  blank + 1.5s splash + the session restore.
+
+### [Blank startup phase measured: debug 1.6s vs release ~0.35s] — 2026-11-04
+- The blank cream phase before the Flutter splash is Flutter's first frame.
+  `main()` is already minimal (no awaits before `runApp`), so nothing slow to
+  remove in code. Measured with `adb shell am start -W`: debug build ~1.6s,
+  release build ~0.3-0.45s (3 runs each). Users get release, so the blank
+  phase is short there; the long one was the debug build.
+- The phone now has the RELEASE build installed (no hot reload on it; use
+  `flutter run` without `--release` to go back to a debug build).
+
+### [One splash only: native splash made blank + Flutter splash held ~2s] — 2026-11-04
+- Two splashes were showing: Android's native one (logo on white) and then
+  our Flutter one. Native one is now a plain cream screen with no logo
+  (`values/colors.xml`, `values-night/colors.xml`, `drawable/` +
+  `drawable-v21/launch_background.xml`, new `drawable/splash_empty.xml`, and
+  Android 12+ `values-v31/` + `values-night-v31/styles.xml`). Dark mode uses
+  `#0C120E` following the phone's dark setting.
+- Flutter splash is held 2s before the session restore starts:
+  `lib/features/auth/providers/splash_provider.dart`
+  (`splashMinDurationProvider`, 2000ms) read in `splash_screen.dart`. When the
+  duration is zero (tests) it restores immediately with no timer, since a
+  pending timer broke `widget_test.dart`.
+- `test/helpers/fake_auth.dart`: both auth override helpers set the duration
+  to zero. Full suite: still the same 13 failures as before, none new.
+- Checked on device (cold start screenshots): blank cream -> Flutter splash
+  (several frames) -> Home. Not checked in dark mode or on a release build.
+
+### [Redesign: Splash screen rebuilt to the approved design] — 2026-11-04
+- `lib/features/auth/screens/splash_screen.dart`: large TFN emblem, app name,
+  tagline, slim green loading bar, company line. Was just a spinner before
+  (it had not been redesigned yet). Session-restore logic unchanged.
+- Fixed an off-center layout found on the phone (a bare `Column` only
+  shrinks to its widest child) by wrapping it in a full-width `SizedBox`.
+- Checked on device by cold-launching and screenshotting: centered, matches
+  the design in light mode. Not checked in dark mode.
+- The splash is only shown while the session restores, so it can be brief; no
+  minimum display time was added (an endless loading bar would make
+  `pumpAndSettle` time out in widget tests unless handled).
+- Android's own system splash (before Flutter starts) is separate and not
+  restyled yet.
+
+### [Terms & Conditions page, linked from Log In and Sign Up] — 2026-11-04
+- New `lib/features/auth/screens/terms_screen.dart` (public route `/terms`,
+  added to `_publicRoutes` in `app_router.dart`): scrollable terms with an
+  "I Agree" button that pops `true`, back pops `null`.
+- New `lib/features/auth/widgets/terms_checkbox_row.dart`: the checkbox row
+  now shows "Terms & Conditions" as a link; "I Agree" on the page ticks the
+  box. Used by both `login_screen.dart` and `signup_screen.dart`.
+- Content is BUNDLED, DRAFT wording (no backend endpoint exists for the text;
+  only `terms_version` is returned). It is NOT lawyer-reviewed: legal must
+  supply the real text and the "v1.3 · 15 Jul 2026" label must match the
+  backend's `terms_version`.
+- Tests added in `test/auth_ui_test.dart`: link opens page + "I Agree" ticks
+  the box; going back leaves it unticked. Both pass; auth file still has only
+  the 1 pre-existing forgot-password failure.
+
+### [Redesign step 2: Log In screen rebuilt + shared auth widgets] — 2026-11-04
+- New shared widgets in `lib/core/widgets/`: `AppLogoHeader` (emblem + title
+  + subtitle), `AppTextField` and `AppFieldLabel` (label above the field).
+  `PasswordField` now uses the same label-above style.
+- Logo asset: `assets/images/tfn_logo.png` (512px copy of the launcher icon,
+  registered in `pubspec.yaml`).
+- Theme additions in `app_theme.dart`: filled green rounded `Checkbox`,
+  green pill `SegmentedButton` (was saffron-tinted), green `TextButton`.
+- `login_screen.dart`: new layout (logo header, no app bar, Email/Phone
+  toggle, 52px Log In button). Logic untouched. Signup, OTP, Forgot and Reset
+  screens still use the old layout (only their `PasswordField`s changed).
+- Tests: `test/auth_ui_test.dart` now runs each test in a tall 800x1400 window
+  (`_usePhoneViewport`) because the taller layout pushed buttons off Flutter's
+  default 800x600 test window. A true phone width (412) overflows because the
+  test font is wider than the real fonts. Auth tests: same 1 pre-existing
+  failure (forgot-password) as before.
+- Checked on device: Home renders correctly in the new light theme (4 tabs,
+  Courses featured). The Log In screen was NOT seen on device because the
+  phone has a saved session.
+- Next: Signup, OTP, Forgot, Reset, Success, Splash; then video/document.
+
+### [Redesign step 1: logo-derived theme tokens in `app_theme.dart`] — 2026-11-04
+- Approved Claude Design canvas (dark-first, light mode, full sign-in flow,
+  video lesson + document reader boards) is the spec for the redesign.
+- `lib/core/theme/app_theme.dart` now uses the logo palette: bull green
+  primary (`#3FAE49` dark / `#2A7F35` light), saffron secondary, gold
+  tertiary, cream light ground (`#F6F1E4`), green-black dark ground
+  (`#0C120E`). Hanken Grotesk headings + Inter body in both modes.
+- Cards: 16px radius, hairline border, no elevation, both modes. Inputs and
+  buttons: 12px radius, min height 48. Nav bar indicator uses
+  `primaryContainer`.
+- Gain/loss colors stay separate from the brand green (`colorScheme.error`
+  for losses).
+- `flutter analyze`: same 2 pre-existing infos. `flutter test`: same 13
+  failures as before (5 pre-existing + 8 from the paper-trading flag), no new
+  ones from the theme. Not yet checked on a device.
+- Geist font is no longer referenced by the theme; its pubspec entry can be
+  removed later.
+- Next: auth screens (login, signup, OTP, forgot/reset, success), then the
+  video player and document viewer, then Home and the remaining screens.
+  Screenshot/recording blocking needs a native change (decide package first).
+
+### [Paper Trading deferred from v1 behind `kPaperTradingEnabled`] — 2026-11-04
+- v1 ships as a trading-learning + community app (Courses, News, Chat, Live
+  Calls, Support). Paper Trading is hidden, not deleted, via one const flag
+  `kPaperTradingEnabled = false` in `lib/core/config/feature_flags.dart`.
+- Gated: Market shell branch + `/market/detail`, `/wallet`, `/orders`,
+  `/portfolio` routes (`app_router.dart`); Market nav item
+  (`bottom_nav_bar.dart`); Market top-bar config (`top_bar_config.dart`);
+  Home Virtual Trading banner, IPOs card and trading subtitle lines
+  (`home_screen.dart`, Courses becomes the featured card); chat
+  access-denied "Paper Trading" button (`chat_access_denied_view.dart`).
+- Copy reworded when flag is off: signup subtitle, Live Calls empty state,
+  `pubspec.yaml` description.
+- `lib/features/trading/`, `wallet/`, `mock_data/` untouched; flip the flag
+  to `true` to restore everything.
+- `flutter analyze`: clean apart from 2 pre-existing deprecation infos.
+  `flutter test`: 5 failures pre-existing (auth, courses x3, news); 8 NEW
+  failures from the flag (shell_navigation x4, home_ui x2, market_ui,
+  community_chat_ui wallet-button) — they assert the 5-tab/Market layout and
+  still need skipping-when-flag-off or rewriting for 4 tabs.
+- Not yet verified on a device. Live Calls is now reachable only from Home
+  (its card + unseen dot) since the Market top-bar shortcut is gone.
+- Before release: backend chat rule / Live Call audience must not be
+  `paper_trading`; check Live Calls against store financial-advice policy;
+  CLAUDE.md/REQUIREMENTS.md still describe Paper Trading as a pillar; iOS
+  display name is still "Tfn".
+
 ### AGENTS.md + README.md merged into CLAUDE.md — 2026-10-12
 - `CLAUDE.md` is now the single entry point. It holds the overview, stack,
   docs map, build phases, commands and coding conventions that used to be in

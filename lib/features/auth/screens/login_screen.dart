@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/otp/otp_provider_exception.dart';
 import '../../../core/otp/otp_provider_service.dart';
+import '../../../core/widgets/app_logo_header.dart';
+import '../../../core/widgets/app_text_field.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
+import '../widgets/terms_checkbox_row.dart';
 
 /// Enumeration of supported user login methods.
 enum LoginMethod {
@@ -142,45 +145,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Log In'),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Welcome Back',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Log in to access your Trade for Nation account',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
-                ),
+              const AppLogoHeader(
+                title: 'Welcome Back',
+                subtitle: 'Log in to continue learning',
               ),
               const SizedBox(height: 24),
 
               // Login Method Toggle (Email vs Phone)
               SegmentedButton<LoginMethod>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment<LoginMethod>(
                     value: LoginMethod.email,
                     label: Text('Email'),
-                    icon: Icon(Icons.email_outlined),
                   ),
                   ButtonSegment<LoginMethod>(
                     value: LoginMethod.phone,
                     label: Text('Phone'),
-                    icon: Icon(Icons.phone_android_outlined),
                   ),
                 ],
                 selected: {_selectedMethod},
@@ -195,39 +185,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
               // Email or Phone Input Field
               if (_selectedMethod == LoginMethod.email)
-                TextField(
+                AppTextField(
+                  label: 'Email address',
+                  hintText: 'name@example.com',
                   controller: _identifierController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address',
-                    hintText: 'name@example.com',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
-                  ),
                 )
               else
-                Row(
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    CountryCodePicker(
-                      initialCountry: _selectedCountry,
-                      onChanged: (country) {
-                        setState(() {
-                          _selectedCountry = country;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _identifierController,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number',
-                          hintText: 'Enter 10-digit number',
-                          border: OutlineInputBorder(),
+                    const AppFieldLabel('Phone number'),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CountryCodePicker(
+                          initialCountry: _selectedCountry,
+                          onChanged: (country) {
+                            setState(() {
+                              _selectedCountry = country;
+                            });
+                          },
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: AppTextField(
+                            hintText: '10-digit number',
+                            controller: _identifierController,
+                            keyboardType: TextInputType.phone,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -268,27 +256,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               // Terms & Conditions checkbox — required on both Login and
               // Signup per REQUIREMENTS.md §1. `/login` itself has no such
               // field; this is a client-side gate only.
-              Row(
-                children: [
-                  Checkbox(
-                    value: _termsAccepted,
-                    onChanged: (value) =>
-                        setState(() => _termsAccepted = value ?? false),
-                  ),
-                  const Expanded(
-                      child: Text('I agree to the Terms & Conditions')),
-                ],
+              TermsCheckboxRow(
+                value: _termsAccepted,
+                onChanged: (value) => setState(() => _termsAccepted = value),
               ),
 
               if (_errorMessage != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
                   child: Text(
                     _errorMessage!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -297,25 +278,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _onLoginPressed,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size.fromHeight(52),
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: theme.colorScheme.onPrimary,
+                        ),
                       )
-                    : const Text(
-                        'Log In',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                    : const Text('Log In'),
               ),
               const SizedBox(height: 24),
 
@@ -330,7 +304,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       'Sign up',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
+                        color: theme.colorScheme.primary,
                       ),
                     ),
                   ),

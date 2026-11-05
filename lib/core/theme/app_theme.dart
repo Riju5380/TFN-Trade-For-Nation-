@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// Centralized design tokens and [ThemeData] for the TFN app, sourced from
-/// the Stitch "Modern Equity Interface" mockups:
-/// - Light = "Emerald Graphite" palette
-/// - Dark = "Obsidian Emerald" palette
+/// Centralized design tokens and [ThemeData] for the TFN app, derived from
+/// the Trade For Nation logo (bull green, saffron, gold, cream) and the
+/// approved Claude Design redesign:
+/// - Dark (default) = green-black surfaces, bull green primary
+/// - Light = warm cream ground, deeper green so white button text passes
+///   contrast, saffron darkened to `#A85A00` when it is used as text
+///
+/// Green/red for gains and losses stay separate from the brand green — use
+/// `colorScheme.error` for losses, never the brand primary.
 ///
 /// Kept as a single file (rather than scattering `Color(0x..)` literals
 /// through screens) so every widget that reads `Theme.of(context)` picks up
@@ -18,143 +23,111 @@ class AppTheme {
   static const double radiusMd = 6;
   static const double radiusLg = 8;
   static const double radiusXl = 12;
+  static const double radiusXxl = 16;
   static const double radiusFull = 999;
 
-  static const String _headlineFontLight = 'HankenGrotesk';
-  static const String _bodyFontLight = 'Inter';
-  static const String _headlineFontDark = 'Geist';
-  static const String _bodyFontDark = 'Geist';
+  static const String _headlineFont = 'HankenGrotesk';
+  static const String _bodyFont = 'Inter';
   static const String _monoFont = 'JetBrainsMono';
 
-  /// How much of the background tone bleeds into the light theme's card
-  /// color — just enough for cards to read as "a hint off-white" rather
-  /// than flat pure white, per Srijit's ask.
-  static const double _lightCardTintAmount = 0.12;
-
-  /// "Emerald Graphite" — light theme.
-  ///
-  /// The scaffold background sits one step darker than the card fill
-  /// (`surfaceContainerLow` vs a near-white tint of it) rather than sharing
-  /// `colorScheme.surface` with cards like the dark theme does — this gives
-  /// cards a visible fill-color lift off the background (not just shadow),
-  /// which the flat original design didn't have.
+  /// Light theme — warm cream ground with near-white bordered cards.
   static ThemeData get light => _buildTheme(
         colorScheme: _lightColorScheme,
-        headlineFont: _headlineFontLight,
-        bodyFont: _bodyFontLight,
-        cardElevation: 1,
-        cardHasBorder: false,
-        scaffoldBackgroundColor: _lightColorScheme.surfaceContainerLow,
-        cardColor: Color.lerp(
-          _lightColorScheme.surfaceContainerLowest,
-          _lightColorScheme.surfaceContainerLow,
-          _lightCardTintAmount,
-        )!,
-        navigationBarBackgroundColor: _lightColorScheme.surface,
+        cardColor: _lightColorScheme.surfaceContainerLowest,
+        navigationBarBackgroundColor: _lightColorScheme.surfaceContainerLowest,
       );
 
-  /// "Obsidian Emerald" — dark theme.
-  ///
-  /// Cards and the bottom nav bar both use `surfaceContainerLow` — a touch
-  /// lighter than the plain `surface` background, per Srijit's ask — rather
-  /// than sharing the background's exact color the way they did before.
-  /// Kept the existing `cardHasBorder: true` outline on top of that; the
-  /// two together read more clearly as "raised" than either alone did.
+  /// Dark theme — green-black ground; cards and the bottom nav bar sit one
+  /// step lighter (`surfaceContainerLow`) with a hairline border so they
+  /// read as raised.
   static ThemeData get dark => _buildTheme(
         colorScheme: _darkColorScheme,
-        headlineFont: _headlineFontDark,
-        bodyFont: _bodyFontDark,
-        cardElevation: 0,
-        cardHasBorder: true,
-        scaffoldBackgroundColor: _darkColorScheme.surface,
         cardColor: _darkColorScheme.surfaceContainerLow,
         navigationBarBackgroundColor: _darkColorScheme.surfaceContainerLow,
       );
 
   static const _lightColorScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF006948),
+    primary: Color(0xFF2A7F35),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFF00855D),
-    onPrimaryContainer: Color(0xFFF5FFF7),
-    secondary: Color(0xFF545F73),
+    primaryContainer: Color(0xFFDDF0DF),
+    onPrimaryContainer: Color(0xFF123D18),
+    secondary: Color(0xFFA85A00),
     onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFD5E0F8),
-    onSecondaryContainer: Color(0xFF586377),
-    tertiary: Color(0xFF595C5E),
+    secondaryContainer: Color(0xFFFCE9CF),
+    onSecondaryContainer: Color(0xFF5C3100),
+    tertiary: Color(0xFFA67A00),
     onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFF727577),
-    onTertiaryContainer: Color(0xFFFBFDFF),
-    error: Color(0xFFBA1A1A),
+    tertiaryContainer: Color(0xFFF6E7B8),
+    onTertiaryContainer: Color(0xFF4A3600),
+    error: Color(0xFFB3361F),
     onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFFDAD6),
-    onErrorContainer: Color(0xFF93000A),
-    surface: Color(0xFFF8F9FF),
-    onSurface: Color(0xFF0B1C30),
-    onSurfaceVariant: Color(0xFF3D4A42),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFEFF4FF),
-    surfaceContainer: Color(0xFFE5EEFF),
-    surfaceContainerHigh: Color(0xFFDCE9FF),
-    surfaceContainerHighest: Color(0xFFD3E4FE),
-    outline: Color(0xFF6D7A72),
-    outlineVariant: Color(0xFFBCCAC0),
-    inverseSurface: Color(0xFF213145),
-    onInverseSurface: Color(0xFFEAF1FF),
-    inversePrimary: Color(0xFF68DBA9),
-    surfaceTint: Color(0xFF006C4A),
+    errorContainer: Color(0xFFFBDDD6),
+    onErrorContainer: Color(0xFF5A1308),
+    surface: Color(0xFFF6F1E4),
+    onSurface: Color(0xFF1B2A20),
+    onSurfaceVariant: Color(0xFF5E6B62),
+    surfaceContainerLowest: Color(0xFFFFFDF7),
+    surfaceContainerLow: Color(0xFFFBF7EC),
+    surfaceContainer: Color(0xFFF1EBDA),
+    surfaceContainerHigh: Color(0xFFE8E0CC),
+    surfaceContainerHighest: Color(0xFFE0D7C0),
+    outline: Color(0xFF7A857C),
+    outlineVariant: Color(0xFFE3DAC4),
+    inverseSurface: Color(0xFF1B2A20),
+    onInverseSurface: Color(0xFFF6F1E4),
+    inversePrimary: Color(0xFF3FAE49),
+    surfaceTint: Color(0xFF2A7F35),
   );
 
   static const _darkColorScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF4EDEA3),
-    onPrimary: Color(0xFF003824),
-    primaryContainer: Color(0xFF10B981),
-    onPrimaryContainer: Color(0xFF00422B),
-    secondary: Color(0xFF95D3BA),
-    onSecondary: Color(0xFF003829),
-    secondaryContainer: Color(0xFF0B513D),
-    onSecondaryContainer: Color(0xFF83C2A9),
-    tertiary: Color(0xFFFFB3AF),
-    onTertiary: Color(0xFF650911),
-    tertiaryContainer: Color(0xFFFC7C78),
-    onTertiaryContainer: Color(0xFF711419),
-    error: Color(0xFFFFB4AB),
-    onError: Color(0xFF690005),
-    errorContainer: Color(0xFF93000A),
-    onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF131313),
-    onSurface: Color(0xFFE2E2E2),
-    onSurfaceVariant: Color(0xFFBBCAAF),
-    surfaceContainerLowest: Color(0xFF0E0E0E),
-    surfaceContainerLow: Color(0xFF1B1B1B),
-    surfaceContainer: Color(0xFF1F1F1F),
-    surfaceContainerHigh: Color(0xFF2A2A2A),
-    surfaceContainerHighest: Color(0xFF353535),
-    outline: Color(0xFF86948A),
-    outlineVariant: Color(0xFF3C4A42),
-    inverseSurface: Color(0xFFE2E2E2),
-    onInverseSurface: Color(0xFF303030),
-    inversePrimary: Color(0xFF006C49),
-    surfaceTint: Color(0xFF4EDEA3),
+    primary: Color(0xFF3FAE49),
+    onPrimary: Color(0xFF07140A),
+    primaryContainer: Color(0xFF16301D),
+    onPrimaryContainer: Color(0xFF8EDB96),
+    secondary: Color(0xFFF5A54A),
+    onSecondary: Color(0xFF1B1000),
+    secondaryContainer: Color(0xFF2A1E0E),
+    onSecondaryContainer: Color(0xFFF5A54A),
+    tertiary: Color(0xFFE8B84A),
+    onTertiary: Color(0xFF1F1700),
+    tertiaryContainer: Color(0xFF2B2410),
+    onTertiaryContainer: Color(0xFFE8B84A),
+    error: Color(0xFFF0705E),
+    onError: Color(0xFF2D0A05),
+    errorContainer: Color(0xFF4A1A14),
+    onErrorContainer: Color(0xFFFFDAD4),
+    surface: Color(0xFF0C120E),
+    onSurface: Color(0xFFEAF0EA),
+    onSurfaceVariant: Color(0xFF9AA89F),
+    surfaceContainerLowest: Color(0xFF090E0B),
+    surfaceContainerLow: Color(0xFF131B16),
+    surfaceContainer: Color(0xFF1A241E),
+    surfaceContainerHigh: Color(0xFF202C25),
+    surfaceContainerHighest: Color(0xFF28352D),
+    outline: Color(0xFF6B7D72),
+    outlineVariant: Color(0xFF243029),
+    inverseSurface: Color(0xFFEAF0EA),
+    onInverseSurface: Color(0xFF1B2A20),
+    inversePrimary: Color(0xFF2A7F35),
+    surfaceTint: Color(0xFF3FAE49),
   );
 
   static ThemeData _buildTheme({
     required ColorScheme colorScheme,
-    required String headlineFont,
-    required String bodyFont,
-    required double cardElevation,
-    required bool cardHasBorder,
-    required Color scaffoldBackgroundColor,
     required Color cardColor,
     required Color navigationBarBackgroundColor,
   }) {
+    const headlineFont = _headlineFont;
+    const bodyFont = _bodyFont;
+    final scaffoldBackgroundColor = colorScheme.surface;
     final textTheme = _buildTextTheme(colorScheme, headlineFont, bodyFont);
+    // Every card gets a hairline border in both modes (flat, no elevation),
+    // matching the approved redesign.
     final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radiusLg),
-      side: cardHasBorder
-          ? BorderSide(color: colorScheme.outlineVariant, width: 1)
-          : BorderSide.none,
+      borderRadius: BorderRadius.circular(radiusXxl),
+      side: BorderSide(color: colorScheme.outlineVariant, width: 1),
     );
 
     return ThemeData(
@@ -179,9 +152,9 @@ class AppTheme {
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 60,
+        height: 68,
         backgroundColor: navigationBarBackgroundColor,
-        indicatorColor: colorScheme.primary.withValues(alpha: 0.14),
+        indicatorColor: colorScheme.primaryContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -205,7 +178,7 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: cardColor,
-        elevation: cardElevation,
+        elevation: 0,
         surfaceTintColor: Colors.transparent,
         shadowColor: colorScheme.onSurface.withValues(alpha: 0.08),
         shape: cardShape,
@@ -213,19 +186,21 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerLow,
+        // Fields sit slightly deeper than cards in dark mode and match the
+        // card tone in light mode — both are `surfaceContainerLowest`.
+        fillColor: colorScheme.surfaceContainerLowest,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
+          borderRadius: BorderRadius.circular(radiusXl),
           borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
+          borderRadius: BorderRadius.circular(radiusXl),
           borderSide: BorderSide(color: colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
+          borderRadius: BorderRadius.circular(radiusXl),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
         hintStyle:
@@ -236,8 +211,9 @@ class AppTheme {
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
+            borderRadius: BorderRadius.circular(radiusXl),
           ),
+          minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -249,8 +225,9 @@ class AppTheme {
           foregroundColor: colorScheme.onPrimary,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
+            borderRadius: BorderRadius.circular(radiusXl),
           ),
+          minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
@@ -261,18 +238,71 @@ class AppTheme {
           foregroundColor: colorScheme.onSurface,
           side: BorderSide(color: colorScheme.outline),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
+            borderRadius: BorderRadius.circular(radiusXl),
           ),
+          minimumSize: const Size(0, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        ),
+      ),
+      // Filled green rounded checkbox, as in the redesign.
+      checkboxTheme: CheckboxThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        side: BorderSide(color: colorScheme.outline, width: 1.5),
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          return states.contains(WidgetState.selected)
+              ? colorScheme.primary
+              : Colors.transparent;
+        }),
+        checkColor: WidgetStatePropertyAll(colorScheme.onPrimary),
+      ),
+      // Green "pill in a tray" toggle (Email / Phone) instead of Material's
+      // default secondary-container tint.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          visualDensity: VisualDensity.standard,
+          minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? colorScheme.primaryContainer
+                : colorScheme.surfaceContainerLow;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            return states.contains(WidgetState.selected)
+                ? colorScheme.primary
+                : colorScheme.onSurfaceVariant;
+          }),
+          side: WidgetStatePropertyAll(
+              BorderSide(color: colorScheme.outlineVariant)),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radiusXl))),
+          textStyle: WidgetStatePropertyAll(
+              textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: colorScheme.primary,
+          textStyle:
+              textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surfaceContainer,
         selectedColor: colorScheme.primary.withValues(alpha: 0.16),
         disabledColor: colorScheme.surfaceContainer,
-        labelStyle: textTheme.labelMedium!,
-        secondaryLabelStyle:
-            textTheme.labelMedium!.copyWith(color: colorScheme.primary),
+        // Chips use the body font (Inter), not the spaced-out monospace
+        // label style, so they read like the rest of the UI.
+        labelStyle: textTheme.labelLarge!.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: colorScheme.onSurfaceVariant,
+        ),
+        secondaryLabelStyle: textTheme.labelLarge!.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: colorScheme.primary,
+        ),
+        checkmarkColor: colorScheme.primary,
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radiusFull),

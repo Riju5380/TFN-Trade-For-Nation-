@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/core/storage/haptics_storage.dart';
+import 'package:tfn/core/widgets/app_pill_switch.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/profile/screens/profile_screen.dart';
 import 'helpers/fake_auth.dart';
@@ -26,14 +27,15 @@ void main() {
   }
 
   /// The single selected segment's value, out of the 3-way System/On/Off
-  /// `SegmentedButton<HapticsMode>`.
+  /// `AppPillSwitch<HapticsMode>`.
   HapticsMode selectedMode(WidgetTester tester) {
-    final button =
-        tester.widget<SegmentedButton<HapticsMode>>(find.byType(SegmentedButton<HapticsMode>));
-    return button.selected.single;
+    final button = tester.widget<AppPillSwitch<HapticsMode>>(
+        find.byType(AppPillSwitch<HapticsMode>));
+    return button.selected;
   }
 
-  testWidgets('Haptic Feedback defaults to System when nothing has been saved yet',
+  testWidgets(
+      'Haptic Feedback defaults to System when nothing has been saved yet',
       (tester) async {
     await tester.pumpWidget(await buildTestApp(FakeHapticsStorage()));
     await tester.pumpAndSettle();
@@ -46,6 +48,9 @@ void main() {
     await tester.pumpWidget(await buildTestApp(storage));
     await tester.pumpAndSettle();
 
+    // The Profile page is longer now, so scroll the button into view first.
+    await tester.ensureVisible(find.text('Off'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Off'));
     await tester.pumpAndSettle();
 
@@ -53,12 +58,23 @@ void main() {
     expect(storage.mode, HapticsMode.off);
   });
 
-  testWidgets('A previously-saved "On" choice loads correctly',
-      (tester) async {
+  testWidgets('A previously-saved "On" choice loads correctly', (tester) async {
     final storage = FakeHapticsStorage()..mode = HapticsMode.on;
     await tester.pumpWidget(await buildTestApp(storage));
     await tester.pumpAndSettle();
 
     expect(selectedMode(tester), HapticsMode.on);
+  });
+
+  testWidgets('the pill labels stay on one line (no "Syste / m" wrapping)',
+      (tester) async {
+    await tester.pumpWidget(await buildTestApp(FakeHapticsStorage()));
+    await tester.pumpAndSettle();
+
+    for (final system in find.text('System').evaluate()) {
+      final size = tester.getSize(find.byElementPredicate((e) => e == system));
+      // One line of label text is well under 24px tall.
+      expect(size.height, lessThan(24));
+    }
   });
 }

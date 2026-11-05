@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#ffffff</color>
+    <!-- Native launch screen background: the TFN cream, matching the Flutter
+         splash screen so the hand-over from native to Flutter is seamless. -->
+    <color name="splash_background">#F6F1E4</color>
 </resources>

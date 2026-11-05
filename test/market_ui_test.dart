@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/config/feature_flags.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
@@ -163,5 +164,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
     },
+    // The Market tab only exists while Paper Trading is part of the build.
+    skip: !kPaperTradingEnabled,
   );
 }

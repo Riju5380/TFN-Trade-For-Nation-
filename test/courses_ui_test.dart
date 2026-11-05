@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
+import 'package:tfn/features/courses/widgets/course_tab_switch.dart';
+import 'package:tfn/features/courses/widgets/course_category_chips.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/core/payments/razorpay_checkout_service.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
@@ -18,6 +21,17 @@ import 'helpers/fake_payments.dart';
 /// Explore/Purchased sub-tabs, server-side search/filter, module completion,
 /// rating, the exam flow, free self-enroll, and the real Razorpay purchase
 /// flow (using [FakeRazorpayCheckoutService] instead of the real SDK).
+/// The vertical list that holds the course cards — found as the scrollable
+/// around the first card, rather than "the last Scrollable on screen", which
+/// also matches the search field and the category chips and changes whenever
+/// another tab adds a scroll view.
+Finder _courseListScrollable() => find
+    .ancestor(
+      of: find.byType(CourseCard).first,
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
 void main() {
   Future<void> pumpCoursesTab(
     WidgetTester tester,
@@ -37,11 +51,92 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
     await tester.pumpAndSettle();
   }
 
   group('CoursesScreen', () {
+    testWidgets(
+        'hiding the keyboard (Back button) also takes focus off the search '
+        'box', (tester) async {
+      await pumpCoursesTab(tester, FakeCourseRepository());
+      addTearDown(tester.view.resetViewInsets);
+
+      final field = find.byType(TextField);
+      await tester.tap(field);
+      // The keyboard slides up...
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      // ...and Back hides it.
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+    });
+
+    testWidgets('tapping outside the search box takes focus off it',
+        (tester) async {
+      await pumpCoursesTab(tester, FakeCourseRepository());
+      final field = find.byType(TextField);
+      await tester.tap(field);
+      await tester.pump();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+
+      await tester.tapAt(const Offset(5, 500));
+      await tester.pump();
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+    });
+
+    testWidgets(
+        'scrolling down hides the search box but keeps the switch pinned, '
+        'and the first card is not hidden under it', (tester) async {
+      await pumpCoursesTab(tester, FakeCourseRepository());
+
+      final switchRect = tester.getRect(find.byType(CourseTabSwitch));
+      final firstCard = tester.getRect(find.byType(CourseCard).first);
+      // Nothing hidden: the first card starts below the pinned switch.
+      expect(firstCard.top, greaterThanOrEqualTo(switchRect.bottom));
+
+      await tester.drag(_courseListScrollable(), const Offset(0, -300));
+      await tester.pumpAndSettle();
+
+      // The switch is still on screen (pinned, now at the top edge of the
+      // page), and the search box has scrolled away above it.
+      final pinned = tester.getRect(find.byType(CourseTabSwitch));
+      expect(pinned.height, switchRect.height);
+      expect(pinned.top, lessThan(switchRect.top));
+      expect(pinned.top, greaterThan(0));
+      final searchFinder = find.byType(TextField);
+      final searchGone = searchFinder.evaluate().isEmpty ||
+          tester.getRect(searchFinder).bottom <= pinned.top;
+      expect(searchGone, isTrue);
+    });
+
+    testWidgets(
+        'the switch stays put while swiping between tabs, and its padding is '
+        'the same all round', (tester) async {
+      await pumpCoursesTab(tester, FakeCourseRepository());
+
+      final switchFinder = find.byType(CourseTabSwitch);
+      final before = tester.getRect(switchFinder);
+
+      // Equal gap: container height = 40 (segment) + 4 + 4 (padding) + 2
+      // (1px border each side) — no extra stretch above/below the segment.
+      expect(before.height, 50);
+
+      // Drag the lists sideways part-way: the switch must not move at all.
+      final gesture = await tester.startGesture(tester.getCenter(
+        find.byType(CourseCard).first,
+      ));
+      await gesture.moveBy(const Offset(-150, 0));
+      await tester.pump();
+      expect(tester.getRect(switchFinder), before);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(switchFinder), before);
+    });
+
     testWidgets(
         'Explore Courses lists courses without access; Purchased Courses '
         'lists courses with access', (tester) async {
@@ -53,7 +148,7 @@ void main() {
       expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
           findsNothing);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
           findsOneWidget);
@@ -67,11 +162,24 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Equity'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Options'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(CourseCategoryChips), matching: find.text('All')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(CourseCategoryChips),
+              matching: find.text('Equity')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(CourseCategoryChips),
+              matching: find.text('Options')),
+          findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Options'));
+      await tester.tap(find.descendant(
+          of: find.byType(CourseCategoryChips),
+          matching: find.text('Options')));
       await tester.pumpAndSettle();
       expect(repo.lastRequestedCategoryId, 2);
 
@@ -99,25 +207,32 @@ void main() {
           .tap(find.widgetWithText(CourseCard, 'Options Trading Masterclass'));
       await tester.pumpAndSettle();
 
-      // Locked before purchase — module content shows a lock icon, no tap.
-      expect(find.text('Option chain walkthrough'), findsOneWidget);
+      // Locked before purchase — the curriculum is collapsed, each class shows
+      // a lock, and its lessons are not listed until the course is owned.
       expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
+      expect(find.text('Option chain walkthrough'), findsNothing);
+      // Everyone can see the average rating, but only owners can rate.
+      expect(find.text('Students who buy this course can rate it.'),
+          findsOneWidget);
       expect(find.textContaining('Buy Course'), findsOneWidget);
 
       await tester.tap(find.textContaining('Buy Course'));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Buy Course'), findsNothing);
+      // Owning the course opens its curriculum and the rating card.
+      expect(find.text('Option chain walkthrough'), findsOneWidget);
+      expect(find.text('Rate this course'), findsOneWidget);
       expect(repo.lastPurchasedCourseId, testExploreCourse.id);
       expect(checkout.lastKeyId, 'rzp_test_fake');
       expect(repo.lastVerifiedPurchase?.$1, testExploreCourse.id);
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
           findsNothing);
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       // Two cards now qualify for this tab (the always-purchased Equity
       // course plus this newly-bought one) — the second may not be built
@@ -125,7 +240,7 @@ void main() {
       final optionsCard =
           find.widgetWithText(CourseCard, 'Options Trading Masterclass');
       await tester.scrollUntilVisible(optionsCard, 200.0,
-          scrollable: find.byType(Scrollable).last);
+          scrollable: _courseListScrollable());
       expect(optionsCard, findsOneWidget);
     });
 
@@ -153,13 +268,13 @@ void main() {
       expect(find.text('Enroll — Free'), findsNothing);
       expect(repo.lastEnrolledCourseId, testFreeCourse.id);
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       final freeCard = find.widgetWithText(CourseCard, 'Investing Basics');
       await tester.scrollUntilVisible(freeCard, 200.0,
-          scrollable: find.byType(Scrollable).last);
+          scrollable: _courseListScrollable());
       expect(freeCard, findsOneWidget);
     });
 
@@ -199,7 +314,7 @@ void main() {
       );
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
@@ -233,7 +348,8 @@ void main() {
 
       expect(repo.lastCompletedModule, (testPurchasedCourse.id, 1));
       expect(find.textContaining('Course completed!'), findsOneWidget);
-      expect(find.text('100% complete'), findsOneWidget);
+      // The progress card shows the percentage on its own line.
+      expect(find.text('100%'), findsOneWidget);
     });
 
     testWidgets('rating a course calls the repository with the tapped value',
@@ -241,26 +357,32 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
       await tester.pumpAndSettle();
 
-      final starButtons = find.descendant(
-        of: find.byType(IconButton),
-        matching: find.byIcon(Icons.star_rounded),
-      );
-      expect(starButtons, findsNWidgets(5));
-
-      // Tap the 4th star.
-      final fourthStar = starButtons.at(3);
+      // Five tappable stars; tapping one only picks it (nothing is sent yet).
+      final fourthStar = find.byTooltip('Rate 4 stars');
+      expect(find.byTooltip('Rate 1 star'), findsOneWidget);
       await tester.ensureVisible(fourthStar);
       await tester.pumpAndSettle();
       await tester.tap(fourthStar);
       await tester.pumpAndSettle();
+      expect(repo.lastRating, isNull);
+      expect(find.text('Good'), findsOneWidget);
+
+      // Submit sends it.
+      final submit = find.text('Submit rating');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
 
       expect(repo.lastRating, (testPurchasedCourse.id, 4));
+      expect(find.text('Thanks for rating!'), findsOneWidget);
+      expect(find.text('Change rating'), findsOneWidget);
     });
 
     testWidgets(
@@ -269,7 +391,7 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
@@ -356,8 +478,7 @@ void main() {
   });
 
   group('CourseDetailNotifier.purchase', () {
-    test(
-        'creates a Razorpay order, opens checkout, and verifies on success',
+    test('creates a Razorpay order, opens checkout, and verifies on success',
         () async {
       final repo = FakeCourseRepository();
       final checkout = FakeRazorpayCheckoutService();
@@ -419,8 +540,7 @@ void main() {
           .read(courseDetailProvider(testExploreCourse.id).notifier)
           .purchase();
 
-      final state =
-          container.read(courseDetailProvider(testExploreCourse.id));
+      final state = container.read(courseDetailProvider(testExploreCourse.id));
       expect(state.course!.hasAccess, isFalse);
       expect(state.purchaseError, isNull);
       expect(state.isPurchasing, isFalse);
@@ -428,8 +548,7 @@ void main() {
   });
 
   group('CourseModule.allContentConsumed', () {
-    test('a module with one openable video is gated until it is consumed',
-        () {
+    test('a module with one openable video is gated until it is consumed', () {
       final module = testPurchasedCourseDetail.modules.first;
       expect(module.contents.single.payloadKind, ContentPayloadKind.link);
 

@@ -10,11 +10,14 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/app_search_field.dart';
+import '../../../core/widgets/auto_refresh.dart';
 import 'package:go_router/go_router.dart';
 import '../models/course_model.dart';
 import '../providers/courses_provider.dart';
 import '../widgets/course_card.dart';
 import '../widgets/course_category_chips.dart';
+import '../widgets/course_tab_switch.dart';
 
 /// Hosts the Explore Courses / Purchased Courses sub-tabs. Each tab renders
 /// its own search bar, category chips, pinned tab switcher, and list as one
@@ -27,36 +30,84 @@ class CoursesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        body: TabBarView(
-          children: [
-            _CoursesList(
-              coursesProvider: exploreCoursesProvider,
-              emptyMessage: "You've purchased every available course!",
+    return AutoRefresh(
+        onRefresh: () =>
+            ref.read(coursesFeedProvider.notifier).refreshSilently(),
+        child: DefaultTabController(
+          length: 2,
+          child: Scaffold(
+            // The search box and categories scroll away as you read down the
+            // list; the Explore/Purchased switch stays pinned. It lives in the
+            // NestedScrollView header, OUTSIDE the swipeable pages, so it
+            // never moves while swiping between tabs.
+            body: NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                const SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      _CoursesSearchBar(),
+                      CourseCategoryChips(),
+                      SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+                // The absorber tells the lists below how much room the pinned
+                // switch takes, so their first card is not hidden under it.
+                SliverOverlapAbsorber(
+                  handle:
+                      NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+                  sliver: SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _CoursesSwitchDelegate(
+                      backgroundColor:
+                          Theme.of(context).scaffoldBackgroundColor,
+                      purchasedCount:
+                          ref.watch(purchasedCoursesProvider).length,
+                    ),
+                  ),
+                ),
+              ],
+              body: TabBarView(
+                children: [
+                  _CoursesList(
+                    coursesProvider: exploreCoursesProvider,
+                    emptyMessage: "You've purchased every available course!",
+                  ),
+                  _CoursesList(
+                    coursesProvider: purchasedCoursesProvider,
+                    emptyMessage:
+                        'No purchased courses yet — explore courses to get started.',
+                  ),
+                ],
+              ),
             ),
-            _CoursesList(
-              coursesProvider: purchasedCoursesProvider,
-              emptyMessage:
-                  'No purchased courses yet — explore courses to get started.',
-            ),
-          ],
-        ),
+          ),
+        ));
+  }
+}
+
+/// The search box above the tabs. Calls [CoursesFeedNotifier.setSearchQuery],
+/// which debounces before firing the real `?q=` network request.
+class _CoursesSearchBar extends ConsumerWidget {
+  const _CoursesSearchBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final notifier = ref.read(coursesFeedProvider.notifier);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 12.0),
+      child: AppSearchField(
+        hint: 'Search courses',
+        query: ref.watch(coursesFeedProvider.select((s) => s.searchQuery)),
+        onChanged: notifier.setSearchQuery,
+        onClear: () => notifier.setSearchQuery(''),
       ),
     );
   }
 }
 
-/// One sub-tab's full scrollable content: search bar, category chips, the
-/// pinned Explore/Purchased tab switcher, then loading/error/empty states or
-/// the course list with infinite scroll and pull-to-refresh — all as slivers
-/// in a single [CustomScrollView], so it scrolls as one continuous list
-/// instead of a separately-coordinated header + list.
-///
-/// The [TabBar] here has no explicit `controller` — it picks up the shared
-/// one from the ancestor `DefaultTabController` in [CoursesScreen], so both
-/// tabs' embedded tab bars always show the same selection.
+/// One sub-tab's scrollable list: loading/error/empty states or the course
+/// cards, with infinite scroll and pull-to-refresh.
 ///
 /// Explore and Purchased both read from the same underlying
 /// [coursesFeedProvider] fetch (there's no server-side `has_access` filter
@@ -75,32 +126,25 @@ class _CoursesList extends ConsumerStatefulWidget {
 }
 
 class _CoursesListState extends ConsumerState<_CoursesList> {
-  late final TextEditingController _searchController;
-  late final ScrollController _scrollController;
-
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
-    _scrollController = ScrollController()..addListener(_onScroll);
   }
 
   @override
   void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
   /// Requests the next page once the user scrolls within 200px of the
   /// bottom. [CoursesFeedNotifier.loadMore] is itself a no-op while a fetch
   /// is already in flight or once there's no next page.
-  void _onScroll() {
-    if (_scrollController.position.pixels >=
-        _scrollController.position.maxScrollExtent - 200) {
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis == Axis.vertical &&
+        n.metrics.pixels >= n.metrics.maxScrollExtent - 200) {
       ref.read(coursesFeedProvider.notifier).loadMore();
     }
+    return false;
   }
 
   @override
@@ -108,94 +152,21 @@ class _CoursesListState extends ConsumerState<_CoursesList> {
     final feedState = ref.watch(coursesFeedProvider);
     final courses = ref.watch(widget.coursesProvider);
 
-    // Keep controller text in sync with provider state if cleared
-    // externally (e.g. the clear button below).
-    if (_searchController.text != feedState.searchQuery) {
-      _searchController.value = TextEditingValue(
-        text: feedState.searchQuery,
-        selection:
-            TextSelection.collapsed(offset: feedState.searchQuery.length),
-      );
-    }
-
     return RefreshIndicator(
       onRefresh: () => ref.read(coursesFeedProvider.notifier).refresh(),
-      child: CustomScrollView(
-        controller: _scrollController,
-        // Keeps pull-to-refresh reachable even when the list is shorter
-        // than the viewport (loading/error/empty states).
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                _buildSearchBar(context, feedState),
-                const CourseCategoryChips(),
-                const SizedBox(height: 6.0),
-              ],
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: CustomScrollView(
+          // Keeps pull-to-refresh reachable even when the list is shorter
+          // than the viewport (loading/error/empty states).
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            // Keeps the first card clear of the pinned header above.
+            SliverOverlapInjector(
+              handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
             ),
-          ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _CoursesTabBarDelegate(
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-              tabBar: TabBar(
-                labelStyle: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
-                unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
-                labelPadding: EdgeInsets.zero,
-                indicatorWeight: 2.0,
-                tabs: const [
-                  Tab(text: 'Explore Courses'),
-                  Tab(text: 'Purchased Courses'),
-                ],
-              ),
-            ),
-          ),
-          ..._buildListSlivers(context, feedState, courses),
-        ],
-      ),
-    );
-  }
-
-  /// Builds the search [TextField] input bar. Calls
-  /// [CoursesFeedNotifier.setSearchQuery], which debounces before firing the
-  /// real `?q=` network request.
-  Widget _buildSearchBar(BuildContext context, CoursesFeedState feedState) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20.0, 0.0, 20.0, 6.0),
-      child: TextField(
-        controller: _searchController,
-        style: theme.textTheme.bodyMedium,
-        onChanged: (query) =>
-            ref.read(coursesFeedProvider.notifier).setSearchQuery(query),
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: 'Search courses by title...',
-          prefixIcon: const Icon(Icons.search, size: 20),
-          suffixIcon: feedState.searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear, size: 18),
-                  onPressed: () {
-                    _searchController.clear();
-                    ref.read(coursesFeedProvider.notifier).setSearchQuery('');
-                  },
-                )
-              : null,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24.0),
-            borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(24.0),
-            borderSide:
-                BorderSide(color: theme.colorScheme.primary, width: 1.5),
-          ),
+            ..._buildListSlivers(context, feedState, courses),
+          ],
         ),
       ),
     );
@@ -259,7 +230,8 @@ class _CoursesListState extends ConsumerState<_CoursesList> {
 
     return [
       SliverPadding(
-        padding: const EdgeInsets.all(12.0),
+        padding: EdgeInsets.fromLTRB(
+            20.0, 4.0, 20.0, 20.0 + MediaQuery.paddingOf(context).bottom),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
@@ -284,37 +256,45 @@ class _CoursesListState extends ConsumerState<_CoursesList> {
   }
 }
 
-/// Pins the Explore/Purchased [tabBar] at the top once the search bar/chips
-/// above it have scrolled away, so switching tabs stays reachable without
-/// scrolling back up. Needs an opaque [backgroundColor] since — unlike a
-/// scrolled-past sliver — a pinned one keeps sitting above the list content
-/// scrolling underneath it.
-class _CoursesTabBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar tabBar;
+/// Pins the Explore/Purchased switch at the top once the search box and
+/// chips above it have scrolled away. Opaque [backgroundColor], because list
+/// content scrolls underneath it.
+class _CoursesSwitchDelegate extends SliverPersistentHeaderDelegate {
   final Color backgroundColor;
+  final int purchasedCount;
 
-  /// Constructs a [_CoursesTabBarDelegate] pinning [tabBar] over [backgroundColor].
-  _CoursesTabBarDelegate({required this.tabBar, required this.backgroundColor});
+  /// Constructs a [_CoursesSwitchDelegate].
+  _CoursesSwitchDelegate(
+      {required this.backgroundColor, required this.purchasedCount});
+
+  /// The switch (50) plus 12 of space below it.
+  static const double _height = 62;
 
   @override
-  double get minExtent => tabBar.preferredSize.height;
+  double get minExtent => _height;
 
   @override
-  double get maxExtent => tabBar.preferredSize.height;
+  double get maxExtent => _height;
 
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      height: minExtent,
+      height: _height,
       color: backgroundColor,
-      child: Material(color: Colors.transparent, child: tabBar),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      // Align gives the switch loose height, so it keeps its natural size
+      // instead of stretching to fill the header.
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: CourseTabSwitch(purchasedCount: purchasedCount),
+      ),
     );
   }
 
   @override
-  bool shouldRebuild(covariant _CoursesTabBarDelegate oldDelegate) {
-    return tabBar != oldDelegate.tabBar ||
-        backgroundColor != oldDelegate.backgroundColor;
+  bool shouldRebuild(covariant _CoursesSwitchDelegate oldDelegate) {
+    return backgroundColor != oldDelegate.backgroundColor ||
+        purchasedCount != oldDelegate.purchasedCount;
   }
 }

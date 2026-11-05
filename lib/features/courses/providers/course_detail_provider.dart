@@ -146,6 +146,40 @@ class CourseDetailNotifier extends StateNotifier<CourseDetailState> {
   /// Re-fetches this course (pull-to-refresh).
   Future<void> refresh() => fetch();
 
+  /// Background refresh used by auto-refresh: no spinner, no error banner,
+  /// and the old course stays on screen if the request fails.
+  ///
+  /// Skipped while the user is mid-action (rating, buying, ticking a class,
+  /// or a normal load), so a refresh can never overwrite what they're doing.
+  Future<void> refreshSilently() async {
+    final token = _ref.read(authProvider).token;
+    if (token == null || state.course == null) return;
+    if (state.isLoading ||
+        state.isRating ||
+        state.isPurchasing ||
+        state.completingModuleIds.isNotEmpty) {
+      return;
+    }
+    try {
+      final course =
+          await _repository.fetchCourseDetail(courseId, token: token);
+      if (!mounted) return;
+      // Re-check: the user may have started an action while we waited.
+      if (state.isRating ||
+          state.isPurchasing ||
+          state.completingModuleIds.isNotEmpty) {
+        return;
+      }
+      state = state.copyWith(course: course);
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await _ref.read(authProvider.notifier).logout();
+      }
+    } catch (_) {
+      // Ignored: keep showing the last good data.
+    }
+  }
+
   /// Submits (or replaces) the user's [stars] rating for this course
   /// (§5.15). A 403 ("no access") or 422 (bad value) both surface via
   /// [CourseDetailState.ratingError] — a real user should rarely see either

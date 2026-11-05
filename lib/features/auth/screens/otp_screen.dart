@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/otp/otp_provider_exception.dart';
 import '../../../core/otp/otp_provider_service.dart';
+import '../../../core/widgets/app_icon_badge.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../models/reset_password_args_model.dart';
@@ -201,78 +202,82 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     final isSignup = widget.args.purpose == OtpPurpose.signup;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Verify OTP'),
-      ),
+      // Back arrow only; the headline below is the page title.
+      appBar: AppBar(),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        // Scrollable so the page still fits when the keyboard is open (the
+        // icon chip makes it taller than the space left above the keyboard).
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: AppIconBadge(icon: Icons.verified_user_outlined),
+              ),
+              const SizedBox(height: 20),
+              Text(
                 'Enter Verification Code',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineLarge?.copyWith(fontSize: 28),
               ),
               const SizedBox(height: 8),
               Text(
                 isSignup
                     ? 'We sent a 6-digit code to your registered mobile number.'
                     : 'Enter the 6-digit verification code to reset your password.',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
-                ),
+                style: theme.textTheme.bodySmall,
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
 
-              // 6 Digit Input Boxes
+              // 6 Digit Input Boxes — equal-width so they fill the screen.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: List.generate(_codeLength, (index) {
-                  return SizedBox(
-                    width: 44,
-                    height: 60,
-                    child: TextField(
-                      controller: _controllers[index],
-                      focusNode: _focusNodes[index],
-                      keyboardType: TextInputType.number,
-                      textAlign: TextAlign.center,
-                      maxLength: 1,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
+                children: [
+                  for (var index = 0; index < _codeLength; index++) ...[
+                    if (index > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 58,
+                        child: TextField(
+                          controller: _controllers[index],
+                          focusNode: _focusNodes[index],
+                          keyboardType: TextInputType.number,
+                          textAlign: TextAlign.center,
+                          maxLength: 1,
+                          style: const TextStyle(
+                            fontFamily: 'JetBrainsMono',
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: const InputDecoration(
+                            counterText: '',
+                            // Zero side padding lets the digit centre in a
+                            // narrow box; the rounded border and colors come
+                            // from the app-wide input theme.
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(vertical: 16),
+                          ),
+                          onChanged: (value) {
+                            if (value.isNotEmpty && index < _codeLength - 1) {
+                              FocusScope.of(context)
+                                  .requestFocus(_focusNodes[index + 1]);
+                            } else if (value.isEmpty && index > 0) {
+                              FocusScope.of(context)
+                                  .requestFocus(_focusNodes[index - 1]);
+                            }
+                          },
+                        ),
                       ),
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                      decoration: const InputDecoration(
-                        counterText: '',
-                        // Default OutlineInputBorder content padding eats
-                        // most of a 44px-wide box, pushing the digit off to
-                        // one side — isDense + zero padding lets it center
-                        // in the box regardless of how narrow it is.
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(vertical: 12),
-                        border: OutlineInputBorder(),
-                      ),
-                      onChanged: (value) {
-                        if (value.isNotEmpty && index < _codeLength - 1) {
-                          FocusScope.of(context)
-                              .requestFocus(_focusNodes[index + 1]);
-                        } else if (value.isEmpty && index > 0) {
-                          FocusScope.of(context)
-                              .requestFocus(_focusNodes[index - 1]);
-                        }
-                      },
                     ),
-                  );
-                }),
+                  ],
+                ],
               ),
               const SizedBox(height: 16),
 
@@ -281,10 +286,10 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   padding: const EdgeInsets.only(bottom: 16.0),
                   child: Text(
                     _errorMessage!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.error,
+                      fontWeight: FontWeight.w600,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -293,25 +298,18 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               ElevatedButton(
                 onPressed: _isSubmitting ? null : _onVerifyPressed,
                 style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+                  minimumSize: const Size.fromHeight(52),
                 ),
                 child: _isSubmitting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: colors.onPrimary,
+                        ),
                       )
-                    : const Text(
-                        'Verify OTP',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+                    : const Text('Verify OTP'),
               ),
               const SizedBox(height: 24),
 
@@ -323,10 +321,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   if (_resendSeconds > 0)
                     Text(
                       'Resend in ${_resendSeconds}s',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).textTheme.bodyMedium?.color,
-                      ),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
                     )
                   else
                     GestureDetector(
@@ -335,7 +330,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         _isResending ? 'Sending…' : 'Resend OTP',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
+                          color: colors.primary,
                         ),
                       ),
                     ),

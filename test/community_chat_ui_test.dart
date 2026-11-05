@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/config/feature_flags.dart';
 import 'package:tfn/core/network/api_exception.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/community_chat/models/chat_message_model.dart';
@@ -267,15 +269,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Chat'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
       await tester.pumpAndSettle();
     }
 
     testWidgets('shows the backlog', (tester) async {
       await pumpChatTab(tester, FakeCommunityChatRepository());
 
-      expect(find.text('Anyone else watching the banking index?'),
-          findsOneWidget);
+      expect(
+          find.text('Anyone else watching the banking index?'), findsOneWidget);
       expect(find.text('Morning all!'), findsOneWidget);
     });
 
@@ -287,9 +289,16 @@ void main() {
       await pumpChatTab(tester, repository);
 
       expect(find.text('Community Chat is locked'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Explore Courses'),
-          findsOneWidget);
+      expect(
+          find.widgetWithText(FilledButton, 'Explore Courses'), findsOneWidget);
 
+      // The Paper Trading button (and its Wallet destination) only exist
+      // while Paper Trading is part of the build.
+      if (!kPaperTradingEnabled) {
+        expect(
+            find.widgetWithText(OutlinedButton, 'Paper Trading'), findsNothing);
+        return;
+      }
       await tester.tap(find.widgetWithText(OutlinedButton, 'Paper Trading'));
       await tester.pumpAndSettle();
       expect(find.text('Wallet Screen'), findsOneWidget);
@@ -392,7 +401,8 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-            of: find.byType(ReportMessageSheet), matching: find.byType(TextField)),
+            of: find.byType(ReportMessageSheet),
+            matching: find.byType(TextField)),
         'Promotional spam',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
@@ -406,8 +416,8 @@ void main() {
         'it reconnects', (tester) async {
       final repository = FakeCommunityChatRepository();
       await pumpChatTab(tester, repository);
-      expect(find.text('Anyone else watching the banking index?'),
-          findsOneWidget);
+      expect(
+          find.text('Anyone else watching the banking index?'), findsOneWidget);
 
       // Socket drops — add a new message "server-side" and let the poll
       // pick it up on its next tick. `pump(duration)`, not `pumpAndSettle()`,

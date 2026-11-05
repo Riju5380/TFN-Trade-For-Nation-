@@ -384,6 +384,16 @@ class Course {
   /// When this course was created.
   final DateTime createdAt;
 
+  /// When the current user's access to this course ends, or `null`.
+  ///
+  /// NOT sent by the API today: `GET /courses` only returns the course's
+  /// `validity_days` and `has_access`, never the purchase's own `expires_at`
+  /// (docs/COURSES_GUIDE.md §9.1). This is parsed from an optional
+  /// `access_expires_at` field so a countdown appears the moment the backend
+  /// starts sending it; until then it stays `null` and [access] reports only
+  /// what is really known (lifetime vs an N-day window).
+  final DateTime? accessExpiresAt;
+
   /// Percentage of modules completed by the current user, `0`–`100`, or
   /// `null` while [hasAccess] is `false` (progress isn't meaningful yet).
   final double? courseProgressPercent;
@@ -413,6 +423,7 @@ class Course {
     this.category,
     this.duration,
     this.validityDays,
+    this.accessExpiresAt,
     this.averageRating,
     this.courseProgressPercent,
     this.courseCompleted,
@@ -444,6 +455,9 @@ class Course {
       instructorName: json['instructor_name'] as String? ?? '',
       duration: json['duration'] as String?,
       validityDays: json['validity_days'] as int?,
+      accessExpiresAt: json['access_expires_at'] is String
+          ? DateTime.tryParse(json['access_expires_at'] as String)
+          : null,
       averageRating: (json['average_rating'] as num?)?.toDouble(),
       ratingCount: json['rating_count'] as int,
       studentCount: json['student_count'] as int,
@@ -485,6 +499,7 @@ class Course {
       instructorName: instructorName,
       duration: duration,
       validityDays: validityDays,
+      accessExpiresAt: accessExpiresAt,
       averageRating: averageRating ?? this.averageRating,
       ratingCount: ratingCount ?? this.ratingCount,
       studentCount: studentCount,
@@ -494,6 +509,52 @@ class Course {
           courseProgressPercent ?? this.courseProgressPercent,
       courseCompleted: courseCompleted ?? this.courseCompleted,
       modules: modules ?? this.modules,
+    );
+  }
+
+  /// Courses priced above this (in INR) get the premium experience: a gold
+  /// badge and accents on cards, the course page and the video player.
+  static const double premiumPriceThreshold = 10000;
+
+  /// Whether this is a premium course — priced above
+  /// [premiumPriceThreshold]. Free courses and cheaper ones are never premium.
+  bool get isPremium => price > premiumPriceThreshold;
+
+  /// What can truthfully be said about how long the user keeps access.
+  ///
+  /// With a real [accessExpiresAt] this is a live countdown; without one it
+  /// only reports the course's own window ([validityDays]) or lifetime access
+  /// — it never guesses days remaining. [now] is injectable for tests.
+  CourseAccessInfo access({DateTime? now}) {
+    final expires = accessExpiresAt;
+    if (expires != null) {
+      final remaining = expires.difference(now ?? DateTime.now());
+      if (remaining.isNegative || remaining == Duration.zero) {
+        return const CourseAccessInfo(
+          kind: CourseAccessKind.expired,
+          label: 'Access expired',
+        );
+      }
+      // Round up: 2 hours left still reads "1 day left", never "0 days".
+      final days = (remaining.inHours / 24).ceil();
+      return CourseAccessInfo(
+        kind: days <= 7
+            ? CourseAccessKind.expiringSoon
+            : CourseAccessKind.limited,
+        label: days == 1 ? '1 day left' : '$days days left',
+        daysLeft: days,
+      );
+    }
+    final window = validityDays;
+    if (window == null) {
+      return const CourseAccessInfo(
+        kind: CourseAccessKind.lifetime,
+        label: 'Lifetime access',
+      );
+    }
+    return CourseAccessInfo(
+      kind: CourseAccessKind.limited,
+      label: window == 1 ? '1-day access' : '$window-day access',
     );
   }
 
@@ -942,4 +1003,39 @@ class Certificate {
       rejectionReason: json['rejection_reason'] as String?,
     );
   }
+}
+
+/// The kinds of access a purchased course can be in.
+enum CourseAccessKind {
+  /// No expiry — the user keeps the course forever.
+  lifetime,
+
+  /// Access has an end (a window length, or a known number of days left) that
+  /// is not close yet.
+  limited,
+
+  /// A known expiry within the next 7 days.
+  expiringSoon,
+
+  /// A known expiry that has passed.
+  expired,
+}
+
+/// A display-ready summary of a course's access, from [Course.access].
+class CourseAccessInfo {
+  /// Which kind of access this is.
+  final CourseAccessKind kind;
+
+  /// Short text for a chip, e.g. `Lifetime access` or `12 days left`.
+  final String label;
+
+  /// Whole days left, only when a real expiry date is known.
+  final int? daysLeft;
+
+  /// Constructs a [CourseAccessInfo].
+  const CourseAccessInfo({
+    required this.kind,
+    required this.label,
+    this.daysLeft,
+  });
 }

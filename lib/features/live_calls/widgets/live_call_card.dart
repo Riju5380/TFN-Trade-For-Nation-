@@ -21,8 +21,18 @@ class LiveCallCard extends StatelessWidget {
   /// exists in this project, so this stays a small manual lookup (same
   /// convention as the card this replaces used).
   static const _monthAbbreviations = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   /// Formats [publishedAt] as e.g. "Aug 14, 09:15".
@@ -95,8 +105,11 @@ class _HeaderRow extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            call.exchange == null ? call.symbol : '${call.symbol} · ${call.exchange}',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            call.exchange == null
+                ? call.symbol
+                : '${call.symbol} · ${call.exchange}',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
           ),
         ),
         Container(
@@ -162,8 +175,8 @@ class _PricesRow extends StatelessWidget {
           ),
         if (call.stopLoss != null)
           Expanded(
-            child:
-                _PriceTile(label: 'Stop Loss', value: call.stopLoss, color: Colors.red),
+            child: _PriceTile(
+                label: 'Stop Loss', value: call.stopLoss, color: Colors.red),
           ),
       ],
     );

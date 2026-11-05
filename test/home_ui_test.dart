@@ -1,203 +1,308 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
-import 'package:tfn/features/home/widgets/quick_action_block.dart';
+import 'package:tfn/core/storage/study_storage.dart';
+import 'package:tfn/features/courses/models/study_activity_model.dart';
+import 'package:tfn/features/courses/providers/study_activity_provider.dart';
+import 'package:tfn/features/home/providers/weekly_goal_provider.dart';
+import 'package:tfn/features/home/screens/home_screen.dart';
+import 'package:tfn/features/home/widgets/home_quick_actions.dart';
+import 'package:tfn/features/home/widgets/continue_learning_card.dart';
+import 'package:tfn/features/home/widgets/home_courses_for_you.dart';
+import 'package:tfn/features/home/widgets/week_streak_card.dart';
 import 'package:tfn/features/live_calls/models/live_call_model.dart';
 import 'package:tfn/features/live_calls/widgets/live_call_card.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_courses.dart';
 import 'helpers/fake_live_calls.dart';
+import 'helpers/fake_news.dart';
+import 'helpers/fake_study_storage.dart';
 
-/// Automated widget test for the Home screen quick-action launcher grid.
+/// Pumps the real app (logged in) so it lands on Home.
+Future<void> _pumpHome(
+  WidgetTester tester, {
+  FakeStudyStorage? storage,
+  FakeLiveCallsRepository? liveCalls,
+}) async {
+  tester.view.physicalSize = const Size(800, 3000);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        ...loggedInAuthOverrides(),
+        ...coursesOverrides(),
+        ...liveCallsOverrides(repository: liveCalls),
+        ...communityChatOverrides(),
+        ...newsOverrides(repository: FakeNewsRepository()),
+        studyStorageProvider.overrideWithValue(storage ?? FakeStudyStorage()),
+      ],
+      child: const TfnApp(),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// A storage pre-filled with [secondsByDay] (day offsets from today: 0 =
+/// today, 1 = yesterday...).
+FakeStudyStorage _storageWithStudy(Map<int, int> secondsByDayAgo) {
+  final now = DateTime.now();
+  final storage = FakeStudyStorage();
+  storage.data[studyActivityKey] = jsonEncode(StudyActivity(
+    secondsByDay: {
+      for (final e in secondsByDayAgo.entries)
+        StudyActivity.dayKey(DateTime(now.year, now.month, now.day - e.key)):
+            e.value,
+    },
+  ).toJson());
+  return storage;
+}
+
 void main() {
-  testWidgets(
-      'Home screen renders 7 quick action blocks and handles navigation correctly',
-      (WidgetTester tester) async {
-    // Build TfnApp inside ProviderScope, already logged in so it lands on
-    // the shell (Home) instead of the /login gate.
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...loggedInAuthOverrides(),
-          ...coursesOverrides(),
-          ...liveCallsOverrides(),
-          ...communityChatOverrides(),
-        ],
-        child: const TfnApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+  group('Home helpers', () {
+    test('the greeting follows the hour of the day', () {
+      expect(HomeScreen.greetingForHour(8), 'Good morning');
+      expect(HomeScreen.greetingForHour(14), 'Good afternoon');
+      expect(HomeScreen.greetingForHour(19), 'Good evening');
+      expect(HomeScreen.greetingForHour(23), 'Good night');
+    });
 
-    // 1. Verify Home Screen greeting (time-of-day varies, so match any of the
-    //    4 possible greetings, and the name comes from the logged-in fake
-    //    user — see helpers/fake_auth.dart) and 7 quick-action blocks exist.
-    expect(
-      find.textContaining(RegExp(
-          r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$')),
-      findsOneWidget,
-    );
-    expect(find.widgetWithText(QuickActionBlock, 'Virtual Trading'),
-        findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'Courses'), findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'Live Calls'), findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'News'), findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'IPOs'), findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'Community Chat'),
-        findsOneWidget);
-    expect(find.widgetWithText(QuickActionBlock, 'Certifications'),
-        findsOneWidget);
+    test('the week starts on Monday', () {
+      // 4 Nov 2026 is a Wednesday.
+      expect(startOfWeek(DateTime(2026, 11, 4, 15)), DateTime(2026, 11, 2));
+      // A Monday stays itself; a Sunday belongs to the week before.
+      expect(startOfWeek(DateTime(2026, 11, 2, 9)), DateTime(2026, 11, 2));
+      expect(startOfWeek(DateTime(2026, 11, 8, 23)), DateTime(2026, 11, 2));
+    });
 
-    // Helper closure to ensure a block is visible and tap it
-    Future<void> tapQuickAction(String title) async {
-      final finder = find.widgetWithText(QuickActionBlock, title);
-      await tester.ensureVisible(finder);
-      await tester.pumpAndSettle();
-      await tester.tap(finder);
-      await tester.pumpAndSettle();
-    }
+    test('time left today counts down to midnight', () {
+      expect(timeLeftToday(DateTime(2026, 11, 4, 17, 48)), '6h 12m');
+      expect(timeLeftToday(DateTime(2026, 11, 4, 23, 15)), '45 min');
+      expect(timeLeftToday(DateTime(2026, 11, 4, 23, 59, 59)), '1 min');
+    });
 
-    // 2. Tap Virtual Trading -> switches tab to Market tab, defaulting to
-    //    the Watchlist sub-tab (seeded with a few default symbols).
-    await tapQuickAction('Virtual Trading');
-    expect(find.text('NIFTY24DECFUT'), findsOneWidget);
-
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-
-    // 3. Tap Courses -> switches tab to Courses tab (now the real Explore/
-    //    Purchased sub-tabs, defaulting to Explore Courses).
-    await tapQuickAction('Courses');
-    expect(find.text('Explore Courses'), findsOneWidget);
-
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-
-    // 4. Tap News -> switches tab to News tab — the feed itself is now
-    //    real, fetched data (no dummy headline to assert on), so check the
-    //    screen's static search bar instead.
-    await tapQuickAction('News');
-    expect(
-      find.text('Search loaded articles by title or content...'),
-      findsOneWidget,
-    );
-
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-
-    // 5. Tap Live Calls -> navigates to the real LiveCallsScreen, showing
-    //    the backend-backed feed (fake repository's canned calls here —
-    //    there's no client-side lock/upsell state anymore, see
-    //    REQUIREMENTS.md §5a).
-    await tapQuickAction('Live Calls');
-    expect(find.text('Live Calls'), findsOneWidget); // AppBar title
-    expect(find.text('ADANIPOWER · NSE'), findsOneWidget);
-
-    // Go back to Home
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-
-    // 6. Tap IPOs -> switches to the Market tab and jumps straight to its
-    //    IPOs sub-tab (not a pushed route — same tab-switch pattern as
-    //    Virtual Trading, via marketTabRequestProvider).
-    await tapQuickAction('IPOs');
-    expect(find.text('Northgate Renewables Ltd.'), findsOneWidget);
-
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-
-    // 7. Tap Community Chat -> switches to the Chat tab (global feed, now
-    //    fully built), not a pushed route. The fake repository's default
-    //    happy path is eligible, so this lands on the live feed, not the
-    //    access-denied state.
-    await tapQuickAction('Community Chat');
-    expect(find.text('Anyone else watching the banking index?'),
-        findsOneWidget);
-
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-
-    // 8. Tap Certifications -> navigates to the real CertificationsScreen
-    //    (now fully scoped), showing the empty state since no certificates
-    //    are approved by default.
-    await tapQuickAction('Certifications');
-    expect(find.text('Certifications'), findsOneWidget); // AppBar title
-    expect(find.text('No certificates yet'), findsOneWidget);
+    test('minutes are written as 35 min, 3h or 2h 25m', () {
+      expect(formatMinutes(35), '35 min');
+      expect(formatMinutes(180), '3h');
+      expect(formatMinutes(145), '2h 25m');
+    });
   });
 
-  testWidgets(
-      'A realtime Live Call shows a badge on the Home quick action and '
-      'Market top bar shortcut, cleared once the feed is opened',
-      (WidgetTester tester) async {
-    final repository = FakeLiveCallsRepository();
+  group('Home screen', () {
+    testWidgets('greets by first name and shows the four quick actions',
+        (tester) async {
+      await _pumpHome(tester);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          ...loggedInAuthOverrides(),
-          ...coursesOverrides(),
-          ...liveCallsOverrides(repository: repository),
-          ...communityChatOverrides(),
-        ],
-        child: const TfnApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      expect(find.text('Priya'), findsOneWidget);
+      expect(find.text('Priya Singh'), findsNothing);
+      for (final label in [
+        'Live calls',
+        'Community',
+        'My notes',
+        'Certificates',
+      ]) {
+        expect(find.widgetWithText(HomeActionCard, label), findsOneWidget,
+            reason: label);
+      }
+      expect(find.text('Latest news'), findsOneWidget);
+    });
 
-    Finder liveCallsBadge() => find.descendant(
-          of: find.widgetWithText(QuickActionBlock, 'Live Calls'),
-          matching: find.byType(Badge),
-        );
+    testWidgets('each quick action has its own colour', (tester) async {
+      await _pumpHome(tester);
 
-    // 1. No unseen call yet — no badge on Home's quick action.
-    expect(liveCallsBadge(), findsNothing);
+      final accents = tester
+          .widgetList<HomeActionCard>(find.byType(HomeActionCard))
+          .map((card) => card.tone.accent)
+          .toSet();
+      expect(accents.length, 4);
+    });
 
-    // 2. A call arrives over the (fake) socket while the user is still on
-    //    Home — the badge should appear without needing to open the feed.
-    repository.emitCall(LiveCall(
-      id: 99,
-      symbol: 'RELIANCE',
-      segment: LiveCallSegment.equity,
-      timeFrame: LiveCallTimeFrame.intraday,
-      action: LiveCallAction.buy,
-      entryPrice: 2500.0,
-      audience: LiveCallAudience.all,
-      validityType: LiveCallValidityType.today,
-      status: LiveCallStatus.active,
-      publishedAt: DateTime(2026, 8, 17, 10, 0),
-    ));
-    await tester.pumpAndSettle();
-    expect(liveCallsBadge(), findsOneWidget);
+    testWidgets('quick actions open their pages', (tester) async {
+      await _pumpHome(tester);
 
-    // 3. The Market tab's top bar shortcut shows the same badge.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.byTooltip('Live Calls'),
-          matching: find.byType(IconButton),
-        ),
-        matching: find.byType(Badge),
-      ),
-      findsOneWidget,
-    );
+      await tester.tap(find.widgetWithText(HomeActionCard, 'Live calls'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LiveCallCard), findsWidgets);
+    });
 
-    // 4. Opening the feed marks it seen — the badge disappears everywhere.
-    await tester.tap(find.byTooltip('Live Calls'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(LiveCallCard, 'RELIANCE'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+    testWidgets('a realtime live call shows NEW until the feed is opened',
+        (tester) async {
+      final repository = FakeLiveCallsRepository();
+      await _pumpHome(tester, liveCalls: repository);
 
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
-    await tester.pumpAndSettle();
-    expect(liveCallsBadge(), findsNothing);
+      expect(find.text('NEW'), findsNothing);
+
+      repository.emitCall(LiveCall(
+        id: 99,
+        symbol: 'RELIANCE',
+        segment: LiveCallSegment.equity,
+        timeFrame: LiveCallTimeFrame.intraday,
+        action: LiveCallAction.buy,
+        entryPrice: 2500.0,
+        audience: LiveCallAudience.all,
+        validityType: LiveCallValidityType.today,
+        status: LiveCallStatus.active,
+        publishedAt: DateTime(2026, 8, 17, 10, 0),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('NEW'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(HomeActionCard, 'Live calls'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('NEW'), findsNothing);
+    });
+  });
+
+  group('Courses for you', () {
+    testWidgets('lists courses the student can still buy, with price',
+        (tester) async {
+      await _pumpHome(tester);
+
+      expect(find.text('Courses for you'), findsOneWidget);
+      expect(find.byType(HomeCourseCard), findsWidgets);
+      // The fake catalogue's unpurchased course.
+      expect(
+        find.descendant(
+            of: find.byType(HomeCourseCard),
+            matching: find.text('Options Trading Masterclass')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('tapping a course opens its page', (tester) async {
+      await _pumpHome(tester);
+
+      await tester.tap(find.byType(HomeCourseCard).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Buy Course'), findsOneWidget);
+    });
+
+    testWidgets('comes before the streak card and the quick actions',
+        (tester) async {
+      await _pumpHome(tester);
+
+      final courses = tester.getTopLeft(find.text('Courses for you')).dy;
+      final streak = tester.getTopLeft(find.byType(WeekStreakCard)).dy;
+      final actions = tester.getTopLeft(find.byType(HomeQuickActions)).dy;
+      expect(courses, lessThan(streak));
+      expect(streak, lessThan(actions));
+    });
+  });
+
+  group('Streak and weekly goal card', () {
+    testWidgets('with no study yet it invites the student to begin',
+        (tester) async {
+      await _pumpHome(tester);
+
+      expect(find.text('Start your streak'), findsOneWidget);
+      expect(find.text('Study for 1 minute to begin'), findsOneWidget);
+    });
+
+    testWidgets('studied yesterday but not today: the streak is at risk',
+        (tester) async {
+      await _pumpHome(tester, storage: _storageWithStudy({1: 600}));
+
+      expect(find.text('1 day streak'), findsOneWidget);
+      expect(find.textContaining('left today'), findsOneWidget);
+    });
+
+    testWidgets('studied today: no countdown, a "Studied today" chip',
+        (tester) async {
+      await _pumpHome(tester, storage: _storageWithStudy({0: 600}));
+
+      expect(find.text('1 day streak'), findsOneWidget);
+      expect(find.text('Studied today'), findsOneWidget);
+      expect(find.textContaining('left today'), findsNothing);
+    });
+
+    testWidgets('reaching the weekly goal says so', (tester) async {
+      // 4 hours today is above the default 3 hour goal.
+      await _pumpHome(tester, storage: _storageWithStudy({0: 4 * 3600}));
+
+      expect(find.text('Weekly goal reached'), findsOneWidget);
+    });
+
+    testWidgets('shows the chosen weekly goal and lets the student change it',
+        (tester) async {
+      // 10 minutes studied this week, so the card shows time still to go.
+      final storage = _storageWithStudy({0: 600});
+      await _pumpHome(tester, storage: storage);
+      expect(find.text('Goal 3h'), findsOneWidget);
+      expect(find.text('10 min this week'), findsOneWidget);
+      expect(find.text('2h 50m left this week'), findsOneWidget);
+
+      await tester.tap(find.text('Goal 3h'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1h'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Goal 1h'), findsOneWidget);
+      expect(find.text('50 min left this week'), findsOneWidget);
+      expect(storage.data[weeklyGoalKey], '60');
+
+      // The longest choice is 10 hours.
+      await tester.tap(find.text('Goal 1h'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('10h'));
+      await tester.pumpAndSettle();
+      expect(find.text('Goal 10h'), findsOneWidget);
+      expect(storage.data[weeklyGoalKey], '600');
+    });
+
+    testWidgets('the weekly goal can be as long as 10 hours', (tester) async {
+      final storage = FakeStudyStorage();
+      await _pumpHome(tester, storage: storage);
+
+      await tester.tap(find.text('Goal 3h'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('10h'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Goal 10h'), findsOneWidget);
+      expect(storage.data[weeklyGoalKey], '600');
+    });
+
+    testWidgets('tapping the flame explains how the streak works',
+        (tester) async {
+      await _pumpHome(tester, storage: _storageWithStudy({1: 600}));
+
+      await tester.tap(find.byTooltip('How your streak works'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('How your streak works'), findsOneWidget);
+      expect(find.text('Your streak is 1 day in a row.'), findsOneWidget);
+      expect(find.text('What counts as a study day'), findsOneWidget);
+      expect(find.textContaining('at least 1 minute'), findsOneWidget);
+      expect(find.textContaining('document'), findsOneWidget);
+      expect(find.text('When it resets'), findsOneWidget);
+    });
+
+    testWidgets('the streak pill by the greeting opens the same explanation',
+        (tester) async {
+      await _pumpHome(tester);
+
+      await tester.tap(find.byTooltip('About your streak'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('How your streak works'), findsOneWidget);
+      expect(find.text('You have no streak yet. Study today to start one.'),
+          findsOneWidget);
+    });
+  });
+
+  group('Continue learning card', () {
+    testWidgets('a student with a purchased course is offered to continue',
+        (tester) async {
+      await _pumpHome(tester);
+      expect(find.byType(ContinueLearningCard), findsOneWidget);
+      expect(find.text('CONTINUE LEARNING'), findsOneWidget);
+    });
   });
 }

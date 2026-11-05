@@ -32,8 +32,7 @@ class _ContactSupportFormScreenState
     extends ConsumerState<ContactSupportFormScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _subjectController = TextEditingController();
-  final TextEditingController _descriptionController =
-      TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
 
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',

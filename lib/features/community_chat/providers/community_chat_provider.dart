@@ -212,8 +212,7 @@ class CommunityChatNotifier extends StateNotifier<CommunityChatState> {
 
     state = state.copyWith(isLoadingOlder: true);
     try {
-      final page =
-          await _repository.fetchBacklog(token: token, cursor: cursor);
+      final page = await _repository.fetchBacklog(token: token, cursor: cursor);
       final knownIds = state.messages.map((m) => m.id).toSet();
       final fresh = page.messages.where((m) => !knownIds.contains(m.id));
       state = state.copyWith(
@@ -335,7 +334,8 @@ class CommunityChatNotifier extends StateNotifier<CommunityChatState> {
       state = state.copyWith(sendError: e.message);
       return false;
     } on ApiException catch (e) {
-      state = state.copyWith(sendError: e.firstErrorFor('message') ?? e.message);
+      state =
+          state.copyWith(sendError: e.firstErrorFor('message') ?? e.message);
       return false;
     } catch (e) {
       // Anything else — a response shape we didn't anticipate, a decode

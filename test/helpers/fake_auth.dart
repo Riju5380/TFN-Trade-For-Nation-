@@ -9,6 +9,7 @@ import 'package:tfn/core/otp/otp_provider_service.dart';
 import 'package:tfn/core/storage/session_storage.dart';
 import 'package:tfn/features/auth/models/signup_payload_model.dart';
 import 'package:tfn/features/auth/models/user_model.dart';
+import 'package:tfn/features/auth/providers/splash_provider.dart';
 import 'package:tfn/features/auth/repository/auth_repository.dart';
 
 /// Canned user returned by [FakeAuthRepository]'s happy-path responses.
@@ -168,6 +169,8 @@ List<Override> loggedOutAuthOverrides({
   FakeOtpProviderService? otpProviderService,
 }) {
   return [
+    // No splash hold in tests — see splashMinDurationProvider.
+    splashMinDurationProvider.overrideWithValue(Duration.zero),
     authRepositoryProvider
         .overrideWithValue(repository ?? FakeAuthRepository()),
     sessionStorageProvider.overrideWithValue(FakeSessionStorage()),
@@ -182,6 +185,8 @@ List<Override> loggedInAuthOverrides({
   FakeOtpProviderService? otpProviderService,
 }) {
   return [
+    // No splash hold in tests — see splashMinDurationProvider.
+    splashMinDurationProvider.overrideWithValue(Duration.zero),
     authRepositoryProvider
         .overrideWithValue(repository ?? FakeAuthRepository()),
     sessionStorageProvider

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tfn/features/news/widgets/news_category_chips.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/core/network/api_exception.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
@@ -27,6 +29,12 @@ Future<ProviderContainer> _buildLoggedInContainer(
   await container.read(authProvider.notifier).restoreSession();
   return container;
 }
+
+/// A category pill inside the chip row (not the same word in a story card).
+Finder _chip(String label) => find.descendant(
+      of: find.byType(NewsCategoryChips),
+      matching: find.text(label),
+    );
 
 void main() {
   group('NewsFeedNotifier', () {
@@ -148,12 +156,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'RBI Policy'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Forex'), findsOneWidget);
+      expect(_chip('All'), findsOneWidget);
+      expect(_chip('RBI Policy'), findsOneWidget);
+      expect(_chip('Forex'), findsOneWidget);
 
       final rbiHeadline = find.text('RBI Keeps Repo Rate Unchanged at 6.5%');
       expect(rbiHeadline, findsOneWidget);
@@ -176,7 +184,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.byType(PageView), findsNothing);
       expect(rbiHeadline, findsOneWidget);
@@ -195,7 +203,7 @@ void main() {
 
       // Category filtering is always a fresh network fetch, never a
       // client-side filter.
-      await tester.tap(find.widgetWithText(FilterChip, 'Forex'));
+      await tester.tap(_chip('Forex'));
       await tester.pumpAndSettle();
       expect(repo.lastRequestedCategoryId, 2);
 
@@ -229,7 +237,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
       final rbiHeadline = find.text('RBI Keeps Repo Rate Unchanged at 6.5%');
@@ -306,13 +314,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       expect(find.text('Untitled backend edge case'), findsOneWidget);
       expect(find.text('Date unavailable'), findsOneWidget);
-      expect(find.byType(FilterChip), findsNothing);
+      expect(
+          find.descendant(
+              of: find.byType(NewsCategoryChips),
+              matching: find.byType(InkWell)),
+          findsNothing);
     });
   });
 }

@@ -117,8 +117,7 @@ class LiveCallsNotifier extends StateNotifier<LiveCallsState> {
     });
 
     _connectionSubscription?.cancel();
-    _connectionSubscription =
-        _repository.connectionStatus.listen((connected) {
+    _connectionSubscription = _repository.connectionStatus.listen((connected) {
       if (connected) {
         _stopPolling(refetch: token);
       } else {

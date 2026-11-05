@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../providers/live_calls_provider.dart';
@@ -68,8 +69,12 @@ class _LiveCallsScreenState extends ConsumerState<LiveCallsScreen> {
     if (state.calls.isEmpty) {
       return _scrollable(
         const AppInlineMessage(
-          message: 'No live calls right now. Purchase a course or subscribe '
-              'to Paper Trading to unlock exclusive calls, or check back soon.',
+          message: kPaperTradingEnabled
+              ? 'No live calls right now. Purchase a course or subscribe '
+                  'to Paper Trading to unlock exclusive calls, or check back '
+                  'soon.'
+              : 'No live calls right now. Purchase a course to unlock '
+                  'exclusive calls, or check back soon.',
           icon: Icons.campaign_outlined,
         ),
       );

@@ -45,6 +45,9 @@ class MessageBubble extends StatelessWidget {
             ? null
             : () => showModalBottomSheet<void>(
                   context: context,
+                  // Opens above the whole shell, so the floating bottom bar
+                  // cannot cover the sheet's buttons.
+                  useRootNavigator: true,
                   builder: (context) =>
                       ReportMessageSheet(messageId: message.id),
                 ),
@@ -52,8 +55,7 @@ class MessageBubble extends StatelessWidget {
           constraints: BoxConstraints(
               maxWidth: MediaQuery.of(context).size.width * 0.75),
           margin: const EdgeInsets.symmetric(vertical: 4.0),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
           decoration: BoxDecoration(
             color: isMe
                 ? theme.colorScheme.primaryContainer

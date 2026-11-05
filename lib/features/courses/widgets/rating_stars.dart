@@ -46,7 +46,7 @@ class RatingStars extends StatelessWidget {
           } else {
             icon = Icons.star_border_rounded;
           }
-          return Icon(icon, size: 16, color: Colors.amber);
+          return Icon(icon, size: 16, color: theme.colorScheme.secondary);
         }),
         const SizedBox(width: 4),
         Text(

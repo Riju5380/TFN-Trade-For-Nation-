@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/core/network/api_exception.dart';
-import 'package:tfn/features/home/widgets/quick_action_block.dart';
+import 'package:tfn/features/home/widgets/home_quick_actions.dart';
 import 'package:tfn/features/live_calls/models/live_call_model.dart';
 import 'package:tfn/features/live_calls/widgets/live_call_card.dart';
 import 'helpers/fake_auth.dart';
@@ -35,7 +35,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final quickAction = find.widgetWithText(QuickActionBlock, 'Live Calls');
+    final quickAction = find.widgetWithText(HomeActionCard, 'Live calls');
     await tester.ensureVisible(quickAction);
     await tester.pumpAndSettle();
     await tester.tap(quickAction);
@@ -112,18 +112,21 @@ void main() {
     // `pumpAndSettle()` since a live Timer.periodic never lets the tree
     // settle.
     repository.setConnected(false);
-    repository.calls = [...testLiveCalls, LiveCall(
-      id: 4,
-      symbol: 'INFY',
-      segment: LiveCallSegment.equity,
-      timeFrame: LiveCallTimeFrame.swing,
-      action: LiveCallAction.buy,
-      entryPrice: 1500.0,
-      audience: LiveCallAudience.all,
-      validityType: LiveCallValidityType.today,
-      status: LiveCallStatus.active,
-      publishedAt: DateTime(2026, 8, 18, 9, 0),
-    )];
+    repository.calls = [
+      ...testLiveCalls,
+      LiveCall(
+        id: 4,
+        symbol: 'INFY',
+        segment: LiveCallSegment.equity,
+        timeFrame: LiveCallTimeFrame.swing,
+        action: LiveCallAction.buy,
+        entryPrice: 1500.0,
+        audience: LiveCallAudience.all,
+        validityType: LiveCallValidityType.today,
+        status: LiveCallStatus.active,
+        publishedAt: DateTime(2026, 8, 18, 9, 0),
+      )
+    ];
     await tester.pump(const Duration(seconds: 60));
     await tester.pump();
     expect(find.byType(LiveCallCard), findsNWidgets(3));
