@@ -34,7 +34,7 @@ lib/
 │   │                              # pusher_client_socket as a Stream). Generic, not
 │   │                              # Live-Calls-specific — Community Chat's real backend
 │   │                              # contract confirms it reuses this same Reverb server
-│   │                              # (COMMUNITY_CHAT_API_GUIDE.md §4, FLUTTER_APP_API_GUIDE.md §11)
+│   │                              # (BACKEND_API_STATUS.md §11, FLUTTER_APP_API_GUIDE.md §11)
 │   └── router/                   # Navigation setup (go_router); routerProvider gates
 │                                  # every route on auth_provider's session status
 │
@@ -56,7 +56,7 @@ lib/
 │   │                              # call has arrived unseen)
 │   │
 │   ├── live_calls/                # reachable via Home's "Live Calls" quick action. Real
-│   │   │                          # logic (see LIVE_CALLS_API_GUIDE.md, REQUIREMENTS.md
+│   │   │                          # logic (see BACKEND_API_STATUS.md §9, REQUIREMENTS.md
 │   │   │                          # section 5a) — no client-side lock/upsell screen; the
 │   │   │                          # backend's per-call `audience` field means an
 │   │   │                          # ineligible user's feed is just whatever the server sends.
@@ -125,7 +125,7 @@ lib/
 │   │   ├── widgets/               # message_bubble.dart, message_input_bar.dart,
 │   │   │                          # unlock_prompt.dart (shown to non-course-purchasers)
 │   │   ├── providers/             # Chat feed state (dummy in Phase 1; the real backend
-│   │   │                          # contract — COMMUNITY_CHAT_API_GUIDE.md — confirms
+│   │   │                          # contract — BACKEND_API_STATUS.md §10 — confirms
 │   │   │                          # this will be REST backlog + a PRIVATE per-user Reverb
 │   │   │                          # channel, the exact same shape live_calls/ already uses
 │   │   │                          # — not polling, and not a public channel either)
@@ -133,7 +133,7 @@ lib/
 │   │   └── repository/            # Will follow the Live Calls precedent literally — REST
 │   │                              # backlog fetch + subscribe to a private per-user channel
 │   │                              # via core/realtime/'s existing Reverb service + the same
-│   │                              # /broadcasting/auth setup, per COMMUNITY_CHAT_API_GUIDE.md
+│   │                              # /broadcasting/auth setup, per BACKEND_API_STATUS.md §11
 │   │
 │   ├── wallet/                   # Real-money purchase of virtual trading balance
 │   │   ├── screens/              # wallet_screen.dart, buy_virtual_money_screen.dart
@@ -149,7 +149,7 @@ lib/
 │   │   ├── models/                 # Course, Module, Exam, Certificate
 │   │   └── repository/
 │   │
-│   ├── news/                       # Real API — see NEWS_API_APP_DEVELOPER_GUIDE.md
+│   ├── news/                       # Real API — see BACKEND_API_STATUS.md §6
 │   │   ├── screens/
 │   │   ├── widgets/                # news_card.dart, news_category_chips.dart
 │   │   ├── providers/              # news_provider.dart (paginated feed StateNotifier),
@@ -247,7 +247,7 @@ above it.
   This means when the real Laravel backend is ready, you only change the
   repository files — screens and providers don't need to know or care.
   This matters especially for `community_chat/repository/`, since that
-  feature's real backend contract (`COMMUNITY_CHAT_API_GUIDE.md`) turned out
+  feature's real backend contract (`BACKEND_API_STATUS.md` §10) turned out
   to need a REST backlog fetch plus a **private per-user** Reverb realtime
   subscription — the exact same shape as `live_calls/repository/`, right down
   to needing the same `/broadcasting/auth` handshake — isolating it here
@@ -276,7 +276,7 @@ calling an API — so the screens are built exactly the same way they'll work
 later. This is why Phase 1 → Phase 2+ is a smooth swap, not a rewrite.
 
 **Exception: Community Chat.** Even though the delivery mechanism question is
-resolved (`COMMUNITY_CHAT_API_GUIDE.md` confirms REST backlog + a private
+resolved (`BACKEND_API_STATUS.md` §10 confirms REST backlog + a private
 per-user Reverb channel, the identical pattern Live Calls already uses — not
 polling, and not a public channel either, since 19 Aug 2026's revision made
 viewing gated too), the admin-side moderation state (mute/ban, hidden/unhidden

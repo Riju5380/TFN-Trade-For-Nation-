@@ -1,16 +1,27 @@
-# tfn
+# TFN — Trade For Nation
 
-A new Flutter project.
+A Flutter app for learning stock trading risk-free: paper trading with virtual
+money, paid courses with exams and certificates, admin-approved news, live
+trading calls and a community chat. The Laravel backend is built separately.
 
-## Getting Started
+## Run it
+```
+flutter pub get
+flutter run          # debug build, installs as "TFN Rebuild" next to a normal build
+flutter test
+flutter analyze
+```
+Needs Flutter 3.50.1. Release builds must pass the production API and Reverb
+settings with `--dart-define` (see PROGRESS.md, History → Live Calls).
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Docs
+| File | What it's for |
+|------|---------------|
+| [AGENTS.md](AGENTS.md) | Start here: project overview, phases, coding conventions |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Every feature and its scope |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Folder structure and why |
+| [PROGRESS.md](PROGRESS.md) | Current status, recent work, condensed history |
+| [REBUILD_PLAN.md](REBUILD_PLAN.md) | The current redesign: client's change list, steps, decisions |
+| [design_reference/](design_reference/README.md) | Screenshots and notes of the new design |
+| [docs/backend/](docs/backend/) | Backend API docs (`BACKEND_API_STATUS.md` is current and wins) |
+| [docs/handoff/](docs/handoff/) | Specs for other developers (paper trading, admin panel) |

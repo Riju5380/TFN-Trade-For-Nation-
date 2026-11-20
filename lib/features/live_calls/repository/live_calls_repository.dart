@@ -4,7 +4,7 @@
 /// to the backend/API — screens and providers go through
 /// [LiveCallsRepository] and never call [ApiClient] directly. Unlike every
 /// other feature's repository, this one also owns the realtime half
-/// (`LIVE_CALLS_API_GUIDE.md` §6) via [ReverbSocketService] — a call can
+/// (`BACKEND_API_STATUS.md` §11) via [ReverbSocketService] — a call can
 /// arrive from either the REST backlog or the socket, so both paths live
 /// behind the same interface.
 library;

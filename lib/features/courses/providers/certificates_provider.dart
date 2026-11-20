@@ -98,7 +98,7 @@ class CertificatesNotifier extends StateNotifier<CertificatesState> {
 ///
 /// `.autoDispose` so leaving the Certificates tab and coming back always
 /// re-fetches — there's no push notification for certificate approval
-/// (`COURSES_WORKFLOW.md` §6 explicitly recommends polling on natural
+/// (`BACKEND_API_STATUS.md` §2: the app polls on natural
 /// refresh points instead).
 final certificatesProvider =
     StateNotifierProvider.autoDispose<CertificatesNotifier, CertificatesState>(

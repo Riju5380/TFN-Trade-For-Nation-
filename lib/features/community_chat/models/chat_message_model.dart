@@ -1,6 +1,6 @@
 /// Data model for the Community Chat feature in TFN (Trade For Nation).
 ///
-/// Mirrors the JSON shapes documented in `COMMUNITY_CHAT_API_GUIDE.md` — one
+/// Mirrors the JSON shapes documented in `BACKEND_API_STATUS.md` §10 — one
 /// [ChatMessage] shape serves the REST backlog, the send response, and every
 /// realtime event payload (§3.1/§3.2/§11). There is no separate "room"/group
 /// concept: every message belongs to the one global feed every eligible user
@@ -43,7 +43,7 @@ class ChatMessage {
   /// whether it came from the REST backlog, a send response, or a realtime
   /// event.
   ///
-  /// `COMMUNITY_CHAT_API_GUIDE.md` §3.2 documents `POST /chat/messages`'s
+  /// `BACKEND_API_STATUS.md` §10.2 documents `POST /chat/messages`'s
   /// success response as the bare message object, but the real backend
   /// wraps it one level deeper in a `data` key (a common default for
   /// Laravel's `JsonResource` unless the backend explicitly opts out with

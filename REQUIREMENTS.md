@@ -92,7 +92,7 @@ real backend per `API_DOC_from_backend.md`; biometric login still not built.**
 ## 2. Paper Trading (Market tab: Futures + Options + Commodity)
 **Phase: 1 (UI) → Phase 5 (logic)**
 Design reference: Angel One app. Full feature breakdown lives in
-`PAPER_TRADING_FEATURES.md` (hand this file to the backend dev).
+`docs/handoff/PAPER_TRADING_FEATURES.md` (hand this file to the backend dev).
 
 **Removed from scope (client discussion, 2026-08-03):** Equity and Forex
 are no longer part of the app — not folded into another feature, genuinely
@@ -119,7 +119,7 @@ order-type engine and virtual wallet), all inside the **Market** tab:
 - **Commodity**
 
 Core features (apply across all 3 segments above) — full Angel One feature
-parity, see `PAPER_TRADING_FEATURES.md` for complete detail:
+parity, see `docs/handoff/PAPER_TRADING_FEATURES.md` for complete detail:
 - Order types: **Market, Limit, SL-Market, SL-Limit, Cover Order, Bracket
   Order (Robo), GTT, AMO, OCO**
 - Product types: Intraday (MIS) and Delivery (CNC), with simulated leverage
@@ -209,11 +209,11 @@ screen, or do they stay as two separate destinations?
 ## 3. Community Chat (UPDATED 20 Aug 2026 — real backend contract delivered, revised the
 same day, then the app rebuilt against it — first time this section has been end-to-end `Done`)
 This is a **single global public chat room** — not private, user-created groups with invite/
-accept. Backend status: **✅ Complete**, fully documented in `COMMUNITY_CHAT_API_GUIDE.md`
+accept. Backend status: **✅ Complete**, fully documented in `docs/backend/BACKEND_API_STATUS.md` §10
 (also folded into `FLUTTER_APP_API_GUIDE.md` §5.28–5.30 + §11). App status: **✅ Done** —
 `lib/features/community_chat/` is wired to the real backend (REST backlog with cursor
 pagination + the private per-user Reverb channel), replacing the Phase 1 dummy build; see
-`COMMUNITY_CHAT_APP_GUIDE.md` for the full implementation write-up and PROGRESS.md's
+the doc comments in `lib/features/community_chat/` for the implementation and PROGRESS.md's
 2026-08-20 entries for the changelog. No phase number was ever assigned — pulled forward and
 built directly once the backend contract arrived, same precedent as Live Calls (§5a).
 
@@ -297,7 +297,7 @@ above: one admin-configurable rule gates view and send identically (via a real
 are modeled as two independent states rather than one conflated "blocked" state, reporting is a
 real long-press-to-report flow, and delivery is the real REST-backlog-plus-private-Reverb-
 channel pattern (with cursor-based "load older" pagination and a 60s polling fallback while
-disconnected). Full write-up in `COMMUNITY_CHAT_APP_GUIDE.md`.
+disconnected). Details in the doc comments under `lib/features/community_chat/`.
 
 ---
 
@@ -357,7 +357,7 @@ disconnected). Full write-up in `COMMUNITY_CHAT_APP_GUIDE.md`.
 once the backend guide arrived, same as Auth/Courses/News were.**
 
 Backend status: **✅ Complete** as of 14–15 Aug 2026, fully documented in
-`LIVE_CALLS_API_GUIDE.md` (also folded into `FLUTTER_APP_API_GUIDE.md` §5.27 +
+`docs/backend/BACKEND_API_STATUS.md` §9 (also in `FLUTTER_APP_API_GUIDE.md` §5.27 +
 §10). App status: **✅ Complete** — `lib/features/live_calls/` is wired to the
 real `GET /live-calls` backlog and the Reverb realtime socket (see
 PROGRESS.md's 2026-08-17 entry). This is now a genuinely different feature
@@ -379,7 +379,7 @@ change:
   connection** (Laravel Reverb, Pusher-protocol) for anything posted while
   the app is open — no polling once connected, with a documented reconnect/
   fallback-polling flow if the socket can't be reached (see
-  `LIVE_CALLS_API_GUIDE.md` §6).
+  `BACKEND_API_STATUS.md` §11).
 - **Access gating is now formally server-computed** via each call's
   `audience` field — `all` / `paper_trading` (active Paper Trading
   subscription) / `course` (access to at least one course) /
@@ -462,7 +462,7 @@ change:
 
 ## 7. News
 **Phase: 1 (UI) → Phase 4 (logic) — pulled forward like Auth's Phase 2, once
-`NEWS_API_APP_DEVELOPER_GUIDE.md` gave a verified backend contract.**
+the backend's News API guide gave a verified backend contract.**
 
 - News feed: image or description-only posts. **Video is confirmed never
   part of this feature** (Decisions Log item 18 in the backend guide) — the
@@ -619,7 +619,7 @@ oversight, Live Calls management). **Confirmed with Srijit: this is a
 separate system, built by a different developer — NOT part of this
 Flutter app's scope.**
 
-Full detail is kept in `ADMIN_CRM_NOTES.md` purely as a **reference/
+Full detail is kept in `docs/handoff/ADMIN_CRM_NOTES.md` purely as a **reference/
 handoff document** — useful for understanding what the backend API needs
 to support (e.g. certificate approval status, chat block/unban state,
 course approval flags) since those admin actions affect what data the
@@ -645,7 +645,7 @@ Flutter app receives, even though the app never builds the admin UI itself.
    17 Aug 2026** — the backend's actual model has no wallet-top-up
    condition: eligibility is `all` / active Paper Trading subscription /
    course access / either of the last two, decided server-side per call
-   (see section 5a, `LIVE_CALLS_API_GUIDE.md` §5). The Flutter-side rebuild
+   (see section 5a, `BACKEND_API_STATUS.md` §9). The Flutter-side rebuild
    to match this is still outstanding.
 6. Market tab's top bar has no Notification icon — confirm intentional.
 7. Does the Market tab's "Orders" button combine Order Book + Position Book

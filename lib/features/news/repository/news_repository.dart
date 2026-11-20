@@ -13,8 +13,8 @@ import '../models/news_model.dart';
 
 /// Everything the News screens need from the backend.
 ///
-/// One method per endpoint documented in `NEWS_API_APP_DEVELOPER_GUIDE.md`
-/// §3.1–3.2. Both endpoints require a Bearer [token] — News has no
+/// One method per endpoint documented in `BACKEND_API_STATUS.md`
+/// §6.1–6.2. Both endpoints require a Bearer [token] — News has no
 /// public/anonymous access.
 abstract class NewsRepository {
   /// `GET /news` (§3.1) — approved articles only, newest-published-first.

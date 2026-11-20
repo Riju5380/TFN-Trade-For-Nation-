@@ -1,7 +1,7 @@
 /// Data model for the Live Calls feature in TFN (Trade For Nation).
 ///
 /// Mirrors the `LiveCall` JSON shape returned by both `GET /live-calls` and
-/// the Reverb realtime event — see `LIVE_CALLS_API_GUIDE.md` §3. Replaces
+/// the Reverb realtime event — see `BACKEND_API_STATUS.md` §9.1. Replaces
 /// the old `AdminMessage` model (a header + description), which modeled a
 /// design the backend has since fully replaced with structured trading
 /// calls (see REQUIREMENTS.md §5a).
@@ -44,7 +44,7 @@ enum LiveCallStatus {
 ///
 /// Returned in identical shape by both `GET /live-calls` (the REST backlog)
 /// and the `.live.call.posted` realtime event, so one model/parser serves
-/// both delivery paths (`LIVE_CALLS_API_GUIDE.md` §6.5).
+/// both delivery paths (`BACKEND_API_STATUS.md` §11.3).
 class LiveCall {
   /// Stable identifier — use as the list key/dedup key when merging the
   /// REST backlog with realtime events.

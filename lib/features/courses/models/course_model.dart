@@ -332,8 +332,8 @@ class Course {
   final double price;
 
   /// Server-computed `price == 0` — always branch purchase UI off this,
-  /// never re-derive it from [price] directly (§6 of
-  /// `PHASE2_COURSES_SECTION_GUIDE.md`).
+  /// never re-derive it from [price] directly (§7 of
+  /// `BACKEND_API_STATUS.md`).
   final bool isFree;
 
   /// Topic category, or `null` if the course has none assigned.
@@ -561,7 +561,7 @@ class CoursePurchaseOrder {
 
   /// The Razorpay Key ID to open Checkout with — never hardcode this in the
   /// app, always use whatever this response returns (§8 of
-  /// `RAZORPAY_PAYMENT_GATEWAY_GUIDE.md`).
+  /// `BACKEND_API_STATUS.md`).
   final String? key;
 
   /// A human-readable message — populated on the "already has access" path,

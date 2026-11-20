@@ -1,5 +1,5 @@
 /// Connection settings for the Reverb WebSocket server used by Live Calls'
-/// realtime delivery — see `LIVE_CALLS_API_GUIDE.md` §6.2.
+/// realtime delivery — see `BACKEND_API_STATUS.md` §11.
 library;
 
 import '../network/api_config.dart';

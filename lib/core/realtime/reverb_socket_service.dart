@@ -13,8 +13,8 @@ import 'reverb_config.dart';
 /// streams decoded event payloads.
 ///
 /// This is generic infrastructure, not Live-Calls-specific — per
-/// `LIVE_CALLS_API_GUIDE.md` §9, Community Chat is expected to reuse this
-/// same Reverb server once it's built, so nothing here should assume a
+/// `BACKEND_API_STATUS.md` §11, Community Chat reuses this
+/// same Reverb server, so nothing here should assume a
 /// particular channel/event naming.
 ///
 /// An interface (rather than a concrete class) so widget tests can override
@@ -36,7 +36,7 @@ abstract class ReverbSocketService {
   /// Emits `true` whenever the underlying socket connects/reconnects and
   /// `false` on any disconnect. Used to drive a polling fallback for
   /// `GET /live-calls` while realtime delivery is unavailable
-  /// (`LIVE_CALLS_API_GUIDE.md` §6.2a / §6.6 step 5).
+  /// (`BACKEND_API_STATUS.md` §11.4).
   Stream<bool> get connectionStatus;
 
   /// Disconnects the socket and releases all channel subscriptions — call

@@ -1,7 +1,7 @@
 /// Data models for the News feature in TFN (Trade For Nation).
 ///
 /// Mirrors the JSON shapes returned by the real backend — see
-/// `NEWS_API_APP_DEVELOPER_GUIDE.md` §3.1–3.3. News never carries video (a
+/// `BACKEND_API_STATUS.md` §6. News never carries video (a
 /// confirmed backend decision), and `imageUrl`/`category`/`publishedAt` are
 /// all nullable — every screen that renders a [News] must handle that.
 library;
@@ -84,7 +84,7 @@ class NewsCategory {
 /// One page of the `GET /news` paginated response.
 ///
 /// Parsed from Laravel's standard paginator envelope (`data`/`links`/`meta`)
-/// — see `NEWS_API_APP_DEVELOPER_GUIDE.md` §3.3.
+/// — see `BACKEND_API_STATUS.md` §3.4.
 class NewsPage {
   /// The articles returned on this page.
   final List<News> articles;

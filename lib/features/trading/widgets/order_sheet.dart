@@ -8,7 +8,7 @@ import '../providers/order_entry_provider.dart';
 /// all 3 segments per REQUIREMENTS.md §2).
 ///
 /// Uses [orderEntryProvider] to manage form state (order type, product type,
-/// GTT/AMO toggles, and conditional fields) in compliance with CONVENTIONS.md.
+/// GTT/AMO toggles, and conditional fields) in compliance with AGENTS.md.
 class OrderSheet extends ConsumerStatefulWidget {
   /// Target instrument being traded.
   final Instrument instrument;

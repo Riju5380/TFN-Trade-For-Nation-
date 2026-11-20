@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'Reminder: check AGENTS.md, REQUIREMENTS.md, and PROGRESS.md for current scope/phase before proceeding. Every function/widget needs a /// doc comment per CONVENTIONS.md.'"
+            "command": "echo 'Reminder: check AGENTS.md, REQUIREMENTS.md, and PROGRESS.md for current scope/phase before proceeding. Every function/widget needs a /// doc comment (see Conventions in AGENTS.md).'"
           }
         ]
       }

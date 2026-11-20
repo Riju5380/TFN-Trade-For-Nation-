@@ -107,7 +107,7 @@ My notes "Your lesson notes", Certificates "Earned so far", each with its own ti
 - Search: tapping magnifier turns the header into an X + "Search in document" field ("Type to search the
   document"), up/down arrows, status line "Match 1 of 3 . page 1", matches highlighted ORANGE in the text,
   keyboard shows a blue search key.
-- NOT seen in photos: text-selection highlight tool, bookmarked-page list contents (Changes.md says
+- NOT seen in photos: text-selection highlight tool, bookmarked-page list contents (the client's change list in REBUILD_PLAN.md says
   highlighting exists - still unverified).
 
 ### Video player
@@ -136,7 +136,7 @@ My notes "Your lesson notes", Certificates "Earned so far", each with its own ti
   ("new test video") listing its notes with the same timestamp chip + text + X.
 - Document text selection: the PDF text is real selectable text. Long-press shows green selection handles
   and a green highlight on the word; the floating toolbar offers ONLY "Copy" and "Select all"
-  - there is NO Highlight / Note / Bookmark action in it. So Changes.md's "highlight any portion"
+  - there is NO Highlight / Note / Bookmark action in it. So the change list's "highlight any portion"
   is not visible in this build (either missing or hidden elsewhere) - treat as a feature to build.
 - Viewer supports pinch-zoom (page 3 photo shows a zoomed table clipped at the edges).
 

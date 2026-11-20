@@ -1,7 +1,19 @@
 # TFN rebuild plan (new design, restored from the lost build)
 
-Reference: `design_reference/README.md` + screenshots, `Video_Document_View.jpg/` photos, `Changes.md`.
+Reference: `design_reference/README.md` + screenshots, `Video_Document_View.jpg/` photos, and the
+client's change list below.
 Phase note: this is polish/redesign work on top of the existing Phase 1-4 code, not a new numbered phase.
+
+## Client's change list (what the new version must have)
+1. Redesign Signup, Login, Forgot password and every other page using the Claude Design mockups.
+2. Rebuild the Home screen and add some new features to it.
+3. New floating bottom navbar; redesign the top bar too.
+4. A media player made for course videos, with notes on the go; a redesigned document viewer for
+   comfortable reading, with highlighting, easy moving between pages, and marking pages.
+5. The whole app's design changes in the new version.
+6. Redesign the Profile page.
+7. Check the Contact support and Live calls pages too.
+8. A few more additions, visible on the Profile page.
 
 ## Decisions (confirmed with Srijit, 2026-11-20)
 - Extra features added beyond the lost build: highlight toolbar, saved-highlights list,
@@ -12,8 +24,8 @@ Phase note: this is polish/redesign work on top of the existing Phase 1-4 code, 
 ## Step 0 - Safety first (before any code)
 1. Copy the project to a new folder `TFN-rebuild` (leave the original untouched).
 2. `git init`, add a proper `.gitignore` (build/, .dart_tool/), first commit = "baseline before rebuild".
-3. Use Flutter 3.35.7 (`C:\Users\sriji\dev\flutter-3.35.7`) - the project's Android setup needs it.
-   Commit after every step below.
+3. Commit after every step below. (Originally built on Flutter 3.35.7; moved to Flutter 3.50.1 on
+   2026-11-20 - see the toolchain entry in PROGRESS.md.)
 
 ## Step 1 - Design foundation (`lib/core/theme`, `lib/core/widgets`)
 - Colour tokens (cream background, deep green, gold accent, tinted tile colours), light + dark.
@@ -57,7 +69,9 @@ that jumps to the page; resume at last page.
 emulator and phone, compare screen-by-screen against `design_reference/`. Update PROGRESS.md.
 
 ## Risks / open items
-- Dart/Flutter version drift: pubspec.lock was re-resolved under 3.35.7 (xml 7.1.0 -> 6.6.1 etc.).
+- Dart/Flutter version drift: now on Flutter 3.50.1 (Gradle 9.5, AGP 9.3.1, NDK pinned to 27, pdfrx
+  capped below 2.7) - see PROGRESS.md before upgrading anything.
 - Highlight storage needs a stable way to anchor to text (page number + text range); simple version first.
 - Dark theme was never captured from the latest build - will design it from the light tokens.
-- Backend docs from the backend team are still to come; courses/auth wiring may need updates.
+- Backend docs arrived (`docs/backend/BACKEND_API_STATUS.md`, 20 Nov 2026); its §12 lists where the
+  live code differs from the older guide - courses/auth wiring may need updates to match.

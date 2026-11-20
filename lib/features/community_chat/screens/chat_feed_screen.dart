@@ -1,6 +1,6 @@
 /// Community Chat tab — the single global public chat feed.
 ///
-/// Per REQUIREMENTS.md §3 and `COMMUNITY_CHAT_API_GUIDE.md`: a single global
+/// Per REQUIREMENTS.md §3 and `BACKEND_API_STATUS.md` §10: a single global
 /// room, gated by one Admin-configurable access rule that applies
 /// identically to viewing and sending. Embedded as a bottom-nav tab body —
 /// no own AppBar, since the shell's `DynamicTopBar` already renders above

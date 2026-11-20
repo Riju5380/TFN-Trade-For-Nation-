@@ -1,7 +1,7 @@
 /// Exam-taking screen for TFN (Trade For Nation).
 ///
 /// A focused, no-bottom-nav flow reached from a course detail screen's
-/// unlocked [ExamCard] — see `COURSES_WORKFLOW.md`'s framing of exams as "a
+/// unlocked [ExamCard] — the backend's course workflow frames exams as "a
 /// separate top-level flow", not something reached through module content.
 library;
 
