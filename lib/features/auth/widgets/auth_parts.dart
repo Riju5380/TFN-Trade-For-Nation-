@@ -67,8 +67,10 @@ class AuthSubmitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No fixed height: the theme's button padding plus the text needs about
+    // 58px, and forcing less clips the label. Width is set by the form.
     return SizedBox(
-      height: 56,
+      width: double.infinity,
       child: ElevatedButton(
         onPressed: isBusy ? null : onPressed,
         child: isBusy

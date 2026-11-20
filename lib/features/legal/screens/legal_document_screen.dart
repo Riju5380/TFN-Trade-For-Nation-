@@ -77,7 +77,7 @@ class LegalDocumentScreen extends StatelessWidget {
               child: SafeArea(
                 top: false,
                 child: SizedBox(
-                  height: 56,
+                  width: double.infinity,
                   child: FilledButton(
                     onPressed: () => context.pop(true),
                     child: const Text('I Agree'),

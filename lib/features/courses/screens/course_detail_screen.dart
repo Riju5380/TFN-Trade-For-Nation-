@@ -500,7 +500,6 @@ class _ProgressCard extends ConsumerWidget {
             const SizedBox(height: 18),
             SizedBox(
               width: double.infinity,
-              height: 56,
               child: FilledButton.icon(
                 onPressed: () =>
                     openModuleContent(context, ref, courseId, next!.id, target),
@@ -596,8 +595,9 @@ class _RatingCardState extends ConsumerState<_RatingCard> {
           ),
           const SizedBox(height: 10),
           SizedBox(
+            // No fixed height: the theme's button padding plus the text needs
+            // about 58px, and forcing less clips the label.
             width: double.infinity,
-            height: 52,
             child: Tooltip(
               message: 'Submit rating',
               child: FilledButton(

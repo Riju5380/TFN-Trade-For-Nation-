@@ -68,7 +68,12 @@ respective backend contracts arrived.
   stars and no Submit step; news test used the old chip/clear icon). The
   remaining failure is "Forgot password by email" - stale, because the email
   option on Forgot password is disabled in the UI.
-- **Not seen on screen by me:** the owner will check on the emulator.
+- **Bug found by the owner on the emulator:** the "Submit" label on the Rate
+  card was clipped. Cause: buttons forced to a fixed height (52/56px) shorter
+  than the theme's padding + text (~58px). Fixed by removing the fixed height
+  on the rating Submit, "Continue learning", the auth submit button and the
+  Terms "I Agree" button. Lesson: don't hard-set button heights; size via the
+  theme's padding.
 
 ### Redesign rebuild, Steps 1-3 (lost latest build recovered from device) — 2026-11-20
 - **Context:** the newest source was lost (never committed). It is being
@@ -2379,3 +2384,4 @@ Template for future entries — copy this block and fill in:
 - What's broken/incomplete
 - Suggested next step
 -->
+
