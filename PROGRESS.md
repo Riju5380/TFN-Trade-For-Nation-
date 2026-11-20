@@ -45,6 +45,37 @@ respective backend contracts arrived.
 
 ## Log
 
+### Redesign rebuild, Step 7 (document viewer) — 2026-11-20 — CODE DONE, ANDROID BUILD BLOCKED
+- **Engine:** replaced `flutter_pdfview` (no text selection/search) with
+  `pdfrx` ^2.2.24 (pdfium via `pdfium_flutter`). Removed the unused
+  `flutter_pdfview` and `chewie` packages.
+- **Features:** continuous scroll + pinch zoom; header with title, "Page N of
+  M", PREMIUM badge, search, bookmark toggle; gold reading-progress line;
+  search with orange match highlights and "Match 1 of 3 - page 1" with
+  prev/next; bottom bar (prev / "Page N of M" pill / next / night mode);
+  tapping the pill opens "All pages" - numbered thumbnails, a Bookmarked
+  filter and a Highlights list; selecting text adds **Highlight** (4 colours)
+  and **Note** to the native Copy/Select-all toolbar; highlights are saved in
+  PDF coordinates (one rect per line, `mergeRectsIntoLines`) and redrawn at
+  any zoom; notes appear in My Notes; resume on the last page
+  (`StudyData.positions` `d<id>`); diagonal name+masked-phone watermark;
+  night reading (colour matrix); screenshots blocked for course content;
+  module marked "consumed" on reaching the last page. Bookmarks/highlights are
+  off for certificate PDFs (no content id). State writes in `dispose` are
+  deferred (same lesson as the video bug).
+- New: `features/documents/` (highlight model, `DocMarksStorage`, provider),
+  `widgets/document/` (pages panel, sheets).
+- **Tests:** 126 pass, 1 stale (forgot password by email). New:
+  `document_tools_test`, `fake_doc_marks`. The PDF viewer itself is NOT
+  testable without the native engine and has NOT been run on a device.
+- **BLOCKER:** the Android build fails on this Windows PC: `pdfium_flutter`'s
+  `CMakeLists.txt:64` runs `file(CREATE_LINK ... SYMBOLIC)` and Windows refuses
+  symlinks unless **Developer Mode** is on (Settings > System > For
+  developers). Turn it on once, then rebuild. Until then the app cannot be
+  built/installed with the new viewer; the emulator still has the previous
+  build. If it still fails after that, the next suspect is the pdfium download
+  (it downloaded fine) or NDK/ABI settings.
+
 ### Fix: video kept playing after leaving the player — 2026-11-20
 - **Bug (reported by the owner):** going back without pausing left the video
   playing. Evidence: `dumpsys audio` showed a leaked, still-allocated
