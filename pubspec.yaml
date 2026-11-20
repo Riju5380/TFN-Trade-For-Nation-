@@ -1,0 +1,97 @@
+name: tfn
+description: "Trade For Nation - Learn stock trading risk-free with virtual money."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  go_router: ^14.0.0
+  cupertino_icons: ^1.0.8
+  http: ^1.2.2
+  flutter_secure_storage: ^9.2.2
+  sendotp_flutter_sdk: ^0.0.2
+  video_player: ^2.9.2
+  chewie: ^1.8.5
+  flutter_pdfview: ^1.3.4
+  razorpay_flutter: ^1.4.5
+  file_saver: ^0.3.1
+  pusher_client_socket: ^0.0.7
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  image_path: "assets/icon/icon.png"
+  adaptive_icon_background: "#ffffff"
+  adaptive_icon_foreground: "assets/icon/logo_foreground.png"
+  min_sdk_android: 21
+
+# `flutter_secure_storage`'s Windows implementation transitively pulls in
+# `path_provider` -> `path_provider_foundation`, whose current version uses
+# Dart's native-assets feature (via `objective_c`) for its macOS/iOS Apple
+# code. This app never ships to Windows or macOS (see android/ and ios/ —
+# no macos/, linux/, or windows/ folders exist), but `flutter test` still
+# runs on this macOS host, and this Flutter/Xcode version combo has a
+# tool bug scanning that native code, which crashes `flutter test`
+# entirely. Pinning to an older `path_provider_foundation` avoids pulling
+# in `objective_c`/native-assets at all, since it predates that rewrite.
+dependency_overrides:
+  path_provider_foundation: 2.4.1
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/icon/
+
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
+          weight: 700
+    - family: HankenGrotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/HankenGrotesk-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-Variable.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 700
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf
+          weight: 700

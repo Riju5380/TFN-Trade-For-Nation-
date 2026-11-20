@@ -1,0 +1,63 @@
+# TFN rebuild plan (new design, restored from the lost build)
+
+Reference: `design_reference/README.md` + screenshots, `Video_Document_View.jpg/` photos, `Changes.md`.
+Phase note: this is polish/redesign work on top of the existing Phase 1-4 code, not a new numbered phase.
+
+## Decisions (confirmed with Srijit, 2026-11-20)
+- Extra features added beyond the lost build: highlight toolbar, saved-highlights list,
+  tap-note-to-seek, resume-where-you-left-off.
+- Highlights / bookmarks / notes / streak data stay ON THE PHONE ONLY (local storage), same as streak.
+- Bottom nav has 4 tabs: Home, Chat, Courses, News (no Market tab).
+
+## Step 0 - Safety first (before any code)
+1. Copy the project to a new folder `TFN-rebuild` (leave the original untouched).
+2. `git init`, add a proper `.gitignore` (build/, .dart_tool/), first commit = "baseline before rebuild".
+3. Use Flutter 3.35.7 (`C:\Users\sriji\dev\flutter-3.35.7`) - the project's Android setup needs it.
+   Commit after every step below.
+
+## Step 1 - Design foundation (`lib/core/theme`, `lib/core/widgets`)
+- Colour tokens (cream background, deep green, gold accent, tinted tile colours), light + dark.
+- Text styles: sans body, monospace label style (tabs, chips, section headers).
+- Shared widgets: pill chip, segmented toggle, rounded card, PREMIUM badge, empty state, round icon button.
+- New top bar (logo tile, TFN / Trade For Nation, headset, avatar) and floating 4-tab pill navbar.
+  Remove the Market tab from the shell and router.
+
+## Step 2 - Auth screens
+Login (Email/Phone toggle), Signup, Forgot password (with the email-OTP-disabled notice),
+Contact support (guest), Terms (version chip + I Agree). Logic stays as it is today.
+
+## Step 3 - Home + streak
+Greeting + streak chip, Continue learning card, Courses for you carousel, streak card,
+"How your streak works" sheet, weekly-goal picker (1/2/3/5/7/10h), quick tiles, Latest news.
+New `lib/features/streak/`: local storage of study seconds per day; counts only while a video plays
+or a document is open; 1 min = a study day; resets after a missed day; week = Mon-Sun.
+
+## Step 4 - Courses, News, Chat
+Restyle course list (Explore/Purchased), course detail (progress, rating, curriculum, exam, buy bar),
+News list, Chat locked state. Keep all current API wiring and gating rules.
+
+## Step 5 - Profile + My Notes + Certifications + Live Calls + Support
+Profile page sections as captured; My Notes (search, grouped by course then lesson, delete);
+Certifications and Live Calls restyled; Support ticket screens restyled.
+
+## Step 6 - Video player (`lib/features/courses/...`)
+Custom controls (play/pause, +-10s, seek bar, speed sheet, fullscreen), watermark, Notes | Lessons tabs,
+timestamped notes with delete, Mark-module-complete gate, SECURE window flag.
+Extras: tap a note to seek; remember last position per lesson (resume).
+
+## Step 7 - Document viewer
+Continuous page scroll, header (title, page n/N, PREMIUM, search, bookmark), reading-progress line,
+bottom bar (prev / All-pages panel / next / night mode), search with orange match highlights,
+watermark, pinch-zoom, SECURE flag.
+Extras: selection toolbar with Highlight (colours) / Note / Bookmark / Copy; saved-highlights list
+that jumps to the page; resume at last page.
+
+## Step 8 - Verify
+`flutter analyze`, `flutter test` (fix tests that reference removed Market/old widgets), run on the
+emulator and phone, compare screen-by-screen against `design_reference/`. Update PROGRESS.md.
+
+## Risks / open items
+- Dart/Flutter version drift: pubspec.lock was re-resolved under 3.35.7 (xml 7.1.0 -> 6.6.1 etc.).
+- Highlight storage needs a stable way to anchor to text (page number + text range); simple version first.
+- Dark theme was never captured from the latest build - will design it from the light tokens.
+- Backend docs from the backend team are still to come; courses/auth wiring may need updates.

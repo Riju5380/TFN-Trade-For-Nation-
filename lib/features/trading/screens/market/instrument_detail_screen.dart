@@ -1,0 +1,210 @@
+import 'package:flutter/material.dart';
+import '../../../../core/widgets/tfn_app_bar.dart';
+import '../../models/instrument_model.dart';
+import '../../widgets/order_sheet.dart';
+
+/// Detailed view screen for a selected instrument (Futures, Options, or
+/// Commodity — shared across all 3 segments per REQUIREMENTS.md §2).
+///
+/// Displays market metrics, a TradingView chart placeholder container, and
+/// action buttons to launch the [OrderSheet] for Buy or Sell orders.
+class InstrumentDetailScreen extends StatelessWidget {
+  /// The instrument being detailed.
+  final Instrument instrument;
+
+  /// Constructs an [InstrumentDetailScreen] widget.
+  const InstrumentDetailScreen({
+    super.key,
+    required this.instrument,
+  });
+
+  /// Opens the [OrderSheet] bottom sheet for placing Buy or Sell orders.
+  void _openOrderSheet(BuildContext context, bool isBuy) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (BuildContext context) {
+        return OrderSheet(
+          instrument: instrument,
+          initialIsBuy: isBuy,
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isPositive = instrument.isPositive;
+    final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
+    final changeSign = isPositive ? '+' : '';
+
+    return Scaffold(
+      appBar: TfnAppBar(pageTitle: instrument.symbol),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Symbol & Name Header
+                    Text(
+                      instrument.symbol,
+                      style: theme.textTheme.headlineSmall
+                          ?.copyWith(fontFamily: 'JetBrainsMono'),
+                    ),
+                    Text(
+                      instrument.name,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Price & Daily Change Row
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          '₹${instrument.price.toStringAsFixed(2)}',
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontFamily: 'JetBrainsMono',
+                            color: changeColor,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: changeColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
+                            style: theme.textTheme.labelMedium
+                                ?.copyWith(color: changeColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Session High / Low / Prev Close metrics
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStatColumn('High',
+                              '₹${instrument.high.toStringAsFixed(2)}', theme),
+                          _buildStatColumn('Low',
+                              '₹${instrument.low.toStringAsFixed(2)}', theme),
+                          _buildStatColumn(
+                              'Prev Close',
+                              '₹${instrument.prevClose.toStringAsFixed(2)}',
+                              theme),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+
+                    // Chart Placeholder Box (TradingView integration placeholder)
+                    Container(
+                      height: 260,
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: colorScheme.outlineVariant),
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.show_chart_outlined,
+                              size: 48,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(height: 12),
+                            Text('Chart', style: theme.textTheme.titleSmall),
+                            const SizedBox(height: 4),
+                            Text(
+                              '(TradingView integration — Phase 5)',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Fixed Bottom Action Bar (Buy & Sell Buttons)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.scaffoldBackgroundColor,
+                border:
+                    Border(top: BorderSide(color: colorScheme.outlineVariant)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _openOrderSheet(context, true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colorScheme.primary,
+                        foregroundColor: colorScheme.onPrimary,
+                      ),
+                      child: const Text('BUY'),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _openOrderSheet(context, false),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: colorScheme.error,
+                        foregroundColor: colorScheme.onError,
+                      ),
+                      child: const Text('SELL'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Helper building a single statistic column (e.g. High / Low).
+  Widget _buildStatColumn(String label, String value, ThemeData theme) {
+    return Column(
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style:
+              theme.textTheme.titleSmall?.copyWith(fontFamily: 'JetBrainsMono'),
+        ),
+      ],
+    );
+  }
+}

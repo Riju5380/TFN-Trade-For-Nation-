@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Reminder: check AGENTS.md, REQUIREMENTS.md, and PROGRESS.md for current scope/phase before proceeding. Every function/widget needs a /// doc comment per CONVENTIONS.md.'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR/.claude/hooks/check-progress.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}
