@@ -44,7 +44,8 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
   ConsumerState<VideoPlayerScreen> createState() => _VideoPlayerScreenState();
 }
 
-class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
+class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen>
+    with WidgetsBindingObserver {
   late final VideoPlayerController _controller;
 
   /// Counts study time (for the streak) only while the video is playing.
@@ -74,6 +75,7 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ScreenProtection.setSecure(true);
     _study = ref.read(studyProvider.notifier);
     _studySession = StudySession(_study);
@@ -211,19 +213,48 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     if (mounted) setState(() => _speed = chosen);
   }
 
+  /// Pauses the video when the app goes to the background (home button,
+  /// switching apps, screen off) so it never keeps playing out of sight. It
+  /// stays paused when the learner comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _ready) {
+      _controller.pause();
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _hideTimer?.cancel();
     _saveTimer?.cancel();
-    _savePosition();
-    _studySession.dispose();
+
+    // Stop and release the player FIRST. Everything after this point must
+    // never be able to stop it from happening, so state writes (position,
+    // study time) are deferred until after teardown — see the note on
+    // `StudySession.dispose`.
+    final contentId = widget.args.contentId;
+    final value = _controller.value;
+    final nearEnd =
+        _ready && value.position >= value.duration - const Duration(seconds: 3);
+    final seconds = value.position.inSeconds;
     _controller.removeListener(_onVideoChanged);
     _controller.dispose();
+
+    _studySession.dispose();
     _positionSeconds.dispose();
     ScreenProtection.setSecure(false);
     if (_fullscreen) {
       SystemChrome.setPreferredOrientations(const []);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+
+    if (contentId != null && _ready) {
+      final study = _study;
+      scheduleMicrotask(() => study.savePosition(
+            StudyData.videoKey(contentId),
+            nearEnd ? 0 : seconds,
+          ));
     }
     super.dispose();
   }
@@ -360,23 +391,28 @@ class _SpeedSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Scrollable, so every speed stays reachable on a short (landscape)
+    // screen instead of the lower options being cut off.
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Playback speed', style: theme.textTheme.titleMedium),
-          ),
-          for (final speed in kPlaybackSpeeds)
-            ListTile(
-              title: Text(speedMenuLabel(speed)),
-              trailing: speed == current
-                  ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
-                  : null,
-              onTap: () => Navigator.of(context).pop(speed),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text('Playback speed', style: theme.textTheme.titleMedium),
             ),
-        ],
+            for (final speed in kPlaybackSpeeds)
+              ListTile(
+                title: Text(speedMenuLabel(speed)),
+                trailing: speed == current
+                    ? Icon(Icons.check_rounded,
+                        color: theme.colorScheme.primary)
+                    : null,
+                onTap: () => Navigator.of(context).pop(speed),
+              ),
+          ],
+        ),
       ),
     );
   }

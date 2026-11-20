@@ -74,8 +74,26 @@ class StudySession with WidgetsBindingObserver {
 
   /// Stops counting and releases the lifecycle listener. Call from the
   /// owning screen's `dispose`.
+  ///
+  /// The last few seconds of study are added to the notifier in a microtask,
+  /// *after* the current teardown finishes. Changing provider state while
+  /// Flutter is still unmounting a screen makes listening widgets throw
+  /// ("widget tree is locked"), and that error would abort the rest of the
+  /// owning screen's `dispose` — which is how a video player once kept
+  /// playing after its screen was closed.
   void dispose() {
-    setActive(false);
     WidgetsBinding.instance.removeObserver(this);
+    _wanted = false;
+
+    final since = _since;
+    _timer?.cancel();
+    _timer = null;
+    _since = null;
+    if (since == null) return;
+
+    final seconds = _clock().difference(since).inSeconds;
+    if (seconds > 0) {
+      scheduleMicrotask(() => _notifier.addStudySeconds(seconds));
+    }
   }
 }

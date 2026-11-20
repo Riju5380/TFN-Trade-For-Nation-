@@ -45,6 +45,25 @@ respective backend contracts arrived.
 
 ## Log
 
+### Fix: video kept playing after leaving the player — 2026-11-20
+- **Bug (reported by the owner):** going back without pausing left the video
+  playing. Evidence: `dumpsys audio` showed a leaked, still-allocated
+  AudioTrack from an earlier visit.
+- **Root cause:** `VideoPlayerScreen.dispose()` saved the resume position and
+  `StudySession.dispose()` flushed study time to Riverpod *before*
+  `_controller.dispose()`. Changing provider state while Flutter is unmounting
+  a screen makes listening widgets (Home's streak card) throw; the exception
+  aborted `dispose()` so the player was never released.
+- **Fix:** release the player first; defer every state write to a microtask
+  after teardown (`StudySession.dispose` now schedules its last flush; the
+  position save is deferred too); also pause when the app goes to the
+  background (`didChangeAppLifecycleState`).
+- **Also fixed:** the playback-speed sheet was clipped in landscape/fullscreen
+  (1.25x-2.0x unreachable) - it now scrolls.
+- **Regression test:** `study_session_test.dart` reproduces the throw with the
+  old code (verified by temporarily restoring it) and passes with the fix.
+  The document viewer shares `StudySession`, so it benefits too.
+
 ### Redesign rebuild, Step 6 (video player) — 2026-11-20
 - **Why:** the owner found fullscreen playback left no way to take notes.
   The player is rebuilt from the photo reference (not Claude Design itself -
