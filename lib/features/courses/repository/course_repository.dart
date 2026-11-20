@@ -226,8 +226,7 @@ class ApiCourseRepository implements CourseRepository {
 
   @override
   Future<Course> enrollFree(int courseId, {required String token}) async {
-    final json =
-        await _client.post('/courses/$courseId/enroll', token: token);
+    final json = await _client.post('/courses/$courseId/enroll', token: token);
     return Course.fromJson(json['data'] as Map<String, dynamic>);
   }
 

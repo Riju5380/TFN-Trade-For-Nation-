@@ -64,9 +64,27 @@ class StudyNotifier extends StateNotifier<StudyState> {
             ? state.data.weeklyGoalMinutes
             : stored.weeklyGoalMinutes,
         lastLesson: state.data.lastLesson ?? stored.lastLesson,
+        // Positions saved while the read was in flight win over stored ones.
+        positions: {...stored.positions, ...state.data.positions},
       ),
     );
   }
+
+  /// Remembers where the learner is in a lesson: [key] comes from
+  /// `StudyData.videoKey` / `StudyData.documentKey`, [value] is seconds or a
+  /// page number. A value of 0 or less clears the saved position.
+  void savePosition(String key, int value) {
+    final positions = Map<String, int>.from(state.data.positions);
+    if (value <= 0) {
+      positions.remove(key);
+    } else {
+      positions[key] = value;
+    }
+    _update(state.data.copyWith(positions: positions));
+  }
+
+  /// The saved position for [key], or 0 when there is none.
+  int positionFor(String key) => state.data.positions[key] ?? 0;
 
   /// Adds [seconds] of study to today.
   void addStudySeconds(int seconds) {

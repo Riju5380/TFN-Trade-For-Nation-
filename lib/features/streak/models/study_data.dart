@@ -59,12 +59,24 @@ class StudyData {
   /// The most recently opened lesson, if any.
   final LastLesson? lastLesson;
 
+  /// Where the learner stopped in each lesson, so it can resume there.
+  /// Keys are `v<contentId>` (seconds into a video) or `d<contentId>` (a
+  /// document page number); see [videoKey] and [documentKey].
+  final Map<String, int> positions;
+
   /// Constructs a [StudyData].
   const StudyData({
     this.secondsByDay = const {},
     this.weeklyGoalMinutes = defaultWeeklyGoalMinutes,
     this.lastLesson,
+    this.positions = const {},
   });
+
+  /// The [positions] key for a video lesson's saved position (in seconds).
+  static String videoKey(int contentId) => 'v$contentId';
+
+  /// The [positions] key for a document lesson's saved page number.
+  static String documentKey(int contentId) => 'd$contentId';
 
   /// Weekly goal used until the user picks another (3 hours).
   static const int defaultWeeklyGoalMinutes = 180;
@@ -74,11 +86,13 @@ class StudyData {
     Map<String, int>? secondsByDay,
     int? weeklyGoalMinutes,
     LastLesson? lastLesson,
+    Map<String, int>? positions,
   }) {
     return StudyData(
       secondsByDay: secondsByDay ?? this.secondsByDay,
       weeklyGoalMinutes: weeklyGoalMinutes ?? this.weeklyGoalMinutes,
       lastLesson: lastLesson ?? this.lastLesson,
+      positions: positions ?? this.positions,
     );
   }
 
@@ -87,6 +101,7 @@ class StudyData {
         'secondsByDay': secondsByDay,
         'weeklyGoalMinutes': weeklyGoalMinutes,
         'lastLesson': lastLesson?.toJson(),
+        'positions': positions,
       });
 
   /// Decodes stored JSON. Anything missing or malformed falls back to the
@@ -103,8 +118,18 @@ class StudyData {
           if (key is String && value is int && value > 0) days[key] = value;
         });
       }
+      final positions = <String, int>{};
+      final rawPositions = json['positions'];
+      if (rawPositions is Map) {
+        rawPositions.forEach((key, value) {
+          if (key is String && value is int && value > 0) {
+            positions[key] = value;
+          }
+        });
+      }
       final goal = json['weeklyGoalMinutes'];
       return StudyData(
+        positions: positions,
         secondsByDay: days,
         weeklyGoalMinutes:
             goal is int && goal > 0 ? goal : StudyData.defaultWeeklyGoalMinutes,

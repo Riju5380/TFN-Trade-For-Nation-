@@ -1,25 +1,37 @@
-/// Video player screen for TFN (Trade For Nation).
+/// Lesson video player screen for TFN (Trade For Nation).
 ///
-/// Plays a "Video"/"Links" module content item's `external_url` — always a
-/// link to cloud-hosted media (never an uploaded file — §9.1), served here
-/// as an HLS stream via CloudFront/MediaConvert. [video_player] handles HLS
-/// natively on both iOS (AVPlayer) and Android (ExoPlayer); [chewie] adds
-/// the on-screen controls/fullscreen chrome on top of it.
+/// Plays a lesson video — either an uploaded video streamed over HLS from
+/// CloudFront (sending the signed cookies as headers) or a plain link — with
+/// custom controls, and keeps the lesson tools on the same screen: notes
+/// saved at the current moment, the module's lessons, and the "Mark module
+/// complete" button. Fullscreen turns the phone sideways and shows only the
+/// video; leaving it brings the notes back.
+///
+/// Also: resumes where the learner stopped, counts study time (for the
+/// streak) only while playing, draws a watermark with the learner's name and
+/// masked phone, and blocks screenshots/recording while open.
 library;
 
-import 'package:chewie/chewie.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
-import '../../../core/widgets/app_inline_message.dart';
-import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/security/screen_protection.dart';
+import '../../../core/widgets/tfn_watermark.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../streak/models/study_data.dart';
 import '../../streak/providers/study_provider.dart';
 import '../../streak/study_session.dart';
+import '../lesson_player_logic.dart';
 import '../models/course_content_args.dart';
 import '../providers/course_detail_provider.dart';
-import '../widgets/mark_module_complete_button.dart';
+import '../widgets/lesson_video_controls.dart';
+import '../widgets/lesson_video_panel.dart';
 
-/// Displays [args.title] in an app bar above a [Chewie] player for [args.url].
+/// Shows the lesson video for [args] with its notes and lessons below.
 class VideoPlayerScreen extends ConsumerStatefulWidget {
   /// The video to play, and (if this came from a module) which module to
   /// offer marking complete.
@@ -33,8 +45,25 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
-  late final VideoPlayerController _videoController;
-  ChewieController? _chewieController;
+  late final VideoPlayerController _controller;
+
+  /// Counts study time (for the streak) only while the video is playing.
+  late final StudySession _studySession;
+
+  /// Kept so `dispose` can save the final position without touching `ref`.
+  late final StudyNotifier _study;
+
+  /// The video's position in whole seconds, for the note box and notes.
+  final ValueNotifier<int> _positionSeconds = ValueNotifier<int>(0);
+
+  Timer? _hideTimer;
+  Timer? _saveTimer;
+
+  bool _ready = false;
+  bool _failed = false;
+  bool _controlsVisible = true;
+  bool _fullscreen = false;
+  double _speed = 1.0;
 
   /// Latches once the video has genuinely reached its end, so
   /// [markContentConsumed] fires exactly once — [VideoPlayerValue.isCompleted]
@@ -42,49 +71,80 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   /// end, so it can't be read live at gate-check time.
   bool _hasFinished = false;
 
-  /// Counts study time (for the streak) only while the video is playing.
-  late final StudySession _studySession;
-
   @override
   void initState() {
     super.initState();
-    _studySession = StudySession(ref.read(studyProvider.notifier));
-    _videoController = VideoPlayerController.networkUrl(
+    ScreenProtection.setSecure(true);
+    _study = ref.read(studyProvider.notifier);
+    _studySession = StudySession(_study);
+
+    _controller = VideoPlayerController.networkUrl(
       Uri.parse(widget.args.url),
       // The CloudFront cookies for an uploaded video; empty for plain links.
       httpHeaders: widget.args.headers,
-    );
-    _videoController.addListener(_onVideoValueChanged);
-    _videoController.initialize().then((_) {
+    )..addListener(_onVideoChanged);
+
+    _controller.initialize().then((_) async {
       if (!mounted) return;
-      setState(() {
-        _chewieController = ChewieController(
-          videoPlayerController: _videoController,
-          autoPlay: true,
-          aspectRatio: _videoController.value.aspectRatio,
-        );
-      });
+      await _resumeIfSaved();
+      if (!mounted) return;
+      setState(() => _ready = true);
+      await _controller.play();
+      _scheduleHide();
     }).catchError((Object _) {
       // Without this the screen would show a spinner forever.
       if (mounted) setState(() => _failed = true);
     });
+
+    // Save where the learner is every few seconds, so a crash or a quick
+    // exit still resumes close to the right place.
+    _saveTimer =
+        Timer.periodic(const Duration(seconds: 5), (_) => _savePosition());
   }
 
-  /// Set when the player could not start (bad link, expired access, no
-  /// network); shows a message instead of an endless spinner.
-  bool _failed = false;
+  /// Seeks to the saved position, unless the lesson was left near its end
+  /// (then it starts over rather than resuming on the last seconds).
+  Future<void> _resumeIfSaved() async {
+    final contentId = widget.args.contentId;
+    if (contentId == null) return;
+    final saved = _study.positionFor(StudyData.videoKey(contentId));
+    final total = _controller.value.duration.inSeconds;
+    if (saved > 0 && saved < total - 3) {
+      await _controller.seekTo(Duration(seconds: saved));
+      _positionSeconds.value = saved;
+    }
+  }
 
-  /// Runs on every player change: tells the study session whether the video
-  /// is playing right now, then checks for completion.
-  void _onVideoValueChanged() {
-    _studySession.setActive(_videoController.value.isPlaying);
+  /// Stores the current position (or clears it once the video is finished).
+  void _savePosition() {
+    final contentId = widget.args.contentId;
+    if (contentId == null || !_ready) return;
+    final value = _controller.value;
+    final nearEnd =
+        value.position >= value.duration - const Duration(seconds: 3);
+    _study.savePosition(
+      StudyData.videoKey(contentId),
+      nearEnd ? 0 : value.position.inSeconds,
+    );
+  }
+
+  /// Runs on every player change: updates the position, tells the study
+  /// session whether the video is playing, keeps the controls visible while
+  /// paused, and checks for completion.
+  void _onVideoChanged() {
+    final value = _controller.value;
+    _positionSeconds.value = value.position.inSeconds;
+    _studySession.setActive(value.isPlaying);
+    if (!value.isPlaying && !_controlsVisible && mounted) {
+      setState(() => _controlsVisible = true);
+    }
     _checkForCompletion();
   }
 
   /// Marks this content item consumed the first time playback reaches the
   /// end — see `module_content_tile.dart`/`course_detail_provider.dart`.
   void _checkForCompletion() {
-    if (_hasFinished || !_videoController.value.isCompleted) return;
+    if (_hasFinished || !_controller.value.isCompleted) return;
     _hasFinished = true;
 
     final courseId = widget.args.courseId;
@@ -96,51 +156,225 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
+  /// Hides the controls after a few seconds of playback.
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    if (!_controller.value.isPlaying) return;
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && _controller.value.isPlaying) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  /// Shows or hides the controls when the video is tapped.
+  void _toggleControls() {
+    setState(() => _controlsVisible = !_controlsVisible);
+    if (_controlsVisible) _scheduleHide();
+  }
+
+  /// Jumps the video to [seconds] (used when a saved note is tapped).
+  void _seekTo(int seconds) {
+    _controller.seekTo(Duration(seconds: seconds));
+    _controller.play();
+    setState(() => _controlsVisible = true);
+    _scheduleHide();
+  }
+
+  /// Turns the phone sideways and hides the notes, leaving only the video.
+  Future<void> _enterFullscreen() async {
+    await SystemChrome.setPreferredOrientations(const [
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    if (mounted) setState(() => _fullscreen = true);
+  }
+
+  /// Returns to portrait with the notes and system bars back.
+  Future<void> _exitFullscreen() async {
+    await SystemChrome.setPreferredOrientations(const []);
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    if (mounted) setState(() => _fullscreen = false);
+  }
+
+  /// Opens the speed picker sheet and applies the chosen speed.
+  Future<void> _showSpeedSheet() async {
+    final chosen = await showModalBottomSheet<double>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (context) => _SpeedSheet(current: _speed),
+    );
+    if (chosen == null) return;
+    await _controller.setPlaybackSpeed(chosen);
+    if (mounted) setState(() => _speed = chosen);
+  }
+
   @override
   void dispose() {
+    _hideTimer?.cancel();
+    _saveTimer?.cancel();
+    _savePosition();
     _studySession.dispose();
-    _videoController.removeListener(_onVideoValueChanged);
-    _chewieController?.dispose();
-    _videoController.dispose();
+    _controller.removeListener(_onVideoChanged);
+    _controller.dispose();
+    _positionSeconds.dispose();
+    ScreenProtection.setSecure(false);
+    if (_fullscreen) {
+      SystemChrome.setPreferredOrientations(const []);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     super.dispose();
+  }
+
+  /// The video itself with the watermark and controls on top.
+  Widget _buildPlayer() {
+    final user = ref.watch(authProvider).user;
+    final watermark = watermarkLabel(user?.name, user?.phoneNumber);
+
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_failed)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'This video could not be played. Please check your '
+                  'connection and try opening it again.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+            )
+          else if (!_ready)
+            const Center(child: CircularProgressIndicator(color: Colors.white))
+          else
+            Center(
+              child: AspectRatio(
+                aspectRatio: _controller.value.aspectRatio,
+                child: VideoPlayer(_controller),
+              ),
+            ),
+          if (_ready)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: _toggleControls,
+              ),
+            ),
+          if (_ready)
+            Positioned(
+              top: 10,
+              right: 14,
+              child: SafeArea(child: TfnWatermark(text: watermark)),
+            ),
+          if (_ready)
+            Positioned.fill(
+              child: LessonVideoControls(
+                controller: _controller,
+                visible: _controlsVisible,
+                fullscreen: _fullscreen,
+                title: widget.args.title,
+                speed: _speed,
+                onBack: _fullscreen ? _exitFullscreen : () => context.pop(),
+                onToggleFullscreen:
+                    _fullscreen ? _exitFullscreen : _enterFullscreen,
+                onSpeed: _showSpeedSheet,
+                onInteraction: _scheduleHide,
+              ),
+            ),
+          // Back arrow while loading or failed, when the controls aren't
+          // there yet.
+          if (!_ready)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: IconButton(
+                  tooltip: 'Back',
+                  color: Colors.white,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.pop(),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final courseId = widget.args.courseId;
-    final moduleId = widget.args.moduleId;
+    final player = _buildPlayer();
 
-    return Scaffold(
-      appBar: TfnAppBar(pageTitle: widget.args.title),
-      body: Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: _failed
-                  ? const AppInlineMessage(
-                      message: 'This video could not be played. Please check '
-                          'your connection and try opening it again.',
-                      icon: Icons.error_outline_rounded,
-                    )
-                  : _chewieController == null
-                      ? const CircularProgressIndicator()
-                      : Chewie(controller: _chewieController!),
-            ),
-          ),
-          if (courseId != null && moduleId != null)
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                // The backend trusts the app's own definition of "finished"
-                // (§9.1) — the button itself (see mark_module_complete_button.dart)
-                // stays disabled until this video (and every other openable
-                // item in the module) is actually consumed, per
-                // _checkForCompletion above.
-                child: MarkModuleCompleteButton(
-                  courseId: courseId,
-                  moduleId: moduleId,
-                ),
+    if (_fullscreen) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _exitFullscreen();
+        },
+        child: Scaffold(backgroundColor: Colors.black, body: player),
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // Light status-bar icons over the black video area.
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: Scaffold(
+        body: Column(
+          children: [
+            ColoredBox(
+              color: Colors.black,
+              child: SafeArea(
+                bottom: false,
+                child: AspectRatio(aspectRatio: 16 / 9, child: player),
               ),
+            ),
+            Expanded(
+              child: LessonVideoPanel(
+                args: widget.args,
+                positionSeconds: _positionSeconds,
+                onSeek: _seekTo,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The "Playback speed" bottom sheet: pick 0.5x to 2.0x; the current speed
+/// has a check mark. Pops with the chosen speed.
+class _SpeedSheet extends StatelessWidget {
+  final double current;
+
+  const _SpeedSheet({required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Playback speed', style: theme.textTheme.titleMedium),
+          ),
+          for (final speed in kPlaybackSpeeds)
+            ListTile(
+              title: Text(speedMenuLabel(speed)),
+              trailing: speed == current
+                  ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
+                  : null,
+              onTap: () => Navigator.of(context).pop(speed),
             ),
         ],
       ),

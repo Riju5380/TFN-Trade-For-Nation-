@@ -83,6 +83,57 @@ class ModuleContentTile extends ConsumerWidget {
   }
 }
 
+/// Where tapping a lesson should go: the route [path] and the [args] to pass.
+class LessonTarget {
+  /// The go_router path, e.g. `/course-content/video`.
+  final String path;
+
+  /// The arguments for that screen.
+  final CourseContentArgs args;
+
+  /// Constructs a [LessonTarget].
+  const LessonTarget(this.path, this.args);
+}
+
+/// Works out which screen opens [content], or `null` when it opens none of
+/// the full-screen viewers (notes, locked, a quiz placeholder, or an uploaded
+/// video that is not playable yet).
+///
+/// Shared by [openModuleContent] and the video player's Lessons tab so both
+/// send the learner to exactly the same place.
+LessonTarget? lessonTarget(int courseId, int moduleId, ModuleContent content) {
+  CourseContentArgs args(String url, {Map<String, String> headers = const {}}) {
+    return CourseContentArgs(
+      url: url,
+      title: content.title,
+      courseId: courseId,
+      moduleId: moduleId,
+      contentId: content.id,
+      headers: headers,
+    );
+  }
+
+  switch (content.payloadKind) {
+    case ContentPayloadKind.video:
+      final video = content.video!;
+      if (!video.isPlayable) return null;
+      // CloudFront needs the signed cookies on the playlist and on every
+      // segment request.
+      return LessonTarget(
+        '/course-content/video',
+        args(video.hlsUrl!, headers: {'Cookie': video.cookieHeader!}),
+      );
+    case ContentPayloadKind.link:
+      return LessonTarget('/course-content/video', args(content.externalUrl!));
+    case ContentPayloadKind.document:
+      return LessonTarget(
+          '/course-content/document', args(content.documentUrl!));
+    case ContentPayloadKind.notes:
+    case ContentPayloadKind.none:
+      return null;
+  }
+}
+
 /// Opens one lesson [content] of a course module — the video player, the
 /// document viewer, or the notes sheet, depending on its payload kind.
 ///
@@ -91,17 +142,31 @@ class ModuleContentTile extends ConsumerWidget {
 /// document lessons are also remembered as the "Continue learning" target
 /// shown on Home; the course title comes from the already-loaded course
 /// detail (skipped if it is somehow not available).
+///
+/// With [replace] 	rue the new lesson replaces the current screen instead of
+/// stacking on top (used when switching lessons inside the player).
 void openModuleContent(
   BuildContext context,
   WidgetRef ref,
   int courseId,
   int moduleId,
-  ModuleContent content,
-) {
-  if (content.payloadKind == ContentPayloadKind.link ||
-      content.payloadKind == ContentPayloadKind.document ||
-      (content.payloadKind == ContentPayloadKind.video &&
-          content.video!.isPlayable)) {
+  ModuleContent content, {
+  bool replace = false,
+}) {
+  // An uploaded video that cannot play yet: say so instead of doing nothing,
+  // so a tap never feels broken.
+  final video = content.video;
+  if (content.payloadKind == ContentPayloadKind.video &&
+      video != null &&
+      !video.isPlayable) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(video.unavailableMessage!)));
+    return;
+  }
+
+  final target = lessonTarget(courseId, moduleId, content);
+  if (target != null) {
     final courseTitle = ref.read(courseDetailProvider(courseId)).course?.title;
     if (courseTitle != null) {
       ref.read(studyProvider.notifier).recordLesson(LastLesson(
@@ -110,73 +175,28 @@ void openModuleContent(
             lessonTitle: content.title,
           ));
     }
-  }
-  {
-    switch (content.payloadKind) {
-      case ContentPayloadKind.video:
-        final video = content.video!;
-        if (!video.isPlayable) {
-          // Processing / failed / not yet streamable: say so instead of
-          // doing nothing, so a tap never feels broken.
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(video.unavailableMessage!)));
-          break;
-        }
-        context.push(
-          '/course-content/video',
-          extra: CourseContentArgs(
-            url: video.hlsUrl!,
-            title: content.title,
-            courseId: courseId,
-            moduleId: moduleId,
-            contentId: content.id,
-            // CloudFront needs the signed cookies on the playlist and on
-            // every segment request.
-            headers: {'Cookie': video.cookieHeader!},
-          ),
-        );
-      case ContentPayloadKind.link:
-        context.push(
-          '/course-content/video',
-          extra: CourseContentArgs(
-            url: content.externalUrl!,
-            title: content.title,
-            courseId: courseId,
-            moduleId: moduleId,
-            contentId: content.id,
-          ),
-        );
-      case ContentPayloadKind.document:
-        context.push(
-          '/course-content/document',
-          extra: CourseContentArgs(
-            url: content.documentUrl!,
-            title: content.title,
-            courseId: courseId,
-            moduleId: moduleId,
-            contentId: content.id,
-          ),
-        );
-      case ContentPayloadKind.notes:
-        // Notes are plain text with no playback/scroll-to-end concept —
-        // opening the sheet at all is treated as "consumed" (see
-        // `CourseModule.allContentConsumed`), unlike video/PDF which
-        // require reaching the actual end of the content.
-        ref
-            .read(courseDetailProvider(courseId).notifier)
-            .markContentConsumed(content.id);
-        showModalBottomSheet<void>(
-          context: context,
-          showDragHandle: true,
-          builder: (context) =>
-              _NotesSheet(title: content.title, notes: content.notes!),
-        );
-      case ContentPayloadKind.none:
-        // Locked, or an unlinked "Quiz" placeholder row (§9.1) — nothing to
-        // open. onTap is already null for these, so this is unreachable.
-        break;
+    if (replace) {
+      context.pushReplacement(target.path, extra: target.args);
+    } else {
+      context.push(target.path, extra: target.args);
     }
+    return;
+  }
+
+  if (content.payloadKind == ContentPayloadKind.notes) {
+    // Notes are plain text with no playback/scroll-to-end concept — opening
+    // the sheet at all is treated as "consumed" (see
+    // `CourseModule.allContentConsumed`), unlike video/PDF which require
+    // reaching the actual end of the content.
+    ref
+        .read(courseDetailProvider(courseId).notifier)
+        .markContentConsumed(content.id);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) =>
+          _NotesSheet(title: content.title, notes: content.notes!),
+    );
   }
 }
 

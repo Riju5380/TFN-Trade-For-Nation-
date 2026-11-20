@@ -45,6 +45,36 @@ respective backend contracts arrived.
 
 ## Log
 
+### Redesign rebuild, Step 6 (video player) — 2026-11-20
+- **Why:** the owner found fullscreen playback left no way to take notes.
+  The player is rebuilt from the photo reference (not Claude Design itself -
+  not reachable from here).
+- **Layout:** 16:9 video on black with back arrow, faint name+masked-phone
+  watermark, centre rewind-10 / play-pause / forward-10, gold seek bar, time,
+  speed chip and fullscreen button (controls auto-hide, tap to toggle).
+  Below it: PREMIUM badge, lesson title, **Notes | Lessons** tabs, and the
+  green "Mark module complete" button (hidden while the keyboard is open).
+  Notes: tap a note to jump the video there, x to delete, box "Add a note at
+  m:ss" with a green + button (saved to `features/notes/`, shows in My Notes
+  and the Profile count). Lessons: the module's lessons; the playing one is
+  highlighted; tapping another replaces the screen with it.
+- **Fullscreen** (landscape, video only) is now a toggle, not a takeover:
+  exit button / system back returns to the notes layout.
+- **Also:** speed sheet (0.5x-2.0x), resume where you stopped (saved every
+  5 s in `StudyData.positions`), study time counts only while playing,
+  FLAG_SECURE blocks screenshots/recording on the player (native channel in
+  `MainActivity.kt`, `ScreenProtection`) - NOTE this also makes emulator/adb
+  screenshots of the player black.
+- Replaced `chewie` in the player with custom controls (package still in
+  pubspec, now unused). `lessonTarget()` is the shared "which screen opens
+  this lesson" helper.
+- Tests: 108 pass, 1 stale (forgot password by email). New:
+  `lesson_player_test` (speed labels, watermark, lesson list, positions,
+  notes panel). The video widget itself is NOT unit-tested (needs the
+  platform player) and has not been seen on screen by me.
+- **Next (Step 7):** document viewer - needs a PDF package with text
+  selection/search; `flutter_pdfview` has neither.
+
 ### Fix: uploaded lesson videos did not open (the `video` block) — 2026-11-20
 - **Bug (reported by the owner):** tapping a lesson video did nothing. Cause:
   the backend's AWS-HLS `video` block (BACKEND_API_STATUS §7.3, added 12 Oct)
