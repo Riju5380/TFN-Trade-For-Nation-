@@ -53,6 +53,8 @@ import '../../features/support/screens/ticket_detail_screen.dart';
 import '../../features/support/screens/ticket_list_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
 import '../../features/trading/screens/market/instrument_detail_screen.dart';
+import '../../features/legal/legal_content.dart';
+import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
 
@@ -72,6 +74,9 @@ const _publicRoutes = [
   // REQUIREMENTS.md §10. '/support' and '/support/:id' are NOT public: a
   // ticket list/detail is only meaningful for a signed-in user.
   '/support/new',
+  // The Terms & Conditions page is linked from the Login/Signup checkbox,
+  // so it has to open before login too.
+  '/terms',
 ];
 
 /// Bridges Riverpod's [authProvider] to `go_router`'s `refreshListenable`,
@@ -267,6 +272,19 @@ final List<RouteBase> _routes = <RouteBase>[
     builder: (BuildContext context, GoRouterState state) {
       final args = state.extra as OtpScreenArgs;
       return OtpScreen(args: args);
+    },
+  ),
+  // Terms & Conditions. Opened with `extra: true` from the Login/Signup
+  // checkbox to show the sticky "I Agree" button (which pops with `true`);
+  // opened without it (e.g. from Profile) it is a plain read-only page.
+  GoRoute(
+    path: '/terms',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return LegalDocumentScreen(
+        document: termsAndConditions,
+        showAgreeButton: state.extra == true,
+      );
     },
   ),
   GoRoute(

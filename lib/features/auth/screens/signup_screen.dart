@@ -9,6 +9,9 @@ import '../models/otp_screen_args_model.dart';
 import '../models/signup_payload_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/username_availability_provider.dart';
+import '../widgets/auth_field.dart';
+import '../widgets/auth_parts.dart';
+import '../widgets/auth_phone_field.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
 
@@ -18,6 +21,9 @@ import '../widgets/password_field.dart';
 /// triggers a real OTP send via [OtpProviderService] and navigates to
 /// [OtpScreen] via `context.push('/otp')` to verify the phone number and
 /// complete the signup.
+///
+/// Only the look changed in the redesign (labels above fields, no field
+/// icons, new subtitle); the field order and the signup logic are the same.
 class SignupScreen extends ConsumerStatefulWidget {
   /// Constructs a [SignupScreen] widget.
   const SignupScreen({super.key});
@@ -133,115 +139,73 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     context.push('/login');
   }
 
-  /// Navigates to the Contact Support form — reachable before login per
-  /// REQUIREMENTS.md §1/§10, e.g. "can't receive the signup OTP."
-  void _onContactSupportPressed() {
-    context.push('/support/new');
-  }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final usernameCheck = ref.watch(usernameAvailabilityProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sign Up'),
-      ),
+      // Back arrow only — the screen's own heading is in the body.
+      appBar: AppBar(),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Create your TFN Account',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineLarge,
               ),
               const SizedBox(height: 8),
               Text(
-                'Start paper trading risk-free with virtual money',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
+                'Learn trading and join the community',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 28),
 
-              // Phone Number with Country Code Picker
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CountryCodePicker(
-                    initialCountry: _selectedCountry,
-                    onChanged: (country) {
-                      setState(() {
-                        _selectedCountry = country;
-                      });
-                    },
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: 'Phone Number',
-                        hintText: 'Enter 10-digit number',
-                        border: const OutlineInputBorder(),
-                        errorText: _fieldErrors['phone_number'],
-                      ),
-                    ),
-                  ),
-                ],
+              // Phone number with country code picker.
+              AuthPhoneField(
+                label: 'Phone number',
+                controller: _phoneController,
+                country: _selectedCountry,
+                onCountryChanged: (country) =>
+                    setState(() => _selectedCountry = country),
+                errorText: _fieldErrors['phone_number'],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Email Field
-              TextField(
+              AuthField(
+                label: 'Email address',
                 controller: _emailController,
+                hint: 'name@example.com',
                 keyboardType: TextInputType.emailAddress,
-                decoration: InputDecoration(
-                  labelText: 'Email Address',
-                  hintText: 'name@example.com',
-                  prefixIcon: const Icon(Icons.email_outlined),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['email'],
-                ),
+                errorText: _fieldErrors['email'],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Full Name Field
-              TextField(
+              AuthField(
+                label: 'Full name',
                 controller: _fullNameController,
+                hint: 'Enter your full name',
                 keyboardType: TextInputType.name,
-                decoration: InputDecoration(
-                  labelText: 'Full Name',
-                  hintText: 'Enter your full name',
-                  prefixIcon: const Icon(Icons.badge_outlined),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['name'],
-                ),
+                errorText: _fieldErrors['name'],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Username Field — checked live against GET /check-username.
-              TextField(
+              // Username — checked live against GET /check-username.
+              AuthField(
+                label: 'Username',
                 controller: _usernameController,
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  hintText: 'Choose unique username',
-                  prefixIcon: const Icon(Icons.person_outline),
-                  border: const OutlineInputBorder(),
-                  errorText: _fieldErrors['username'],
-                ),
+                hint: 'Choose unique username',
+                errorText: _fieldErrors['username'],
                 onChanged: (value) => ref
                     .read(usernameAvailabilityProvider.notifier)
                     .onUsernameChanged(value),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               _UsernameAvailabilityHint(
                 state: usernameCheck,
                 onSuggestionTap: (suggestion) {
@@ -251,23 +215,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       .onUsernameChanged(suggestion);
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
 
-              // Password Field
               PasswordField(
                 controller: _passwordController,
                 labelText: 'Password',
                 hintText: 'Create a password (min 8 characters)',
+                errorText: _fieldErrors['password'],
               ),
-              const SizedBox(height: 4),
-              if (_fieldErrors['password'] != null)
-                Text(
-                  _fieldErrors['password']!,
-                  style: const TextStyle(color: Colors.red, fontSize: 12),
-                ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
 
-              // Confirm Password Field
               PasswordField(
                 controller: _confirmPasswordController,
                 labelText: 'Confirm Password',
@@ -276,85 +233,34 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               const SizedBox(height: 16),
 
               // Terms & Conditions checkbox — required by POST /register.
-              Row(
-                children: [
-                  Checkbox(
-                    value: _termsAccepted,
-                    onChanged: (value) =>
-                        setState(() => _termsAccepted = value ?? false),
-                  ),
-                  const Expanded(
-                      child: Text('I agree to the Terms & Conditions')),
-                ],
+              AuthTermsRow(
+                value: _termsAccepted,
+                onChanged: (value) => setState(() => _termsAccepted = value),
               ),
 
-              if (_formError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Text(
-                    _formError!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-              const SizedBox(height: 8),
-
-              // Sign Up Button
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _onSignUpPressed,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text(
-                        'Sign Up',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-              ),
+              if (_formError != null) ...[
+                const SizedBox(height: 12),
+                AuthErrorBanner(_formError!),
+              ],
               const SizedBox(height: 20),
 
-              // Link to Login
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Already have an account? '),
-                  GestureDetector(
-                    onTap: _onLoginPressed,
-                    child: Text(
-                      'Log in',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
+              AuthSubmitButton(
+                label: 'Sign Up',
+                isBusy: _isSubmitting,
+                onPressed: _onSignUpPressed,
+              ),
+              const SizedBox(height: 24),
+
+              AuthSwitchRow(
+                prompt: 'Already have an account? ',
+                action: 'Log in',
+                onTap: _onLoginPressed,
               ),
               const SizedBox(height: 8),
 
               // "Contact support" — reachable before login (REQUIREMENTS.md
               // §1/§10), e.g. for someone stuck on the signup OTP screen.
-              Center(
-                child: TextButton.icon(
-                  onPressed: _onContactSupportPressed,
-                  icon: const Icon(Icons.support_agent_outlined, size: 18),
-                  label: const Text('Need help? Contact support'),
-                ),
-              ),
+              const AuthSupportLink(),
             ],
           ),
         ),
@@ -374,24 +280,25 @@ class _UsernameAvailabilityHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodySmall;
+
     switch (state.status) {
       case UsernameAvailability.idle:
         return const SizedBox.shrink();
       case UsernameAvailability.checking:
-        return const Text('Checking availability…',
-            style: TextStyle(fontSize: 12, color: Colors.grey));
+        return Text('Checking availability…', style: style);
       case UsernameAvailability.available:
-        return const Text('✓ Username available',
-            style: TextStyle(fontSize: 12, color: Colors.green));
+        return Text('✓ Username available',
+            style: style?.copyWith(color: scheme.primary));
       case UsernameAvailability.error:
-        return const Text("Couldn't check availability",
-            style: TextStyle(fontSize: 12, color: Colors.grey));
+        return Text("Couldn't check availability", style: style);
       case UsernameAvailability.taken:
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('✗ Username taken',
-                style: TextStyle(fontSize: 12, color: Colors.red)),
+            Text('✗ Username taken',
+                style: style?.copyWith(color: scheme.error)),
             if (state.suggestions.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6.0),

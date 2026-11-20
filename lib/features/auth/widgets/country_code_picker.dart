@@ -67,9 +67,9 @@ class _CountryCodePickerState extends State<CountryCodePicker> {
   void _showCountryPickerBottomSheet() {
     showModalBottomSheet<void>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+      // Root navigator so the sheet covers the floating nav bar if this
+      // picker is ever used inside a tab.
+      useRootNavigator: true,
       builder: (BuildContext context) {
         return SafeArea(
           child: Column(
@@ -126,14 +126,19 @@ class _CountryCodePickerState extends State<CountryCodePicker> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return InkWell(
       onTap: _showCountryPickerBottomSheet,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        // Vertical padding chosen so the button is the same height as the
+        // number field beside it (see the theme's input decoration).
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
         decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).dividerColor),
-          borderRadius: BorderRadius.circular(8),
+          color: scheme.surfaceContainerLowest,
+          border: Border.all(color: scheme.outlineVariant),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

@@ -54,8 +54,9 @@ class TfnPillChip extends StatelessWidget {
             style: textTheme.bodyLarge?.copyWith(
               fontSize: 16,
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color:
-                  selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+              color: selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
             ),
           ),
         ),

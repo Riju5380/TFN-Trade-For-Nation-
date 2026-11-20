@@ -12,13 +12,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/widgets/tfn_segmented_toggle.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../auth/widgets/auth_parts.dart';
+import '../../auth/widgets/auth_phone_field.dart';
 import '../../auth/widgets/country_code_picker.dart';
 import '../models/support_ticket_model.dart';
 import '../providers/support_tickets_provider.dart';
 import '../repository/support_repository.dart';
 
 /// Displays the "Contact support" ticket-raising form.
+///
+/// Redesign: a "Call me | WhatsApp me" toggle, the phone row, then plain
+/// hint-only Subject and Description boxes and a green Submit button.
 class ContactSupportFormScreen extends ConsumerStatefulWidget {
   /// Constructs a [ContactSupportFormScreen].
   const ContactSupportFormScreen({super.key});
@@ -32,8 +38,7 @@ class _ContactSupportFormScreenState
     extends ConsumerState<ContactSupportFormScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _subjectController = TextEditingController();
-  final TextEditingController _descriptionController =
-      TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
 
   CountryCode _selectedCountry = const CountryCode(
     flag: '🇮🇳',
@@ -141,6 +146,7 @@ class _ContactSupportFormScreenState
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final auth = ref.watch(authProvider);
     final isGuest = auth.status != AuthStatus.authenticated;
 
@@ -148,7 +154,7 @@ class _ContactSupportFormScreenState
       appBar: const TfnAppBar(pageTitle: 'Contact Support'),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -157,59 +163,35 @@ class _ContactSupportFormScreenState
                     ? "Can't log in, or stuck signing up? Tell us what's "
                         'wrong and how to reach you.'
                     : "Tell us what's wrong — we'll reach out directly.",
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: theme.textTheme.bodyLarge,
+              ),
+              const SizedBox(height: 24),
+
+              // Channel choice: the selected option shows a check, the
+              // other keeps its icon.
+              TfnSegmentedToggle(
+                labels: const ['Call me', 'WhatsApp me'],
+                icons: const [Icons.call_outlined, Icons.chat_outlined],
+                showCheckOnSelected: true,
+                selectedIndex: _channel == SupportTicketChannel.call ? 0 : 1,
+                onChanged: (index) => setState(() => _channel = index == 0
+                    ? SupportTicketChannel.call
+                    : SupportTicketChannel.text),
               ),
               const SizedBox(height: 20),
 
-              // Channel choice.
-              SegmentedButton<SupportTicketChannel>(
-                segments: const [
-                  ButtonSegment(
-                    value: SupportTicketChannel.call,
-                    label: Text('Call me'),
-                    icon: Icon(Icons.call_outlined),
-                  ),
-                  ButtonSegment(
-                    value: SupportTicketChannel.text,
-                    label: Text('WhatsApp me'),
-                    icon: Icon(Icons.chat_outlined),
-                  ),
-                ],
-                selected: {_channel},
-                onSelectionChanged: (selection) =>
-                    setState(() => _channel = selection.first),
-              ),
-              const SizedBox(height: 16),
-
               // Phone number — required for guests, optional override when
               // already logged in (defaults silently to the account number).
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CountryCodePicker(
-                    initialCountry: _selectedCountry,
-                    onChanged: (country) =>
-                        setState(() => _selectedCountry = country),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _phoneController,
-                      keyboardType: TextInputType.phone,
-                      decoration: InputDecoration(
-                        labelText: isGuest
-                            ? 'Phone Number'
-                            : 'Phone Number (optional)',
-                        hintText: isGuest
-                            ? 'Enter 10-digit number'
-                            : "Leave blank to use your account's number",
-                        border: const OutlineInputBorder(),
-                        errorText: _fieldErrors['phone_number'] ??
-                            _fieldErrors['contact_phone_number'],
-                      ),
-                    ),
-                  ),
-                ],
+              AuthPhoneField(
+                controller: _phoneController,
+                hint: isGuest
+                    ? 'Phone Number'
+                    : "Phone Number (optional - defaults to your account's)",
+                country: _selectedCountry,
+                onCountryChanged: (country) =>
+                    setState(() => _selectedCountry = country),
+                errorText: _fieldErrors['phone_number'] ??
+                    _fieldErrors['contact_phone_number'],
               ),
               const SizedBox(height: 16),
 
@@ -217,9 +199,7 @@ class _ContactSupportFormScreenState
               TextField(
                 controller: _subjectController,
                 decoration: InputDecoration(
-                  labelText: 'Subject',
-                  hintText: "What's this about?",
-                  border: const OutlineInputBorder(),
+                  hintText: 'Subject',
                   errorText: _fieldErrors['subject'],
                 ),
               ),
@@ -228,49 +208,24 @@ class _ContactSupportFormScreenState
               // Description (optional).
               TextField(
                 controller: _descriptionController,
-                maxLines: 4,
+                minLines: 5,
+                maxLines: 5,
                 decoration: const InputDecoration(
-                  labelText: 'Description (optional)',
-                  hintText: 'Any more detail that would help our team',
-                  border: OutlineInputBorder(),
+                  hintText: 'Description (optional)',
+                  alignLabelWithHint: true,
                 ),
               ),
 
-              if (_formError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16.0),
-                  child: Text(
-                    _formError!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-              const SizedBox(height: 20),
+              if (_formError != null) ...[
+                const SizedBox(height: 16),
+                AuthErrorBanner(_formError!),
+              ],
+              const SizedBox(height: 24),
 
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _onSubmitPressed,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text(
-                        'Submit',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+              AuthSubmitButton(
+                label: 'Submit',
+                isBusy: _isSubmitting,
+                onPressed: _onSubmitPressed,
               ),
             ],
           ),

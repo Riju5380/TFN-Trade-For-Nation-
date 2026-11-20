@@ -4,9 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/otp/otp_provider_exception.dart';
 import '../../../core/otp/otp_provider_service.dart';
+import '../../../core/widgets/tfn_segmented_toggle.dart';
 import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_field.dart';
+import '../widgets/auth_parts.dart';
+import '../widgets/auth_phone_field.dart';
 import '../widgets/country_code_picker.dart';
 import '../widgets/password_field.dart';
 
@@ -30,6 +34,11 @@ const _unverifiedPhoneMessage =
 /// Calls `POST /login` (`FLUTTER_APP_API_GUIDE.md` §5.4) and navigates to
 /// `/home` on success — the router's `redirect` (see `app_router.dart`)
 /// also enforces this once [authProvider]'s status flips.
+///
+/// Layout follows the redesign: centered logo, "Welcome Back" heading, an
+/// Email | Phone toggle, labelled fields, Remember me / Forgot password, the
+/// Terms checkbox, then the green Log In button and the Sign up / Contact
+/// support links. Only the look changed — the login logic is untouched.
 class LoginScreen extends ConsumerStatefulWidget {
   /// Constructs a [LoginScreen] widget.
   const LoginScreen({super.key});
@@ -134,106 +143,71 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     context.push('/signup');
   }
 
-  /// Navigates to the Contact Support form — reachable before login per
-  /// REQUIREMENTS.md §1/§10, e.g. "can't receive the signup OTP."
-  void _onContactSupportPressed() {
-    context.push('/support/new');
-  }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Log In'),
-      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Welcome Back',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Log in to access your Trade for Nation account',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
+              // Logo + heading.
+              Center(
+                child: Image.asset(
+                  'assets/icon/icon.png',
+                  height: 112,
+                  width: 112,
+                  fit: BoxFit.contain,
                 ),
               ),
               const SizedBox(height: 24),
-
-              // Login Method Toggle (Email vs Phone)
-              SegmentedButton<LoginMethod>(
-                segments: const [
-                  ButtonSegment<LoginMethod>(
-                    value: LoginMethod.email,
-                    label: Text('Email'),
-                    icon: Icon(Icons.email_outlined),
-                  ),
-                  ButtonSegment<LoginMethod>(
-                    value: LoginMethod.phone,
-                    label: Text('Phone'),
-                    icon: Icon(Icons.phone_android_outlined),
-                  ),
-                ],
-                selected: {_selectedMethod},
-                onSelectionChanged: (Set<LoginMethod> newSelection) {
-                  setState(() {
-                    _selectedMethod = newSelection.first;
-                    _identifierController.clear();
-                  });
-                },
+              Text(
+                'Welcome Back',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.headlineLarge,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
+              Text(
+                'Log in to continue learning',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 28),
 
-              // Email or Phone Input Field
+              // Login method toggle (Email vs Phone).
+              TfnSegmentedToggle(
+                labels: const ['Email', 'Phone'],
+                selectedIndex: _selectedMethod.index,
+                onChanged: (index) => setState(() {
+                  _selectedMethod = LoginMethod.values[index];
+                  _identifierController.clear();
+                }),
+              ),
+              const SizedBox(height: 24),
+
+              // Email or phone input.
               if (_selectedMethod == LoginMethod.email)
-                TextField(
+                AuthField(
+                  label: 'Email address',
                   controller: _identifierController,
+                  hint: 'name@example.com',
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address',
-                    hintText: 'name@example.com',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
-                  ),
                 )
               else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CountryCodePicker(
-                      initialCountry: _selectedCountry,
-                      onChanged: (country) {
-                        setState(() {
-                          _selectedCountry = country;
-                        });
-                      },
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _identifierController,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone Number',
-                          hintText: 'Enter 10-digit number',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ],
+                AuthPhoneField(
+                  label: 'Phone number',
+                  controller: _identifierController,
+                  country: _selectedCountry,
+                  onCountryChanged: (country) =>
+                      setState(() => _selectedCountry = country),
                 ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 20),
 
-              // Password Field
               PasswordField(
                 controller: _passwordController,
                 labelText: 'Password',
@@ -241,7 +215,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Remember Me & Forgot Password Row
+              // Remember me & Forgot password.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -249,11 +223,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     children: [
                       Checkbox(
                         value: _rememberMe,
-                        onChanged: (value) {
-                          setState(() {
-                            _rememberMe = value ?? false;
-                          });
-                        },
+                        onChanged: (value) =>
+                            setState(() => _rememberMe = value ?? false),
                       ),
                       const Text('Remember me'),
                     ],
@@ -268,85 +239,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               // Terms & Conditions checkbox — required on both Login and
               // Signup per REQUIREMENTS.md §1. `/login` itself has no such
               // field; this is a client-side gate only.
-              Row(
-                children: [
-                  Checkbox(
-                    value: _termsAccepted,
-                    onChanged: (value) =>
-                        setState(() => _termsAccepted = value ?? false),
-                  ),
-                  const Expanded(
-                      child: Text('I agree to the Terms & Conditions')),
-                ],
+              AuthTermsRow(
+                value: _termsAccepted,
+                onChanged: (value) => setState(() => _termsAccepted = value),
               ),
 
-              if (_errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-              const SizedBox(height: 12),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                AuthErrorBanner(_errorMessage!),
+              ],
+              const SizedBox(height: 20),
 
-              // Login Button
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _onLoginPressed,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text(
-                        'Log In',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+              AuthSubmitButton(
+                label: 'Log In',
+                isBusy: _isSubmitting,
+                onPressed: _onLoginPressed,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
 
-              // Link to Sign Up
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text("Don't have an account? "),
-                  GestureDetector(
-                    onTap: _onSignUpPressed,
-                    child: Text(
-                      'Sign up',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
+              AuthSwitchRow(
+                prompt: "Don't have an account? ",
+                action: 'Sign up',
+                onTap: _onSignUpPressed,
               ),
               const SizedBox(height: 8),
 
               // "Contact support" — reachable before login (REQUIREMENTS.md
               // §1/§10), e.g. for someone stuck on the signup OTP screen.
-              Center(
-                child: TextButton.icon(
-                  onPressed: _onContactSupportPressed,
-                  icon: const Icon(Icons.support_agent_outlined, size: 18),
-                  label: const Text('Need help? Contact support'),
-                ),
-              ),
+              const AuthSupportLink(),
             ],
           ),
         ),

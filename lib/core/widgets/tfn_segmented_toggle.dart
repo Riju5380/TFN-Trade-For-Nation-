@@ -28,6 +28,10 @@ class TfnSegmentedToggle extends StatelessWidget {
   /// When `true`, the selected option shows a check mark before its label.
   final bool showCheckOnSelected;
 
+  /// Indexes of options that are shown dimmed and ignore taps (for example
+  /// the Email option on Forgot Password while email OTP is switched off).
+  final Set<int> disabledIndexes;
+
   /// Constructs a [TfnSegmentedToggle].
   const TfnSegmentedToggle({
     super.key,
@@ -37,6 +41,7 @@ class TfnSegmentedToggle extends StatelessWidget {
     this.icons,
     this.counts,
     this.showCheckOnSelected = false,
+    this.disabledIndexes = const {},
   });
 
   @override
@@ -61,6 +66,7 @@ class TfnSegmentedToggle extends StatelessWidget {
                 count: counts?[i],
                 selected: i == selectedIndex,
                 showCheck: showCheckOnSelected,
+                enabled: !disabledIndexes.contains(i),
                 textTheme: textTheme,
                 scheme: scheme,
                 onTap: () => onChanged(i),
@@ -79,6 +85,7 @@ class _Segment extends StatelessWidget {
   final int? count;
   final bool selected;
   final bool showCheck;
+  final bool enabled;
   final TextTheme textTheme;
   final ColorScheme scheme;
   final VoidCallback onTap;
@@ -89,6 +96,7 @@ class _Segment extends StatelessWidget {
     required this.count,
     required this.selected,
     required this.showCheck,
+    required this.enabled,
     required this.textTheme,
     required this.scheme,
     required this.onTap,
@@ -102,58 +110,62 @@ class _Segment extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      enabled: enabled,
       label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: BoxDecoration(
-            color: selected ? scheme.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (selected && showCheck) ...[
-                Icon(Icons.check, size: 18, color: foreground),
-                const SizedBox(width: 6),
-              ] else if (icon != null) ...[
-                Icon(icon, size: 18, color: foreground),
-                const SizedBox(width: 6),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.labelLarge?.copyWith(
-                    color: foreground,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? scheme.surfaceContainerLowest
-                        : scheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                  ),
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          onTap: enabled ? onTap : null,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            decoration: BoxDecoration(
+              color: selected ? scheme.primaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected && showCheck) ...[
+                  Icon(Icons.check, size: 18, color: foreground),
+                  const SizedBox(width: 6),
+                ] else if (icon != null) ...[
+                  Icon(icon, size: 18, color: foreground),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
                   child: Text(
-                    '$count',
-                    style: textTheme.labelMedium?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                      fontWeight: FontWeight.w700,
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelLarge?.copyWith(
+                      color: foreground,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ),
+                if (count != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? scheme.surfaceContainerLowest
+                          : scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

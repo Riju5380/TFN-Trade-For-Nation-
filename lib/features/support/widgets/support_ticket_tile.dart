@@ -26,8 +26,18 @@ class SupportTicketTile extends StatelessWidget {
   /// Month abbreviations — no `intl` dependency exists in this project, so
   /// this stays a small manual lookup (same convention `LiveCallCard` uses).
   static const _monthAbbreviations = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   /// Formats [updatedAt] as e.g. "Aug 21".

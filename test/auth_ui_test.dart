@@ -13,10 +13,20 @@ import 'helpers/fake_live_calls.dart';
 final _homeGreeting = find.textContaining(
     RegExp(r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$'));
 
+/// The redesigned auth forms are taller than the default 800x600 test screen,
+/// so a button near the bottom would sit off-screen and ignore the test's tap.
+/// Real phones scroll or are taller; this just gives the test a phone-like
+/// tall virtual screen and restores the default afterwards.
+void useTallScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+}
 void main() {
   testWidgets(
       'Unauthenticated app launch lands on Login, and requires Terms acceptance to submit',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -53,6 +63,7 @@ void main() {
 
   testWidgets('Forgot password -> OTP -> Reset password flow returns to Login',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: loggedOutAuthOverrides(),
@@ -110,6 +121,7 @@ void main() {
 
   testWidgets('Signup -> OTP verify logs the user in and lands on Home',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -165,6 +177,7 @@ void main() {
       'Signup sends a real OTP via the provider, and Resend retries the '
       'same request instead of re-registering',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
       ProviderScope(
@@ -212,6 +225,7 @@ void main() {
       'Forgot password by email never touches the MSG91 provider — plain '
       'code submitted directly to the backend',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
       ProviderScope(
@@ -249,6 +263,7 @@ void main() {
 
   testWidgets('OTP screen shows the provider\'s error when the code is wrong',
       (WidgetTester tester) async {
+    useTallScreen(tester);
     final otpProviderService = FakeOtpProviderService()
       ..verifyOtpError =
           const OtpProviderException('That code is incorrect or has expired.');
