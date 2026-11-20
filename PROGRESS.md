@@ -45,6 +45,31 @@ respective backend contracts arrived.
 
 ## Log
 
+### Redesign rebuild, Step 4 (Courses, News, Chat) — 2026-11-20
+- **Courses tab:** search box, pill category chips, an Explore | Purchased(N)
+  toggle (replaces the old TabBar; labels are now "Explore"/"Purchased"), and
+  large `CourseCard`s built on the shared `CourseHero` (rings background when
+  no thumbnail, category chip, gold PREMIUM badge, gold outline for paid
+  courses). Purchased cards show "Continue learning" + a Lifetime/N-days chip.
+- **Course detail:** picture hero with floating back button, gold rule,
+  category tag, title, instructor row, duration/students/modules tiles,
+  YOUR PROGRESS card with a working "Continue learning" button (opens the next
+  unfinished module's first lesson via the new shared `openModuleContent`),
+  "Rate this course" card (stars + Submit), About, Curriculum cards, Exam, and
+  the Buy/Enroll bar (price now formatted `₹1,999`).
+- **News tab:** search + pills + flat `NewsListTile` rows with dividers. The
+  search hint is now "Search news" (the "loaded so far" note still shows while
+  searching and more pages exist).
+- **Chat locked view:** new look; now scrollable with bottom clearance for the
+  floating nav (it could overflow on short screens before).
+- New shared widgets: `TfnSearchField`, `TfnCategoryChipRow`.
+- **Tests:** 88 pass, 1 fails. Fixed 4 stale old failures while updating them
+  (course buy/enroll scrolled the wrong Scrollable; rating test expected filled
+  stars and no Submit step; news test used the old chip/clear icon). The
+  remaining failure is "Forgot password by email" - stale, because the email
+  option on Forgot password is disabled in the UI.
+- **Not seen on screen by me:** the owner will check on the emulator.
+
 ### Redesign rebuild, Steps 1-3 (lost latest build recovered from device) — 2026-11-20
 - **Context:** the newest source was lost (never committed). It is being
   rebuilt on branch `rebuild-new-design` from phone screenshots/photos and

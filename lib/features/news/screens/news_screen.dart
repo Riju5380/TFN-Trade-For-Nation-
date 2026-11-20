@@ -9,13 +9,15 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/widgets/tfn_empty_state.dart';
+import '../../../core/widgets/tfn_search_field.dart';
 import '../models/news_model.dart';
 import '../providers/news_filter_provider.dart';
 import '../providers/news_provider.dart';
-import '../widgets/news_card.dart';
 import '../widgets/news_category_chips.dart';
+import '../widgets/news_list_tile.dart';
 
-/// Screen displaying the main news feed (Bottom nav tab index 4).
+/// Screen displaying the main news feed (Bottom nav tab index 3).
 class NewsScreen extends ConsumerStatefulWidget {
   /// Constructs a [NewsScreen] widget.
   const NewsScreen({super.key});
@@ -61,7 +63,7 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     final filteredNews = ref.watch(filteredNewsProvider);
 
     // Keep the controller text in sync with provider state if cleared
-    // externally (e.g. the clear button below).
+    // externally.
     if (_searchController.text != searchQuery) {
       _searchController.value = TextEditingValue(
         text: searchQuery,
@@ -70,35 +72,34 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     }
 
     return Scaffold(
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () => ref.read(newsFeedProvider.notifier).refresh(),
-          child: CustomScrollView(
-            controller: _scrollController,
-            // Keeps pull-to-refresh working even when the feed's sliver(s)
-            // don't fill the screen (loading/error/empty states).
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverToBoxAdapter(
-                child: Column(
-                  children: [
-                    _buildSearchBar(context, searchQuery, feedState.hasNextPage),
-                    const NewsCategoryChips(),
-                    const SizedBox(height: 6.0),
-                  ],
-                ),
+      body: RefreshIndicator(
+        onRefresh: () => ref.read(newsFeedProvider.notifier).refresh(),
+        child: CustomScrollView(
+          controller: _scrollController,
+          // Keeps pull-to-refresh working even when the feed's sliver(s)
+          // don't fill the screen (loading/error/empty states).
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  _buildSearchBar(context, searchQuery, feedState.hasNextPage),
+                  const NewsCategoryChips(),
+                  const SizedBox(height: 8),
+                ],
               ),
-              ..._buildFeedSlivers(context, feedState, filteredNews, searchQuery),
-            ],
-          ),
+            ),
+            ..._buildFeedSlivers(context, feedState, filteredNews, searchQuery),
+          ],
         ),
       ),
     );
   }
 
-  /// Builds the search [TextField] input bar, plus a small hint (shown only
-  /// while more pages exist) clarifying that search only covers articles
-  /// already loaded — there is no backend `?q=` endpoint to search the rest.
+  /// Builds the search box, plus a small hint (shown only while a search is
+  /// active and more pages exist) clarifying that search only covers
+  /// articles already loaded — there is no backend `?q=` endpoint to search
+  /// the rest.
   Widget _buildSearchBar(
     BuildContext context,
     String searchQuery,
@@ -107,47 +108,23 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20.0, 0.0, 20.0, 6.0),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
+          TfnSearchField(
             controller: _searchController,
-            style: theme.textTheme.bodyMedium,
+            hint: 'Search news',
             onChanged: (query) =>
                 ref.read(newsSearchProvider.notifier).setQuery(query),
-            decoration: InputDecoration(
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
-              hintText: 'Search loaded articles by title or content...',
-              prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(newsSearchProvider.notifier).clear();
-                      },
-                    )
-                  : null,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24.0),
-                borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24.0),
-                borderSide:
-                    BorderSide(color: theme.colorScheme.primary, width: 1.5),
-              ),
-            ),
+            onCleared: () => ref.read(newsSearchProvider.notifier).clear(),
           ),
           if (searchQuery.isNotEmpty && hasMoreToLoad)
             Padding(
-              padding: const EdgeInsets.only(top: 4.0, left: 4.0),
+              padding: const EdgeInsets.only(top: 8, left: 6),
               child: Text(
                 'Searching articles loaded so far — scroll down to load more.',
-                style: TextStyle(fontSize: 11.0, color: Colors.grey[600]),
+                style: theme.textTheme.bodySmall,
               ),
             ),
         ],
@@ -179,23 +156,12 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  feedState.error!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.grey),
-                ),
-                const SizedBox(height: 12.0),
-                OutlinedButton(
-                  onPressed: () =>
-                      ref.read(newsFeedProvider.notifier).loadInitial(),
-                  child: const Text('Retry'),
-                ),
-              ],
-            ),
+          child: TfnEmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: "Couldn't load news",
+            message: feedState.error!,
+            actionLabel: 'Retry',
+            onAction: () => ref.read(newsFeedProvider.notifier).loadInitial(),
           ),
         ),
       ];
@@ -208,36 +174,43 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(
-            child: Text(
-              searchQuery.isNotEmpty
-                  ? 'No loaded articles match "$searchQuery".'
-                  : 'No news articles right now.',
-              style: const TextStyle(color: Colors.grey),
-              textAlign: TextAlign.center,
-            ),
+          child: TfnEmptyState(
+            icon: Icons.newspaper_rounded,
+            title: searchQuery.isNotEmpty ? 'No matches' : 'No news yet',
+            message: searchQuery.isNotEmpty
+                ? 'No loaded articles match "$searchQuery".'
+                : 'No news articles right now.',
           ),
         ),
       ];
     }
 
+    final scheme = Theme.of(context).colorScheme;
+
     return [
       SliverPadding(
-        padding: const EdgeInsets.all(12.0),
+        // Bottom padding keeps the last row clear of the floating nav bar.
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
               if (index >= filteredNews.length) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 16.0),
-                  child:
-                      Center(child: CircularProgressIndicator(strokeWidth: 2.0)),
+                  child: Center(
+                      child: CircularProgressIndicator(strokeWidth: 2.0)),
                 );
               }
               final item = filteredNews[index];
-              return NewsCard(
-                news: item,
-                onTap: () => context.push('/news/detail', extra: item),
+              return Column(
+                children: [
+                  NewsListTile(
+                    news: item,
+                    onTap: () => context.push('/news/detail', extra: item),
+                  ),
+                  if (index < filteredNews.length - 1)
+                    Divider(color: scheme.outlineVariant),
+                ],
               );
             },
             childCount: filteredNews.length + (feedState.isLoadingMore ? 1 : 0),

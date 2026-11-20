@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/tfn_category_chip_row.dart';
 import '../providers/course_categories_provider.dart';
 import '../providers/courses_provider.dart';
 
@@ -27,79 +28,16 @@ class CourseCategoryChips extends ConsumerWidget {
     return categoriesAsync.when(
       data: (categories) {
         if (categories.isEmpty) return const SizedBox.shrink();
-        return SizedBox(
-          height: 28.0,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: _CompactFilterChip(
-                  label: 'All',
-                  selected: selectedCategoryId == null,
-                  onSelected: () => ref
-                      .read(coursesFeedProvider.notifier)
-                      .selectCategory(null),
-                ),
-              ),
-              for (final category in categories)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: _CompactFilterChip(
-                    label: category.name,
-                    selected: selectedCategoryId == category.id,
-                    onSelected: () => ref
-                        .read(coursesFeedProvider.notifier)
-                        .selectCategory(category.id),
-                  ),
-                ),
-            ],
-          ),
+        return TfnCategoryChipRow(
+          names: [for (final c in categories) c.name],
+          ids: [for (final c in categories) c.id],
+          selectedId: selectedCategoryId,
+          onSelected: (id) =>
+              ref.read(coursesFeedProvider.notifier).selectCategory(id),
         );
       },
-      loading: () => const SizedBox(height: 28.0),
+      loading: () => const SizedBox(height: 48),
       error: (_, __) => const SizedBox.shrink(),
-    );
-  }
-}
-
-/// Compact category filter chip — slimmer than the default [FilterChip]
-/// chrome (tighter padding, shrink-wrapped tap target) so the filter row
-/// takes less vertical space above the course list.
-class _CompactFilterChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onSelected;
-
-  const _CompactFilterChip({
-    required this.label,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return FilterChip(
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      selectedColor: theme.colorScheme.primaryContainer,
-      checkmarkColor: theme.colorScheme.primary,
-      // `primaryContainer` itself is a saturated, mid-dark green in light
-      // mode and a bright, light-ish green in dark mode — the opposite of
-      // what `onSurface` assumes. `onPrimaryContainer` is the token
-      // actually designed as this fill's contrasting pair, giving light
-      // text in light mode (against the darker fill) and dark text in
-      // dark mode (against the brighter fill) once selected.
-      labelStyle: selected
-          ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
-          : null,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
     );
   }
 }

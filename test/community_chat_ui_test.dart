@@ -291,7 +291,12 @@ void main() {
       expect(
           find.widgetWithText(FilledButton, 'Explore Courses'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Paper Trading'));
+      // The view scrolls (the floating nav bar overlaps its lower edge on
+      // the small test screen), so bring the button into view first.
+      final paperTrading = find.widgetWithText(OutlinedButton, 'Paper Trading');
+      await tester.ensureVisible(paperTrading);
+      await tester.pumpAndSettle();
+      await tester.tap(paperTrading);
       await tester.pumpAndSettle();
       expect(find.text('Wallet Screen'), findsOneWidget);
     });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/widgets/tfn_pill_chip.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/core/payments/razorpay_checkout_service.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
@@ -54,7 +55,7 @@ void main() {
       expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
           findsNothing);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'),
           findsOneWidget);
@@ -68,11 +69,11 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Equity'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Options'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'Equity'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'Options'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilterChip, 'Options'));
+      await tester.tap(find.widgetWithText(TfnPillChip, 'Options'));
       await tester.pumpAndSettle();
       expect(repo.lastRequestedCategoryId, 2);
 
@@ -118,7 +119,7 @@ void main() {
 
       expect(find.widgetWithText(CourseCard, 'Options Trading Masterclass'),
           findsNothing);
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       // Two cards now qualify for this tab (the always-purchased Equity
       // course plus this newly-bought one) — the second may not be built
@@ -126,7 +127,11 @@ void main() {
       final optionsCard =
           find.widgetWithText(CourseCard, 'Options Trading Masterclass');
       await tester.scrollUntilVisible(optionsCard, 200.0,
-          scrollable: find.byType(Scrollable).last);
+          scrollable: find
+              .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable))
+              .first);
       expect(optionsCard, findsOneWidget);
     });
 
@@ -156,11 +161,15 @@ void main() {
 
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       final freeCard = find.widgetWithText(CourseCard, 'Investing Basics');
       await tester.scrollUntilVisible(freeCard, 200.0,
-          scrollable: find.byType(Scrollable).last);
+          scrollable: find
+              .descendant(
+                  of: find.byType(CustomScrollView),
+                  matching: find.byType(Scrollable))
+              .first);
       expect(freeCard, findsOneWidget);
     });
 
@@ -200,7 +209,7 @@ void main() {
       );
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
@@ -234,7 +243,7 @@ void main() {
 
       expect(repo.lastCompletedModule, (testPurchasedCourse.id, 1));
       expect(find.textContaining('Course completed!'), findsOneWidget);
-      expect(find.text('100% complete'), findsOneWidget);
+      expect(find.text('100%'), findsOneWidget);
     });
 
     testWidgets('rating a course calls the repository with the tapped value',
@@ -242,7 +251,7 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));
@@ -250,7 +259,8 @@ void main() {
 
       final starButtons = find.descendant(
         of: find.byType(IconButton),
-        matching: find.byIcon(Icons.star_rounded),
+        // Stars start as outlines until the user picks a value.
+        matching: find.byIcon(Icons.star_border_rounded),
       );
       expect(starButtons, findsNWidgets(5));
 
@@ -259,6 +269,14 @@ void main() {
       await tester.ensureVisible(fourthStar);
       await tester.pumpAndSettle();
       await tester.tap(fourthStar);
+      await tester.pumpAndSettle();
+
+      // Nothing is sent until Submit is pressed.
+      expect(repo.lastRating, isNull);
+      final submit = find.byTooltip('Submit rating');
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
       await tester.pumpAndSettle();
 
       expect(repo.lastRating, (testPurchasedCourse.id, 4));
@@ -270,7 +288,7 @@ void main() {
       final repo = FakeCourseRepository();
       await pumpCoursesTab(tester, repo);
 
-      await tester.tap(find.text('Purchased Courses'));
+      await tester.tap(find.text('Purchased'));
       await tester.pumpAndSettle();
       await tester
           .tap(find.widgetWithText(CourseCard, 'Equity Trading Fundamentals'));

@@ -4,13 +4,17 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
+import '../course_format.dart';
 import '../models/course_model.dart';
-import 'rating_stars.dart';
+import 'course_hero.dart';
 
-/// Displays a single [Course] as a tappable card.
+/// Displays a single [Course] as a large tappable card: the [CourseHero]
+/// picture, then the title and instructor, then either the rating and price
+/// (Explore) or "Continue learning" plus an access chip (Purchased) — driven
+/// by [Course.hasAccess].
 ///
-/// Shows the price + rating for Explore courses, or a progress row for
-/// Purchased courses (driven by [Course.hasAccess]).
+/// Paid ("premium") courses get a gold outline; free ones the plain hairline.
 class CourseCard extends StatelessWidget {
   /// The course this card represents.
   final Course course;
@@ -21,128 +25,143 @@ class CourseCard extends StatelessWidget {
   /// Constructs a [CourseCard] for the given [course].
   const CourseCard({super.key, required this.course, required this.onTap});
 
+  /// The text of the access chip on purchased cards: "Lifetime access", or
+  /// "N days access" when the course has a validity period.
+  String get _accessLabel {
+    final days = course.validityDays;
+    return days == null ? 'Lifetime access' : '$days days access';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final thumbnailUrl = course.thumbnailUrl;
+    final scheme = theme.colorScheme;
+    final premium = !course.isFree;
+    final gold = AppTheme.goldFor(context);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12.0),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: thumbnailUrl == null
-                  ? _buildThumbnailFallback(theme)
-                  : Image.network(
-                      thumbnailUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _buildThumbnailFallback(theme),
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (course.category != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8.0, vertical: 3.0),
-                      decoration: BoxDecoration(
-                        color:
-                            theme.colorScheme.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4.0),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Material(
+        color: scheme.surfaceContainerLowest,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(
+            color: premium ? gold : scheme.outlineVariant,
+            width: premium ? 1.8 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              CourseHero(course: course, height: 190),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(course.title, style: theme.textTheme.headlineSmall),
+                    if (course.instructorName.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        course.instructorName,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                      child: Text(
-                        course.category!.name,
-                        style: theme.textTheme.labelSmall
-                            ?.copyWith(color: theme.colorScheme.primary),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
-                  Text(course.title, style: theme.textTheme.titleSmall),
-                  if (course.instructorName.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(course.instructorName,
-                        style: theme.textTheme.bodySmall),
+                    ],
+                    const SizedBox(height: 16),
+                    if (course.hasAccess)
+                      _buildPurchasedRow(context, gold)
+                    else
+                      _buildPriceRow(context, gold),
                   ],
-                  const SizedBox(height: 8),
-                  if (course.hasAccess)
-                    _buildProgressRow(context)
-                  else
-                    _buildPriceRow(context),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// Placeholder shown when a course has no thumbnail, or its image failed
-  /// to load.
-  Widget _buildThumbnailFallback(ThemeData theme) {
-    return Container(
-      color: theme.colorScheme.surfaceContainerHigh,
-      child: Icon(Icons.broken_image,
-          size: 48, color: theme.colorScheme.onSurfaceVariant),
-    );
-  }
-
-  /// Price + rating row shown on Explore course cards.
-  Widget _buildPriceRow(BuildContext context) {
+  /// Rating + price row shown on Explore cards.
+  Widget _buildPriceRow(BuildContext context, Color gold) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final rated = course.averageRating != null && course.ratingCount > 0;
+
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        RatingStars(
-            rating: course.averageRating, reviewCount: course.ratingCount),
+        if (rated) ...[
+          Icon(Icons.star_rounded, size: 22, color: gold),
+          const SizedBox(width: 4),
+        ],
+        Expanded(
+          child: Text(
+            courseRatingLabel(course),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
         Text(
-          course.isFree ? 'Free' : '₹${course.price.toStringAsFixed(0)}',
-          style: theme.textTheme.titleSmall?.copyWith(
+          coursePriceLabel(course),
+          style: theme.textTheme.titleLarge?.copyWith(
             fontFamily: 'JetBrainsMono',
-            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w700,
+            color: course.isFree ? scheme.primary : gold,
           ),
         ),
       ],
     );
   }
 
-  /// Progress row shown on Purchased course cards.
+  /// "Continue learning →" plus the access chip, shown on Purchased cards.
   ///
   /// `GET /courses` (the list endpoint backing this card) never returns
   /// [Course.courseProgressPercent] — that field only comes from
-  /// `GET /courses/{id}` — so a real percentage isn't available here; show
-  /// a "Continue learning" hint instead of a fake/stale progress bar.
-  Widget _buildProgressRow(BuildContext context) {
+  /// `GET /courses/{id}` — so a progress bar isn't shown here, only the
+  /// continue hint; the detail screen shows the real progress.
+  Widget _buildPurchasedRow(BuildContext context, Color gold) {
     final theme = Theme.of(context);
-    final progress = course.courseProgressPercent;
+    final scheme = theme.colorScheme;
 
-    if (progress == null) {
-      return Text(
-        'Continue learning →',
-        style: theme.textTheme.bodySmall
-            ?.copyWith(color: theme.colorScheme.primary),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: LinearProgressIndicator(value: progress / 100, minHeight: 6),
+        Expanded(
+          child: Text(
+            'Continue learning →',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ),
-        const SizedBox(height: 4),
-        Text('${progress.toStringAsFixed(0)}% complete',
-            style: theme.textTheme.bodySmall),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: scheme.tertiaryContainer,
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.all_inclusive_rounded,
+                  size: 20, color: scheme.onTertiaryContainer),
+              const SizedBox(width: 8),
+              Text(
+                _accessLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onTertiaryContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

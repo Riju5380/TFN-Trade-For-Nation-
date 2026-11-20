@@ -19,8 +19,22 @@ class CourseHero extends StatelessWidget {
   /// Height of the picture area.
   final double height;
 
+  /// Whether to draw the category chip and PREMIUM badge on the picture.
+  /// The course detail page turns these off (it shows them below instead).
+  final bool showBadges;
+
+  /// An optional widget pinned to the picture's bottom-left corner (the
+  /// course page puts the "Lifetime access" chip here).
+  final Widget? bottomLeft;
+
   /// Constructs a [CourseHero].
-  const CourseHero({super.key, required this.course, this.height = 150});
+  const CourseHero({
+    super.key,
+    required this.course,
+    this.height = 150,
+    this.showBadges = true,
+    this.bottomLeft,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +57,9 @@ class CourseHero extends StatelessWidget {
               errorBuilder: (context, error, stackTrace) =>
                   _RingsBackground(height: height),
             ),
-          if (categoryName != null)
+          if (bottomLeft != null)
+            Positioned(left: 20, bottom: 18, child: bottomLeft!),
+          if (showBadges && categoryName != null)
             Positioned(
               top: 14,
               left: 14,
@@ -63,7 +79,7 @@ class CourseHero extends StatelessWidget {
                 ),
               ),
             ),
-          if (!course.isFree)
+          if (showBadges && !course.isFree)
             const Positioned(
               top: 12,
               right: 12,

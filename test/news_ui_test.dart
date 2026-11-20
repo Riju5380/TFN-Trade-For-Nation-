@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/core/widgets/tfn_pill_chip.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/core/network/api_exception.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
@@ -152,9 +153,9 @@ void main() {
       await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'RBI Policy'), findsOneWidget);
-      expect(find.widgetWithText(FilterChip, 'Forex'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'All'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'RBI Policy'), findsOneWidget);
+      expect(find.widgetWithText(TfnPillChip, 'Forex'), findsOneWidget);
 
       final rbiHeadline = find.text('RBI Keeps Repo Rate Unchanged at 6.5%');
       expect(rbiHeadline, findsOneWidget);
@@ -196,7 +197,7 @@ void main() {
 
       // Category filtering is always a fresh network fetch, never a
       // client-side filter.
-      await tester.tap(find.widgetWithText(FilterChip, 'Forex'));
+      await tester.tap(find.widgetWithText(TfnPillChip, 'Forex'));
       await tester.pumpAndSettle();
       expect(repo.lastRequestedCategoryId, 2);
 
@@ -208,7 +209,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byIcon(Icons.clear));
+      await tester.tap(find.byTooltip('Clear search'));
       await tester.pumpAndSettle();
       expect(rbiHeadline, findsOneWidget);
     });
@@ -313,7 +314,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Untitled backend edge case'), findsOneWidget);
       expect(find.text('Date unavailable'), findsOneWidget);
-      expect(find.byType(FilterChip), findsNothing);
+      expect(find.byType(TfnPillChip), findsNothing);
     });
   });
 }

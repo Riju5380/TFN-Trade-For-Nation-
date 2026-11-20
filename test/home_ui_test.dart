@@ -119,7 +119,7 @@ void main() {
 
     await tester.tap(find.text('See all').first);
     await tester.pumpAndSettle();
-    expect(find.text('Explore Courses'), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
   });
 
   testWidgets('Streak card shows saved study time, and the goal can be changed',

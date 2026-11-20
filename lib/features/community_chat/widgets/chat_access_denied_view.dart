@@ -60,36 +60,39 @@ class ChatAccessDeniedView extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
+      child: SingleChildScrollView(
+        // Scrolls on short screens, and the large bottom padding lets the
+        // buttons scroll clear of the floating bottom nav bar.
+        padding: const EdgeInsets.fromLTRB(32, 32, 32, 130),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24.0),
+              width: 132,
+              height: 132,
               decoration: BoxDecoration(
                 color:
-                    theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
+                    theme.colorScheme.primaryContainer.withValues(alpha: 0.55),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.forum_outlined,
+              child: Icon(Icons.forum_rounded,
                   size: 64, color: theme.colorScheme.primary),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 32),
             Text(
               'Community Chat is locked',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
             Text(
               _message,
-              style: theme.textTheme.bodyMedium
+              style: theme.textTheme.bodyLarge
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 28),
             if (_showCourses)
               FilledButton(
                 onPressed: () => context.go('/courses'),

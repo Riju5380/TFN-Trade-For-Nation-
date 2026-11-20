@@ -73,31 +73,43 @@ class ModuleContentTile extends ConsumerWidget {
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant)
             : theme.textTheme.bodyMedium,
       ),
-      onTap: locked ? null : () => _openContent(context, ref),
+      onTap: locked
+          ? null
+          : () => openModuleContent(context, ref, courseId, moduleId, content),
       trailing: content.payloadKind == ContentPayloadKind.notes && !locked
           ? const Icon(Icons.expand_more_rounded)
           : null,
     );
   }
+}
 
-  /// Remembers this lesson as the one to "Continue learning" from on Home.
-  /// Only video/document lessons count; the course title comes from the
-  /// already-loaded course detail (skipped if it is somehow not available).
-  void _rememberLesson(WidgetRef ref) {
+/// Opens one lesson [content] of a course module — the video player, the
+/// document viewer, or the notes sheet, depending on its payload kind.
+///
+/// Shared by [ModuleContentTile] (tapping a lesson row) and the course
+/// page's "Continue learning" button, so both behave identically. Video and
+/// document lessons are also remembered as the "Continue learning" target
+/// shown on Home; the course title comes from the already-loaded course
+/// detail (skipped if it is somehow not available).
+void openModuleContent(
+  BuildContext context,
+  WidgetRef ref,
+  int courseId,
+  int moduleId,
+  ModuleContent content,
+) {
+  if (content.payloadKind == ContentPayloadKind.link ||
+      content.payloadKind == ContentPayloadKind.document) {
     final courseTitle = ref.read(courseDetailProvider(courseId)).course?.title;
-    if (courseTitle == null) return;
-    ref.read(studyProvider.notifier).recordLesson(LastLesson(
-          courseId: courseId,
-          courseTitle: courseTitle,
-          lessonTitle: content.title,
-        ));
-  }
-
-  void _openContent(BuildContext context, WidgetRef ref) {
-    if (content.payloadKind == ContentPayloadKind.link ||
-        content.payloadKind == ContentPayloadKind.document) {
-      _rememberLesson(ref);
+    if (courseTitle != null) {
+      ref.read(studyProvider.notifier).recordLesson(LastLesson(
+            courseId: courseId,
+            courseTitle: courseTitle,
+            lessonTitle: content.title,
+          ));
     }
+  }
+  {
     switch (content.payloadKind) {
       case ContentPayloadKind.link:
         context.push(

@@ -67,7 +67,7 @@ void main() {
     // Courses tab still shows its real content.
     await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
     await tester.pumpAndSettle();
-    expect(find.text('Explore Courses'), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
 
     // The avatar opens Profile.
     await tester.tap(find.byTooltip('Profile'));
