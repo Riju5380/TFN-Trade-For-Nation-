@@ -1,7 +1,7 @@
 # TFN — Progress Log
 
 > Add a new dated entry at the TOP of the Log at the end of every session
-> (template at the bottom). Read this file right after AGENTS.md to know what
+> (template at the bottom). Read this file right after CLAUDE.md to know what
 > exists and what's next.
 
 ## Current status (2026-11-20)

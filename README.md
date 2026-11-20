@@ -17,7 +17,7 @@ settings with `--dart-define` (see PROGRESS.md, History → Live Calls).
 ## Docs
 | File | What it's for |
 |------|---------------|
-| [AGENTS.md](AGENTS.md) | Start here: project overview, phases, coding conventions |
+| [CLAUDE.md](CLAUDE.md) | Start here: project overview, phases, coding conventions (Claude Code loads it automatically) |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Every feature and its scope |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Folder structure and why |
 | [PROGRESS.md](PROGRESS.md) | Current status, recent work, condensed history |

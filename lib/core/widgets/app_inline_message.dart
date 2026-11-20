@@ -2,7 +2,7 @@
 ///
 /// A small, centered icon + message (+ optional retry button) used for
 /// locked/error/empty states across the Courses feature (course list,
-/// detail, exam screen, certificates) — extracted here per AGENTS.md's
+/// detail, exam screen, certificates) — extracted here per CLAUDE.md's
 /// shared-widget rule since the same treatment repeats at 4+ call sites.
 library;
 

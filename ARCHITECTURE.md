@@ -257,7 +257,7 @@ above it.
   "what's in the watchlist." Screens *read* providers, they don't hold state
   themselves. This separation is the core Riverpod learning concept.
 - **`mock_data/`** is clearly separated so it's obvious what to delete once
-  Phase 2+ wires up real logic — the AGENTS.md rule "remove dummy data after
+  Phase 2+ wires up real logic — the CLAUDE.md rule "remove dummy data after
   logic is built" is easy to follow because it's isolated, not scattered
   inside screen files.
 
