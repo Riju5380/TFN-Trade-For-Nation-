@@ -167,7 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   subtitle: 'Master the markets with zero risk capital.',
                   icon: Icons.candlestick_chart_rounded,
                   filled: true,
-                  onTap: () => context.go('/market'),
+                  onTap: () => context.push('/market'),
                 ),
               ),
               const SizedBox(height: HomeScreen._gap),
@@ -224,7 +224,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onTap: () {
                         ref.read(marketTabRequestProvider.notifier).state =
                             MarketTab.ipos;
-                        context.go('/market');
+                        context.push('/market');
                       },
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/features/home/widgets/quick_action_block.dart';
 import 'package:tfn/features/live_calls/models/live_call_model.dart';
 import 'package:tfn/features/live_calls/widgets/live_call_card.dart';
@@ -58,13 +59,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // 2. Tap Virtual Trading -> switches tab to Market tab, defaulting to
-    //    the Watchlist sub-tab (seeded with a few default symbols).
+    // 2. Tap Virtual Trading -> pushes the Market screen (no longer a tab),
+    //    defaulting to the Watchlist sub-tab (seeded with a few default symbols).
     await tapQuickAction('Virtual Trading');
     expect(find.text('NIFTY24DECFUT'), findsOneWidget);
 
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    // Go back to the shell (Home)
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     // 3. Tap Courses -> switches tab to Courses tab (now the real Explore/
@@ -73,7 +74,7 @@ void main() {
     expect(find.text('Explore Courses'), findsOneWidget);
 
     // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Home'));
     await tester.pumpAndSettle();
 
     // 4. Tap News -> switches tab to News tab — the feed itself is now
@@ -86,7 +87,7 @@ void main() {
     );
 
     // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Home'));
     await tester.pumpAndSettle();
 
     // 5. Tap Live Calls -> navigates to the real LiveCallsScreen, showing
@@ -107,8 +108,8 @@ void main() {
     await tapQuickAction('IPOs');
     expect(find.text('Northgate Renewables Ltd.'), findsOneWidget);
 
-    // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    // Go back to the shell (Home)
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
     // 7. Tap Community Chat -> switches to the Chat tab (global feed, now
@@ -120,7 +121,7 @@ void main() {
         findsOneWidget);
 
     // Switch back to Home tab
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Home'));
     await tester.pumpAndSettle();
 
     // 8. Tap Certifications -> navigates to the real CertificationsScreen
@@ -132,8 +133,8 @@ void main() {
   });
 
   testWidgets(
-      'A realtime Live Call shows a badge on the Home quick action and '
-      'Market top bar shortcut, cleared once the feed is opened',
+      'A realtime Live Call shows a badge on the Home quick action, '
+      'cleared once the feed is opened',
       (WidgetTester tester) async {
     final repository = FakeLiveCallsRepository();
 
@@ -175,28 +176,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(liveCallsBadge(), findsOneWidget);
 
-    // 3. The Market tab's top bar shortcut shows the same badge.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.ancestor(
-          of: find.byTooltip('Live Calls'),
-          matching: find.byType(IconButton),
-        ),
-        matching: find.byType(Badge),
-      ),
-      findsOneWidget,
-    );
+    // 3. (The old Market-tab top bar shortcut is gone in the new design —
+    //    Live Calls is opened from Home's quick action only.)
 
     // 4. Opening the feed marks it seen — the badge disappears everywhere.
-    await tester.tap(find.byTooltip('Live Calls'));
+    await tester.tap(find.widgetWithText(QuickActionBlock, 'Live Calls'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(LiveCallCard, 'RELIANCE'), findsOneWidget);
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Home'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Home'));
     await tester.pumpAndSettle();
     expect(liveCallsBadge(), findsNothing);
   });

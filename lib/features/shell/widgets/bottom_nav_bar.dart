@@ -3,9 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/haptics/haptics_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
-/// Bottom navigation bar widget hosting the 5 main tabs of TFN
-/// (Home, Community Chat, Market, Courses, News).
+/// Floating bottom navigation bar hosting the 4 main tabs of TFN
+/// (Home, Community Chat, Courses, News).
+///
+/// Drawn as a rounded "pill" that floats above the page with a soft shadow
+/// and side margins, instead of Material's full-width `NavigationBar` — the
+/// page scrolls underneath it (the shell's `Scaffold` uses `extendBody`).
 ///
 /// Interacts directly with [StatefulNavigationShell] to switch branches while
 /// maintaining independent sub-route back-stacks for each tab. Plays a very
@@ -20,6 +25,14 @@ class BottomNavBar extends ConsumerWidget {
     super.key,
     required this.navigationShell,
   });
+
+  /// The four tabs, in the same order as the router's shell branches.
+  static const List<_NavTab> _tabs = [
+    _NavTab('Home', Icons.home_outlined, Icons.home_rounded),
+    _NavTab('Chat', Icons.forum_outlined, Icons.forum_rounded),
+    _NavTab('Courses', Icons.menu_book_outlined, Icons.menu_book_rounded),
+    _NavTab('News', Icons.newspaper_outlined, Icons.newspaper_rounded),
+  ];
 
   /// Switches the active branch to [index].
   ///
@@ -43,38 +56,126 @@ class BottomNavBar extends ConsumerWidget {
     // Reading it cold at tap time would otherwise race the restore and
     // silently use the pre-restore default for that first tap.
     final hapticsEnabled = ref.watch(hapticsEnabledProvider);
+    final scheme = Theme.of(context).colorScheme;
 
-    return NavigationBar(
-      selectedIndex: navigationShell.currentIndex,
-      onDestinationSelected: (index) =>
-          _onDestinationSelected(hapticsEnabled, index),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
-          label: 'Home',
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Container(
+          height: 76,
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+            border: Border.all(color: scheme.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: scheme.onSurface.withValues(alpha: 0.10),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < _tabs.length; i++)
+                Expanded(
+                  child: TfnNavItem(
+                    label: _tabs[i].label,
+                    icon: _tabs[i].icon,
+                    selectedIcon: _tabs[i].selectedIcon,
+                    selected: i == navigationShell.currentIndex,
+                    onTap: () => _onDestinationSelected(hapticsEnabled, i),
+                  ),
+                ),
+            ],
+          ),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.forum_outlined),
-          selectedIcon: Icon(Icons.forum),
-          label: 'Chat',
+      ),
+    );
+  }
+}
+
+/// Static description of one tab: its label and its two icons.
+class _NavTab {
+  final String label;
+  final IconData icon;
+  final IconData selectedIcon;
+
+  const _NavTab(this.label, this.icon, this.selectedIcon);
+}
+
+/// One tab button inside [BottomNavBar]: an icon over a small monospace
+/// label. The selected tab gets a light-green pill behind it.
+///
+/// Public (not private) so widget tests can find a specific tab with
+/// `find.widgetWithText(TfnNavItem, 'Home')`.
+class TfnNavItem extends StatelessWidget {
+  /// Tab label shown under the icon.
+  final String label;
+
+  /// Icon used when the tab is not selected.
+  final IconData icon;
+
+  /// Icon used when the tab is selected.
+  final IconData selectedIcon;
+
+  /// Whether this tab is the active one.
+  final bool selected;
+
+  /// Called when the tab is tapped.
+  final VoidCallback onTap;
+
+  /// Constructs a [TfnNavItem].
+  const TfnNavItem({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selectedIcon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+            color: selected ? scheme.primaryContainer : Colors.transparent,
+            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(selected ? selectedIcon : icon, size: 26, color: color),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                maxLines: 1,
+                style: textTheme.labelMedium?.copyWith(
+                  fontSize: 12,
+                  color: color,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.show_chart_outlined),
-          selectedIcon: Icon(Icons.show_chart),
-          label: 'Market',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.school_outlined),
-          selectedIcon: Icon(Icons.school),
-          label: 'Courses',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.newspaper_outlined),
-          selectedIcon: Icon(Icons.newspaper),
-          label: 'News',
-        ),
-      ],
+      ),
     );
   }
 }

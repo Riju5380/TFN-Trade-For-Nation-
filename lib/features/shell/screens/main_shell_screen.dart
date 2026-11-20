@@ -7,8 +7,9 @@ import '../widgets/dynamic_top_bar.dart';
 /// Main shell screen wrapper hosting the primary navigation structure.
 ///
 /// Contains the dynamic top app bar, the active tab's screen (via
-/// [navigationShell]), and the 5-tab bottom navigation bar (Home,
-/// Community Chat, Market, Courses, News).
+/// [navigationShell]), and the floating 4-tab bottom navigation bar (Home,
+/// Community Chat, Courses, News). The page extends underneath the floating
+/// bar (`extendBody`), so tab content scrolls behind it.
 ///
 /// Also owns the Android/gesture back-button behavior for the whole shell,
 /// via [PopScope]: pressing back from any tab other than Home switches to
@@ -73,9 +74,8 @@ class MainShellScreen extends StatelessWidget {
         _onBackPressed(context);
       },
       child: Scaffold(
-        appBar: DynamicTopBar(
-          currentIndex: navigationShell.currentIndex,
-        ),
+        extendBody: true,
+        appBar: const DynamicTopBar(),
         body: navigationShell,
         bottomNavigationBar: BottomNavBar(
           navigationShell: navigationShell,

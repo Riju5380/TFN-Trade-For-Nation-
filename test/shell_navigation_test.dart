@@ -1,22 +1,28 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/core/storage/haptics_storage.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
+import 'package:tfn/features/shell/widgets/top_bar_avatar.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_haptics.dart';
 import 'helpers/fake_live_calls.dart';
 
-/// Automated widget test for the Phase 1 shell navigation skeleton.
-///
-/// Verifies tab switching across Home, Community Chat, Market, Courses, and
-/// News tabs, per-tab top bar icon configuration (Live Calls shortcut +
-/// Wallet only on Market, Notification everywhere else, Profile everywhere),
-/// and navigation to the Live Calls, Wallet, and Profile screens.
+/// Automated widget test for the shell: the floating 4-tab navigation
+/// (Home, Chat, Courses, News), the top bar (Support button + profile
+/// avatar on every tab), and the haptic tick on tab switches.
 void main() {
-  testWidgets('Shell navigation tab switching and top bar routing test',
+  test('TopBarAvatar.initialsOf builds up to two upper-case initials', () {
+    expect(TopBarAvatar.initialsOf('Archisman Saha'), 'AS');
+    expect(TopBarAvatar.initialsOf('  priya   kumari  singh '), 'PS');
+    expect(TopBarAvatar.initialsOf('madonna'), 'M');
+    expect(TopBarAvatar.initialsOf(''), '?');
+    expect(TopBarAvatar.initialsOf(null), '?');
+  });
+
+  testWidgets('Shell shows 4 tabs and the same top bar on each',
       (WidgetTester tester) async {
     // Build TfnApp inside ProviderScope, already logged in so it lands on
     // the shell (Home) instead of the /login gate.
@@ -32,69 +38,38 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Verify initial tab is Home Screen, with Notification (not Wallet) in the top bar.
-    // Greeting varies with time of day, so match any of the 4 possible
-    // greetings; the name comes from the logged-in fake user (helpers/fake_auth.dart).
-    expect(
-      find.textContaining(RegExp(
-          r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$')),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Wallet'), findsNothing);
+    // The floating bar has exactly the 4 tabs - no Market tab any more.
+    expect(find.byType(TfnNavItem), findsNWidgets(4));
+    for (final label in ['Home', 'Chat', 'Courses', 'News']) {
+      expect(find.widgetWithText(TfnNavItem, label), findsOneWidget);
+    }
+    expect(find.widgetWithText(TfnNavItem, 'Market'), findsNothing);
 
-    // 2. Tap Chat tab destination (bottom nav label is short "Chat"; the tab
-    //    itself is the global Community Chat feed).
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Chat'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Notifications'), findsOneWidget);
-    expect(find.byTooltip('Wallet'), findsNothing);
+    // Top bar: Support button + profile avatar (initials of the fake user
+    // "Priya Singh"); the old Notification / Wallet / Live Calls icons are gone.
+    void expectTopBar() {
+      expect(find.byTooltip('Support'), findsOneWidget);
+      expect(find.byTooltip('Profile'), findsOneWidget);
+      expect(find.text('PS'), findsOneWidget);
+      expect(find.byTooltip('Notifications'), findsNothing);
+      expect(find.byTooltip('Wallet'), findsNothing);
+    }
 
-    // 3. Tap Market tab destination — defaults to the Watchlist sub-tab,
-    //    and swaps the Notification icon for Wallet in the top bar.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    expect(find.text('NIFTY24DECFUT'), findsOneWidget);
-    expect(find.byTooltip('Live Calls'), findsOneWidget);
-    expect(find.byTooltip('Wallet'), findsOneWidget);
-    expect(find.byTooltip('Notifications'), findsNothing);
+    expectTopBar();
 
-    // 3b. Tap the Live Calls shortcut — Market-only, immediately left of
-    //     Wallet — and confirm it opens the real Live Calls screen.
-    await tester.tap(find.byTooltip('Live Calls'));
-    await tester.pumpAndSettle();
-    expect(find.text('Live Calls'), findsOneWidget); // AppBar title
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
+    // Switching through every tab keeps the same top bar.
+    for (final label in ['Chat', 'Courses', 'News', 'Home']) {
+      await tester.tap(find.widgetWithText(TfnNavItem, label));
+      await tester.pumpAndSettle();
+      expectTopBar();
+    }
 
-    // 4. Tap Courses tab destination — now the real Explore/Purchased sub-tabs.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
+    // Courses tab still shows its real content.
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
     await tester.pumpAndSettle();
     expect(find.text('Explore Courses'), findsOneWidget);
 
-    // 5. Tap News tab destination — the feed itself is now real, fetched
-    //    data (no dummy headline to assert on), so check the screen's
-    //    static search bar instead, same way Market's checks lean on a
-    //    static element rather than fetched data where one exists.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('Search loaded articles by title or content...'),
-      findsOneWidget,
-    );
-
-    // 6. Wallet is Market-only now — switch back to Market before reaching it.
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Wallet'));
-    await tester.pumpAndSettle();
-    expect(find.text('Wallet Screen'), findsOneWidget);
-
-    // Go back from Wallet screen to shell via AppBar back button
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-
-    // 7. Profile is present on every tab, including Market.
+    // The avatar opens Profile.
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Priya Singh'), findsOneWidget);
@@ -133,7 +108,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
-          ...hapticsOverrides(), // defaults to System — nothing saved yet
+          ...hapticsOverrides(), // defaults to System - nothing saved yet
         ],
         child: const TfnApp(),
       ),
@@ -141,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
       await tester.pumpAndSettle();
     });
 
@@ -165,7 +140,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
       await tester.pumpAndSettle();
     });
 
@@ -189,7 +164,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final calls = await recordHapticCalls(tester, () async {
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Market'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
       await tester.pumpAndSettle();
     });
 

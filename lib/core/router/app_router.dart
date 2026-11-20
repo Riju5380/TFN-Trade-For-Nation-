@@ -4,7 +4,7 @@
 /// A SINGLE ROUTE + MANUAL INDEXEDSTACK:
 ///
 /// 1. Independent Navigation Stacks:
-///    Each of the 5 bottom-nav tabs (/home, /community-chat, /market, /courses, /news) gets
+///    Each of the 4 bottom-nav tabs (/home, /community-chat, /courses, /news) gets
 ///    its own [StatefulShellBranch] with a distinct URL path. Later, when tabs introduce nested
 ///    sub-screens (e.g., Market -> Stock Detail or Courses -> Course Detail -> Module),
 ///    each tab maintains its own independent back-stack. Pressing back stays within
@@ -134,7 +134,7 @@ final List<RouteBase> _routes = <RouteBase>[
       return const SplashScreen();
     },
   ),
-  // Stateful shell route for the 5 bottom navigation tabs.
+  // Stateful shell route for the 4 bottom navigation tabs.
   StatefulShellRoute.indexedStack(
     builder: (BuildContext context, GoRouterState state,
         StatefulNavigationShell navigationShell) {
@@ -168,24 +168,7 @@ final List<RouteBase> _routes = <RouteBase>[
         ],
       ),
 
-      // Branch 2: Market tab
-      //
-      // Hosts MarketScreen — the internal search bar + pinned Orders/
-      // Portfolio buttons + swipeable Watchlist/Futures/Options/Commodity
-      // tab selector (REQUIREMENTS.md §2b). Equity, Forex, and IPOs were
-      // removed from scope (REQUIREMENTS.md §2's removal note).
-      StatefulShellBranch(
-        routes: <RouteBase>[
-          GoRoute(
-            path: '/market',
-            builder: (BuildContext context, GoRouterState state) {
-              return const MarketScreen();
-            },
-          ),
-        ],
-      ),
-
-      // Branch 3: Courses tab
+      // Branch 2: Courses tab
       StatefulShellBranch(
         routes: <RouteBase>[
           GoRoute(
@@ -197,7 +180,7 @@ final List<RouteBase> _routes = <RouteBase>[
         ],
       ),
 
-      // Branch 4: News tab
+      // Branch 3: News tab
       StatefulShellBranch(
         routes: <RouteBase>[
           GoRoute(
@@ -217,6 +200,17 @@ final List<RouteBase> _routes = <RouteBase>[
   // would render each screen's own app bar underneath `MainShellScreen`'s
   // `DynamicTopBar` (two stacked top bars) and keep the bottom nav bar
   // showing behind a full-screen detail view, neither of which is wanted.
+  // The Market screen is no longer a bottom-nav tab (the latest design has 4
+  // tabs: Home, Chat, Courses, News). It stays reachable as a normal pushed
+  // screen — MarketScreen draws its own Scaffold — until paper trading is
+  // given its own entry point in the redesign.
+  GoRoute(
+    path: '/market',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const MarketScreen();
+    },
+  ),
   GoRoute(
     path: '/market/detail',
     parentNavigatorKey: _rootNavigatorKey,

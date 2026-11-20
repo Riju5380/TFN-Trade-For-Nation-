@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/core/payments/razorpay_checkout_service.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/courses/models/course_model.dart';
@@ -37,7 +38,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(NavigationDestination, 'Courses'));
+    await tester.tap(find.widgetWithText(TfnNavItem, 'Courses'));
     await tester.pumpAndSettle();
   }
 

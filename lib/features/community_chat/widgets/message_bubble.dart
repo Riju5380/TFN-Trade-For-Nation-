@@ -45,6 +45,10 @@ class MessageBubble extends StatelessWidget {
             ? null
             : () => showModalBottomSheet<void>(
                   context: context,
+                  // Open above the floating bottom nav bar (root navigator)
+                  // instead of inside the Chat tab, where the bar would
+                  // cover the sheet's lower edge.
+                  useRootNavigator: true,
                   builder: (context) =>
                       ReportMessageSheet(messageId: message.id),
                 ),

@@ -1,161 +1,163 @@
 import 'package:flutter/material.dart';
 
-/// Centralized design tokens and [ThemeData] for the TFN app, sourced from
-/// the Stitch "Modern Equity Interface" mockups:
-/// - Light = "Emerald Graphite" palette
-/// - Dark = "Obsidian Emerald" palette
+/// Centralized design tokens and [ThemeData] for the TFN app.
+///
+/// The look is the "warm cream + deep green" redesign restored from the
+/// latest shipped build (see `design_reference/README.md`):
+/// - Light = cream background, near-white cards with a hairline border,
+///   deep-green primary, gold accent (PREMIUM badge, prices), and
+///   monospace small-caps style labels.
+/// - Dark = the same roles on a deep green-charcoal base. The latest build's
+///   dark theme was never captured, so this palette is derived from the
+///   light tokens (same hues, inverted lightness).
 ///
 /// Kept as a single file (rather than scattering `Color(0x..)` literals
 /// through screens) so every widget that reads `Theme.of(context)` picks up
-/// the mockup's colors/type/shape automatically.
+/// the colors/type/shape automatically.
 class AppTheme {
   AppTheme._();
 
-  // Shape tokens (both palettes use the same radius scale, per their
-  // DESIGN.md "Shapes" sections).
-  static const double radiusSm = 2;
-  static const double radiusDefault = 4;
-  static const double radiusMd = 6;
-  static const double radiusLg = 8;
-  static const double radiusXl = 12;
+  // Shape tokens. The three small ones are kept so older code that might
+  // reference them still compiles; the new design mostly uses the larger
+  // ones (cards, buttons, inputs).
+  static const double radiusSm = 4;
+  static const double radiusDefault = 8;
+  static const double radiusMd = 12;
+  static const double radiusLg = 16;
+  static const double radiusXl = 20;
   static const double radiusFull = 999;
 
-  static const String _headlineFontLight = 'HankenGrotesk';
-  static const String _bodyFontLight = 'Inter';
-  static const String _headlineFontDark = 'Geist';
-  static const String _bodyFontDark = 'Geist';
+  /// Corner radius of cards and sheets.
+  static const double radiusCard = 20;
+
+  /// Corner radius of buttons and text fields.
+  static const double radiusControl = 16;
+
+  static const String _headlineFont = 'HankenGrotesk';
+  static const String _bodyFont = 'Inter';
   static const String _monoFont = 'JetBrainsMono';
 
-  /// How much of the background tone bleeds into the light theme's card
-  /// color — just enough for cards to read as "a hint off-white" rather
-  /// than flat pure white, per Srijit's ask.
-  static const double _lightCardTintAmount = 0.12;
+  /// The gold accent used for PREMIUM badges, prices and the "your
+  /// progress" label. Exposed as a constant (not a [ColorScheme] role)
+  /// because Material has no "gold" slot; it is the same in both themes
+  /// except for [goldOnDark].
+  static const Color gold = Color(0xFFA07B2C);
 
-  /// "Emerald Graphite" — light theme.
-  ///
-  /// The scaffold background sits one step darker than the card fill
-  /// (`surfaceContainerLow` vs a near-white tint of it) rather than sharing
-  /// `colorScheme.surface` with cards like the dark theme does — this gives
-  /// cards a visible fill-color lift off the background (not just shadow),
-  /// which the flat original design didn't have.
+  /// Lighter gold used for text/borders on the dark theme, where [gold]
+  /// would be too dim against the charcoal background.
+  static const Color goldOnDark = Color(0xFFD9B35A);
+
+  /// Soft cream-gold fill behind gold chips such as "Lifetime access".
+  static const Color goldContainer = Color(0xFFF3E8C4);
+
+  /// Returns the gold that reads best on the current theme's brightness.
+  static Color goldFor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark ? goldOnDark : gold;
+
+  /// Light theme — cream background, white-ish cards.
   static ThemeData get light => _buildTheme(
         colorScheme: _lightColorScheme,
-        headlineFont: _headlineFontLight,
-        bodyFont: _bodyFontLight,
-        cardElevation: 1,
-        cardHasBorder: false,
-        scaffoldBackgroundColor: _lightColorScheme.surfaceContainerLow,
-        cardColor: Color.lerp(
-          _lightColorScheme.surfaceContainerLowest,
-          _lightColorScheme.surfaceContainerLow,
-          _lightCardTintAmount,
-        )!,
-        navigationBarBackgroundColor: _lightColorScheme.surface,
+        scaffoldBackgroundColor: _lightColorScheme.surface,
+        cardColor: _lightColorScheme.surfaceContainerLowest,
+        cardElevation: 0,
       );
 
-  /// "Obsidian Emerald" — dark theme.
-  ///
-  /// Cards and the bottom nav bar both use `surfaceContainerLow` — a touch
-  /// lighter than the plain `surface` background, per Srijit's ask — rather
-  /// than sharing the background's exact color the way they did before.
-  /// Kept the existing `cardHasBorder: true` outline on top of that; the
-  /// two together read more clearly as "raised" than either alone did.
+  /// Dark theme — deep green-charcoal, same roles as light.
   static ThemeData get dark => _buildTheme(
         colorScheme: _darkColorScheme,
-        headlineFont: _headlineFontDark,
-        bodyFont: _bodyFontDark,
-        cardElevation: 0,
-        cardHasBorder: true,
         scaffoldBackgroundColor: _darkColorScheme.surface,
         cardColor: _darkColorScheme.surfaceContainerLow,
-        navigationBarBackgroundColor: _darkColorScheme.surfaceContainerLow,
+        cardElevation: 0,
       );
 
   static const _lightColorScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: Color(0xFF006948),
+    primary: Color(0xFF3F803F),
     onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFF00855D),
-    onPrimaryContainer: Color(0xFFF5FFF7),
-    secondary: Color(0xFF545F73),
+    // Light-green tint: selected chips, selected nav pill, icon tiles.
+    primaryContainer: Color(0xFFE1EDDF),
+    onPrimaryContainer: Color(0xFF2D6A2D),
+    secondary: Color(0xFF9A5A1F),
     onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFD5E0F8),
-    onSecondaryContainer: Color(0xFF586377),
-    tertiary: Color(0xFF595C5E),
+    secondaryContainer: Color(0xFFF6E7D2),
+    onSecondaryContainer: Color(0xFF5E3410),
+    tertiary: gold,
     onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFF727577),
-    onTertiaryContainer: Color(0xFFFBFDFF),
-    error: Color(0xFFBA1A1A),
+    tertiaryContainer: goldContainer,
+    onTertiaryContainer: Color(0xFF5C4410),
+    error: Color(0xFFA83A25),
     onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFFDAD6),
-    onErrorContainer: Color(0xFF93000A),
-    surface: Color(0xFFF8F9FF),
-    onSurface: Color(0xFF0B1C30),
-    onSurfaceVariant: Color(0xFF3D4A42),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFEFF4FF),
-    surfaceContainer: Color(0xFFE5EEFF),
-    surfaceContainerHigh: Color(0xFFDCE9FF),
-    surfaceContainerHighest: Color(0xFFD3E4FE),
-    outline: Color(0xFF6D7A72),
-    outlineVariant: Color(0xFFBCCAC0),
-    inverseSurface: Color(0xFF213145),
-    onInverseSurface: Color(0xFFEAF1FF),
-    inversePrimary: Color(0xFF68DBA9),
-    surfaceTint: Color(0xFF006C4A),
+    errorContainer: Color(0xFFF8DDD6),
+    onErrorContainer: Color(0xFF5E1A0D),
+    // Page background (cream).
+    surface: Color(0xFFF5F1E6),
+    onSurface: Color(0xFF1E2A20),
+    onSurfaceVariant: Color(0xFF5E6B60),
+    // Cards sit on the lightest tone so they lift off the cream page.
+    surfaceContainerLowest: Color(0xFFFDFCF7),
+    surfaceContainerLow: Color(0xFFF0EBDC),
+    surfaceContainer: Color(0xFFEAE4D2),
+    surfaceContainerHigh: Color(0xFFE3DCC7),
+    surfaceContainerHighest: Color(0xFFDCD5BF),
+    outline: Color(0xFF8E9A8F),
+    outlineVariant: Color(0xFFE3DDC9),
+    inverseSurface: Color(0xFF26332A),
+    onInverseSurface: Color(0xFFF5F1E6),
+    inversePrimary: Color(0xFF8FCB8C),
+    surfaceTint: Color(0xFF3F803F),
   );
 
   static const _darkColorScheme = ColorScheme(
     brightness: Brightness.dark,
-    primary: Color(0xFF4EDEA3),
-    onPrimary: Color(0xFF003824),
-    primaryContainer: Color(0xFF10B981),
-    onPrimaryContainer: Color(0xFF00422B),
-    secondary: Color(0xFF95D3BA),
-    onSecondary: Color(0xFF003829),
-    secondaryContainer: Color(0xFF0B513D),
-    onSecondaryContainer: Color(0xFF83C2A9),
-    tertiary: Color(0xFFFFB3AF),
-    onTertiary: Color(0xFF650911),
-    tertiaryContainer: Color(0xFFFC7C78),
-    onTertiaryContainer: Color(0xFF711419),
-    error: Color(0xFFFFB4AB),
-    onError: Color(0xFF690005),
-    errorContainer: Color(0xFF93000A),
-    onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF131313),
-    onSurface: Color(0xFFE2E2E2),
-    onSurfaceVariant: Color(0xFFBBCAAF),
-    surfaceContainerLowest: Color(0xFF0E0E0E),
-    surfaceContainerLow: Color(0xFF1B1B1B),
-    surfaceContainer: Color(0xFF1F1F1F),
-    surfaceContainerHigh: Color(0xFF2A2A2A),
-    surfaceContainerHighest: Color(0xFF353535),
-    outline: Color(0xFF86948A),
-    outlineVariant: Color(0xFF3C4A42),
-    inverseSurface: Color(0xFFE2E2E2),
-    onInverseSurface: Color(0xFF303030),
-    inversePrimary: Color(0xFF006C49),
-    surfaceTint: Color(0xFF4EDEA3),
+    primary: Color(0xFF8FCB8C),
+    onPrimary: Color(0xFF10310F),
+    primaryContainer: Color(0xFF244A25),
+    onPrimaryContainer: Color(0xFFCDE8CB),
+    secondary: Color(0xFFE2A870),
+    onSecondary: Color(0xFF3F2208),
+    secondaryContainer: Color(0xFF5A3714),
+    onSecondaryContainer: Color(0xFFF6E7D2),
+    tertiary: goldOnDark,
+    onTertiary: Color(0xFF3A2C06),
+    tertiaryContainer: Color(0xFF4F3E12),
+    onTertiaryContainer: Color(0xFFF3E8C4),
+    error: Color(0xFFF2A593),
+    onError: Color(0xFF4F1408),
+    errorContainer: Color(0xFF7A2B19),
+    onErrorContainer: Color(0xFFF8DDD6),
+    surface: Color(0xFF111612),
+    onSurface: Color(0xFFE6EBE4),
+    onSurfaceVariant: Color(0xFFA9B5AB),
+    surfaceContainerLowest: Color(0xFF0C100D),
+    surfaceContainerLow: Color(0xFF181F1A),
+    surfaceContainer: Color(0xFF1D251F),
+    surfaceContainerHigh: Color(0xFF273029),
+    surfaceContainerHighest: Color(0xFF323C34),
+    outline: Color(0xFF7F8C82),
+    outlineVariant: Color(0xFF2F3A32),
+    inverseSurface: Color(0xFFE6EBE4),
+    onInverseSurface: Color(0xFF26332A),
+    inversePrimary: Color(0xFF3F803F),
+    surfaceTint: Color(0xFF8FCB8C),
   );
 
+  /// Builds a full [ThemeData] from one palette. Both themes share every
+  /// shape/typography decision so they can never drift apart.
   static ThemeData _buildTheme({
     required ColorScheme colorScheme,
-    required String headlineFont,
-    required String bodyFont,
-    required double cardElevation,
-    required bool cardHasBorder,
     required Color scaffoldBackgroundColor,
     required Color cardColor,
-    required Color navigationBarBackgroundColor,
+    required double cardElevation,
   }) {
-    final textTheme = _buildTextTheme(colorScheme, headlineFont, bodyFont);
-    final cardShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(radiusLg),
-      side: cardHasBorder
-          ? BorderSide(color: colorScheme.outlineVariant, width: 1)
-          : BorderSide.none,
+    final textTheme = _buildTextTheme(colorScheme);
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusControl),
     );
+    OutlineInputBorder inputBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radiusControl),
+          borderSide: BorderSide(color: color, width: width),
+        );
 
     return ThemeData(
       useMaterial3: true,
@@ -163,71 +165,46 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackgroundColor,
       cardColor: cardColor,
-      fontFamily: bodyFont,
+      fontFamily: _bodyFont,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        // Same tone as the scaffold background, with no border/elevation,
-        // so the bar reads as fully seamless with the body underneath it.
+        // Same tone as the page so the bar reads as part of it.
         backgroundColor: scaffoldBackgroundColor,
         foregroundColor: colorScheme.onSurface,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: textTheme.titleLarge?.copyWith(
-          fontFamily: headlineFont,
           fontWeight: FontWeight.w700,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 60,
-        backgroundColor: navigationBarBackgroundColor,
-        indicatorColor: colorScheme.primary.withValues(alpha: 0.14),
+        backgroundColor: cardColor,
+        indicatorColor: colorScheme.primaryContainer,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return textTheme.labelMedium?.copyWith(
-            fontFamily: bodyFont,
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-            color:
-                selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            size: 22,
-            color:
-                selected ? colorScheme.primary : colorScheme.onSurfaceVariant,
-          );
-        }),
       ),
       cardTheme: CardThemeData(
         color: cardColor,
         elevation: cardElevation,
         surfaceTintColor: Colors.transparent,
-        shadowColor: colorScheme.onSurface.withValues(alpha: 0.08),
-        shape: cardShape,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
         margin: EdgeInsets.zero,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerLow,
+        fillColor: colorScheme.surfaceContainerLowest,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
-          borderSide: BorderSide(color: colorScheme.outlineVariant),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusDefault),
-          borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
-        ),
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+        border: inputBorder(colorScheme.outlineVariant),
+        enabledBorder: inputBorder(colorScheme.outlineVariant),
+        focusedBorder: inputBorder(colorScheme.primary, 1.5),
+        errorBorder: inputBorder(colorScheme.error),
+        focusedErrorBorder: inputBorder(colorScheme.error, 1.5),
         hintStyle:
             textTheme.bodyMedium?.copyWith(color: colorScheme.onSurfaceVariant),
       ),
@@ -235,10 +212,8 @@ class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: controlShape,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
@@ -248,10 +223,8 @@ class AppTheme {
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: controlShape,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
@@ -260,27 +233,37 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: colorScheme.onSurface,
           side: BorderSide(color: colorScheme.outline),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusDefault),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          shape: controlShape,
+          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: colorScheme.primary,
+          textStyle:
+              textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: colorScheme.surfaceContainer,
-        selectedColor: colorScheme.primary.withValues(alpha: 0.16),
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        // Selected = light-green tint with green text, as in the screenshots.
+        selectedColor: colorScheme.primaryContainer,
         disabledColor: colorScheme.surfaceContainer,
-        labelStyle: textTheme.labelMedium!,
-        secondaryLabelStyle:
-            textTheme.labelMedium!.copyWith(color: colorScheme.primary),
-        side: BorderSide(color: colorScheme.outlineVariant),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusFull),
+        labelStyle: textTheme.bodyMedium!.copyWith(
+          fontWeight: FontWeight.w500,
+          color: colorScheme.onSurfaceVariant,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        secondaryLabelStyle: textTheme.bodyMedium!.copyWith(
+          fontWeight: FontWeight.w600,
+          color: colorScheme.onPrimaryContainer,
+        ),
+        side: BorderSide(color: colorScheme.outlineVariant),
+        shape: const StadiumBorder(),
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       ),
       dividerTheme: DividerThemeData(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+        color: colorScheme.outlineVariant,
         thickness: 1,
         space: 1,
       ),
@@ -288,20 +271,32 @@ class AppTheme {
         iconColor: colorScheme.onSurfaceVariant,
         textColor: colorScheme.onSurface,
       ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusCard),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colorScheme.surfaceContainerLowest,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
     );
   }
 
-  static TextTheme _buildTextTheme(
-    ColorScheme colorScheme,
-    String headlineFont,
-    String bodyFont,
-  ) {
+  /// Builds the shared [TextTheme]: Hanken Grotesk for headings, Inter for
+  /// body copy, JetBrains Mono for the small uppercase-style labels.
+  static TextTheme _buildTextTheme(ColorScheme colorScheme) {
     final onSurface = colorScheme.onSurface;
     final onSurfaceVariant = colorScheme.onSurfaceVariant;
 
     return TextTheme(
       displayLarge: TextStyle(
-        fontFamily: headlineFont,
+        fontFamily: _headlineFont,
         fontSize: 48,
         height: 56 / 48,
         fontWeight: FontWeight.w700,
@@ -309,73 +304,73 @@ class AppTheme {
         color: onSurface,
       ),
       headlineLarge: TextStyle(
-        fontFamily: headlineFont,
+        fontFamily: _headlineFont,
         fontSize: 32,
         height: 40 / 32,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         letterSpacing: -0.01 * 32,
         color: onSurface,
       ),
       headlineMedium: TextStyle(
-        fontFamily: headlineFont,
-        fontSize: 24,
-        height: 32 / 24,
-        fontWeight: FontWeight.w600,
+        fontFamily: _headlineFont,
+        fontSize: 26,
+        height: 34 / 26,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       headlineSmall: TextStyle(
-        fontFamily: headlineFont,
-        fontSize: 20,
-        height: 28 / 20,
-        fontWeight: FontWeight.w600,
+        fontFamily: _headlineFont,
+        fontSize: 22,
+        height: 30 / 22,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       titleLarge: TextStyle(
-        fontFamily: headlineFont,
+        fontFamily: _headlineFont,
         fontSize: 22,
         height: 28 / 22,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: onSurface,
       ),
       titleMedium: TextStyle(
-        fontFamily: headlineFont,
-        fontSize: 20,
-        height: 28 / 20,
+        fontFamily: _headlineFont,
+        fontSize: 18,
+        height: 26 / 18,
         fontWeight: FontWeight.w600,
         color: onSurface,
       ),
       titleSmall: TextStyle(
-        fontFamily: headlineFont,
+        fontFamily: _headlineFont,
         fontSize: 16,
         height: 22 / 16,
         fontWeight: FontWeight.w600,
         color: onSurface,
       ),
       bodyLarge: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 18,
-        height: 28 / 18,
+        fontFamily: _bodyFont,
+        fontSize: 17,
+        height: 26 / 17,
         fontWeight: FontWeight.w400,
         color: onSurface,
       ),
       bodyMedium: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 16,
-        height: 24 / 16,
+        fontFamily: _bodyFont,
+        fontSize: 15,
+        height: 22 / 15,
         fontWeight: FontWeight.w400,
         color: onSurface,
       ),
       bodySmall: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 14,
-        height: 20 / 14,
+        fontFamily: _bodyFont,
+        fontSize: 13,
+        height: 18 / 13,
         fontWeight: FontWeight.w400,
         color: onSurfaceVariant,
       ),
       labelLarge: TextStyle(
-        fontFamily: bodyFont,
-        fontSize: 15,
-        height: 20 / 15,
+        fontFamily: _bodyFont,
+        fontSize: 16,
+        height: 22 / 16,
         fontWeight: FontWeight.w600,
         color: onSurface,
       ),

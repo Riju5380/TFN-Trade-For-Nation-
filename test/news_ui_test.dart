@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/core/network/api_exception.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/news/models/news_model.dart';
@@ -148,7 +149,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
       expect(find.widgetWithText(FilterChip, 'All'), findsOneWidget);
@@ -229,7 +230,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
       final rbiHeadline = find.text('RBI Keeps Repo Rate Unchanged at 6.5%');
@@ -306,7 +307,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(NavigationDestination, 'News'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'News'));
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);

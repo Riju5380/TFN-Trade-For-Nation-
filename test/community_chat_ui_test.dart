@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
+import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/core/network/api_exception.dart';
 import 'package:tfn/features/auth/providers/auth_provider.dart';
 import 'package:tfn/features/community_chat/models/chat_message_model.dart';
@@ -267,7 +268,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(NavigationDestination, 'Chat'));
+      await tester.tap(find.widgetWithText(TfnNavItem, 'Chat'));
       await tester.pumpAndSettle();
     }
 
@@ -395,6 +396,10 @@ void main() {
             of: find.byType(ReportMessageSheet), matching: find.byType(TextField)),
         'Promotional spam',
       );
+      // The sheet scrolls on a small screen, so bring the button into view.
+      await tester.ensureVisible(
+          find.widgetWithText(FilledButton, 'Submit report'));
+      await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
       await tester.pumpAndSettle();
 

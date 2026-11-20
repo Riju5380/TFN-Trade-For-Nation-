@@ -27,9 +27,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Switch to Market tab — defaults to the Watchlist sub-tab, seeded
-      // with a few default symbols.
-      await tester.tap(find.text('Market'));
+      // 1. Open the Market screen (no longer a bottom-nav tab — it's pushed
+      // from Home's "Virtual Trading" banner) — defaults to the Watchlist
+      // sub-tab, seeded with a few default symbols.
+      await tester.tap(find.text('Virtual Trading'));
       await tester.pumpAndSettle();
       expect(find.text('NIFTY24DECFUT'), findsOneWidget);
       expect(find.text('GOLD24DECFUT'), findsOneWidget);

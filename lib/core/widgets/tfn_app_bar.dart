@@ -1,82 +1,103 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
-/// Shared top app bar: a primary row with the app logo + "TFN" / "Trade For
-/// Nation" branding, optionally followed by a secondary row showing the
+/// Shared top app bar: a primary row with the app logo tile + "TFN" / "Trade
+/// For Nation" branding, optionally followed by a secondary row showing the
 /// current page's own title with a back button.
 ///
-/// The primary row is identical on every screen (including the 5 main tabs
+/// The primary row is identical on every screen (including the 4 main tabs
 /// via `DynamicTopBar`) so the app reads as one consistent brand everywhere.
 /// Screens reached by pushing a route (Certifications, Profile, Course
 /// Detail, Exam, etc.) pass [pageTitle] to get the secondary row underneath,
 /// which is where the back button lives — the primary row never shows one,
 /// even when pushed, so branding stays visually constant.
 class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
-  /// Trailing action icons shown on the primary row's right (e.g. Wallet/
-  /// Notification/Profile on the 5 main tabs).
+  /// Trailing widgets shown on the primary row's right (e.g. the Support
+  /// button and the profile avatar on the 4 main tabs). Spacing between
+  /// them and the screen edge is added by the bar itself.
   final List<Widget> actions;
 
   /// This screen's own title, shown in the secondary row below the branded
-  /// primary row, alongside a back button. `null` on the 5 main tabs, which
+  /// primary row, alongside a back button. `null` on the 4 main tabs, which
   /// have no page-specific title of their own.
   final String? pageTitle;
 
   /// Constructs a [TfnAppBar].
   const TfnAppBar({super.key, this.actions = const [], this.pageTitle});
 
-  static const double _primaryHeight = 64;
-  static const double _secondaryHeight = 48;
+  static const double _primaryHeight = 76;
+  static const double _secondaryHeight = 56;
 
   @override
   Size get preferredSize => Size.fromHeight(
         _primaryHeight + (pageTitle == null ? 0 : _secondaryHeight),
       );
 
+  /// The rounded logo tile on the bar's left. Uses `icon.png`, the logo file
+  /// with a real transparent background, so it sits cleanly on the tile.
+  Widget _logoTile(ColorScheme scheme) {
+    return Container(
+      width: 52,
+      height: 52,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Image.asset('assets/icon/icon.png', fit: BoxFit.contain),
+    );
+  }
+
+  /// Puts [actions] in a row with even gaps and a right-hand margin.
+  List<Widget> _spacedActions() {
+    return [
+      for (final action in actions) ...[action, const SizedBox(width: 10)],
+      const SizedBox(width: 6),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final pageTitle = this.pageTitle;
 
     return AppBar(
       toolbarHeight: _primaryHeight,
-      titleSpacing: 12,
+      titleSpacing: 16,
       // The back button (when needed) lives in the secondary row instead,
       // so the branded row never shows one.
-      automaticallyImplyLeading: pageTitle == null,
+      automaticallyImplyLeading: false,
       title: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // `icon.png` (not `logo_foreground.png`, which bakes in an opaque
-          // white background) is the one with real transparency, so it
-          // blends into the top bar instead of showing a white square.
-          Image.asset(
-            'assets/icon/icon.png',
-            height: 46,
-            width: 46,
-            fit: BoxFit.contain,
-          ),
-          const SizedBox(width: 10),
+          _logoTile(scheme),
+          const SizedBox(width: 14),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'TFN',
-                style: theme.appBarTheme.titleTextStyle?.copyWith(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontSize: 22,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               Text(
                 'Trade For Nation',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 15,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
             ],
           ),
         ],
       ),
-      actions: actions,
+      actions: _spacedActions(),
       bottom: pageTitle == null
           ? null
           : PreferredSize(
@@ -85,17 +106,18 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
                 height: _secondaryHeight,
                 decoration: BoxDecoration(
                   border: Border(
-                    top: BorderSide(color: theme.colorScheme.outlineVariant),
+                    top: BorderSide(color: scheme.outlineVariant),
                   ),
                 ),
                 child: Row(
                   children: [
+                    const SizedBox(width: 4),
                     const BackButton(),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         pageTitle,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleLarge,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
