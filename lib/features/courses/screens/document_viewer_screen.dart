@@ -62,7 +62,10 @@ class DocumentViewerScreen extends ConsumerStatefulWidget {
 
 class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   final PdfViewerController _controller = PdfViewerController();
-  late final PdfTextSearcher _searcher;
+  /// Text search. Created in [_onViewerReady], once the document has loaded:
+  /// pdfrx's searcher reads the document the moment it is constructed, so
+  /// creating it earlier (in `initState`) crashes. `null` until then.
+  PdfTextSearcher? _searcher;
   final TextEditingController _searchField = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
 
@@ -111,9 +114,8 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     _initialPage = saved > 0 ? saved : 1;
     _page = _initialPage;
 
-    _searcher = PdfTextSearcher(_controller)..addListener(_onSearchChanged);
     _paintCallbacks = [
-      _searcher.pageTextMatchPaintCallback,
+      _paintSearchMatches,
       _paintHighlights,
       _paintWatermark,
     ];
@@ -122,8 +124,8 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   @override
   void dispose() {
     _searchDebounce?.cancel();
-    _searcher.removeListener(_onSearchChanged);
-    _searcher.dispose();
+    _searcher?.removeListener(_onSearchChanged);
+    _searcher?.dispose();
     _searchField.dispose();
     _searchFocus.dispose();
     _studySession.dispose();
@@ -147,6 +149,9 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
 
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
     if (!mounted) return;
+    // The controller only becomes usable now, so this is the earliest the
+    // searcher can be made. `??=` keeps one searcher if this fires again.
+    _searcher ??= PdfTextSearcher(_controller)..addListener(_onSearchChanged);
     setState(() {
       _ready = true;
       _pageCount = document.pages.length;
@@ -181,6 +186,12 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   }
 
   // --------------------------------------------------------------- painting
+
+  /// Paints the orange search-match boxes on [page]. Does nothing until the
+  /// searcher exists (the document hasn't loaded yet).
+  void _paintSearchMatches(Canvas canvas, Rect pageRect, PdfPage page) {
+    _searcher?.pageTextMatchPaintCallback(canvas, pageRect, page);
+  }
 
   /// Paints the learner's highlights on [page].
   void _paintHighlights(Canvas canvas, Rect pageRect, PdfPage page) {
@@ -340,7 +351,7 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
 
   void _closeSearch() {
     _searchDebounce?.cancel();
-    _searcher.resetTextSearch();
+    _searcher?.resetTextSearch();
     _searchField.clear();
     FocusScope.of(context).unfocus();
     setState(() => _searching = false);
@@ -352,9 +363,9 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
     _searchDebounce = Timer(const Duration(milliseconds: 350), () {
       final query = text.trim();
       if (query.isEmpty) {
-        _searcher.resetTextSearch();
+        _searcher?.resetTextSearch();
       } else {
-        _searcher.startTextSearch(query);
+        _searcher?.startTextSearch(query);
       }
     });
   }
@@ -362,11 +373,13 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   /// "Match 2 of 5 · page 3", "Searching…", or "No matches".
   String get _searchStatus {
     if (_searchField.text.trim().isEmpty) return 'Type to search the document';
-    if (_searcher.isSearching && _searcher.matches.isEmpty) return 'Searching…';
-    if (_searcher.matches.isEmpty) return 'No matches';
-    final index = (_searcher.currentIndex ?? 0) + 1;
-    final match = _searcher.matches[index - 1];
-    return 'Match $index of ${_searcher.matches.length} · page ${match.pageNumber}';
+    final searcher = _searcher;
+    if (searcher == null) return 'Loading…';
+    if (searcher.isSearching && searcher.matches.isEmpty) return 'Searching…';
+    if (searcher.matches.isEmpty) return 'No matches';
+    final index = (searcher.currentIndex ?? 0) + 1;
+    final match = searcher.matches[index - 1];
+    return 'Match $index of ${searcher.matches.length} · page ${match.pageNumber}';
   }
 
   // ------------------------------------------------------------------ build
@@ -458,7 +471,7 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     onSubmitted: (text) {
                       _searchDebounce?.cancel();
                       if (text.trim().isNotEmpty) {
-                        _searcher.startTextSearch(text.trim());
+                        _searcher?.startTextSearch(text.trim());
                       }
                     },
                     decoration: const InputDecoration(
@@ -482,13 +495,17 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                     tooltip: 'Previous match',
                     icon: const Icon(Icons.keyboard_arrow_up_rounded),
                     onPressed:
-                        _searcher.hasMatches ? _searcher.goToPrevMatch : null,
+                        (_searcher?.hasMatches ?? false)
+                            ? _searcher!.goToPrevMatch
+                            : null,
                   ),
                   IconButton(
                     tooltip: 'Next match',
                     icon: const Icon(Icons.keyboard_arrow_down_rounded),
                     onPressed:
-                        _searcher.hasMatches ? _searcher.goToNextMatch : null,
+                        (_searcher?.hasMatches ?? false)
+                            ? _searcher!.goToNextMatch
+                            : null,
                   ),
                 ],
               ),

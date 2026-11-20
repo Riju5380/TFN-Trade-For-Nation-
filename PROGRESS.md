@@ -45,6 +45,19 @@ respective backend contracts arrived.
 
 ## Log
 
+### Fix: opening a document showed a red error screen — 2026-11-20
+- **Bug (reported by the owner):** tapping a PDF lesson showed "Null check
+  operator used on a null value". Cause: the pdfrx pin to 2.6.6 (entry
+  below). In 2.6.6 `PdfTextSearcher`'s constructor immediately reads
+  `controller!.document`, but the viewer created it in `initState`, before
+  the PDF had loaded (2.2.24 allowed that).
+- **Fix:** `document_viewer_screen.dart` now creates the searcher in
+  `_onViewerReady` (`_searcher` is nullable until then); the match painter
+  and search UI handle "not loaded yet".
+- Verified on the emulator: the PDF opens (header, page count, watermark,
+  bottom bar) and search finds and highlights matches. Debugging tip:
+  screenshots of course content are black because of the secure flag.
+
 ### Toolchain: Flutter 3.50.1 upgrade unblocked the Android build — 2026-11-20
 - Developer Mode is now on, so the pdfium symlink blocker below is gone.
 - Flutter had self-updated to **3.50.1**, which broke the build three ways:
