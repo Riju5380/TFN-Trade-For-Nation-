@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
@@ -27,10 +28,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Open the Market screen (no longer a bottom-nav tab — it's pushed
-      // from Home's "Virtual Trading" banner) — defaults to the Watchlist
-      // sub-tab, seeded with a few default symbols.
-      await tester.tap(find.text('Virtual Trading'));
+      // 1. Open the Market screen (no longer a bottom-nav tab, and the new
+      // Home has no link to it yet — so push its route directly) — defaults
+      // to the Watchlist sub-tab, seeded with a few default symbols.
+      GoRouter.of(tester.element(find.byType(Scaffold).first)).push('/market');
       await tester.pumpAndSettle();
       expect(find.text('NIFTY24DECFUT'), findsOneWidget);
       expect(find.text('GOLD24DECFUT'), findsOneWidget);

@@ -275,8 +275,8 @@ void main() {
     testWidgets('shows the backlog', (tester) async {
       await pumpChatTab(tester, FakeCommunityChatRepository());
 
-      expect(find.text('Anyone else watching the banking index?'),
-          findsOneWidget);
+      expect(
+          find.text('Anyone else watching the banking index?'), findsOneWidget);
       expect(find.text('Morning all!'), findsOneWidget);
     });
 
@@ -288,8 +288,8 @@ void main() {
       await pumpChatTab(tester, repository);
 
       expect(find.text('Community Chat is locked'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Explore Courses'),
-          findsOneWidget);
+      expect(
+          find.widgetWithText(FilledButton, 'Explore Courses'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(OutlinedButton, 'Paper Trading'));
       await tester.pumpAndSettle();
@@ -393,12 +393,13 @@ void main() {
 
       await tester.enterText(
         find.descendant(
-            of: find.byType(ReportMessageSheet), matching: find.byType(TextField)),
+            of: find.byType(ReportMessageSheet),
+            matching: find.byType(TextField)),
         'Promotional spam',
       );
       // The sheet scrolls on a small screen, so bring the button into view.
-      await tester.ensureVisible(
-          find.widgetWithText(FilledButton, 'Submit report'));
+      await tester
+          .ensureVisible(find.widgetWithText(FilledButton, 'Submit report'));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
       await tester.pumpAndSettle();
@@ -411,8 +412,8 @@ void main() {
         'it reconnects', (tester) async {
       final repository = FakeCommunityChatRepository();
       await pumpChatTab(tester, repository);
-      expect(find.text('Anyone else watching the banking index?'),
-          findsOneWidget);
+      expect(
+          find.text('Anyone else watching the banking index?'), findsOneWidget);
 
       // Socket drops — add a new message "server-side" and let the poll
       // pick it up on its next tick. `pump(duration)`, not `pumpAndSettle()`,

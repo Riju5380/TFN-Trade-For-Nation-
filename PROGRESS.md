@@ -45,6 +45,51 @@ respective backend contracts arrived.
 
 ## Log
 
+### Redesign rebuild, Steps 1-3 (lost latest build recovered from device) — 2026-11-20
+- **Context:** the newest source was lost (never committed). It is being
+  rebuilt on branch `rebuild-new-design` from phone screenshots/photos and
+  accessibility dumps in `design_reference/`, the plan in `REBUILD_PLAN.md`,
+  `Changes.md`, and the backend doc `BACKEND_API_STATUS_From_20-11-2026.md`.
+  This is redesign/polish work on top of Phases 1-4, not a new numbered phase.
+- **Toolchain:** the project's Android setup (Gradle 8.14, AGP 8.11.1) needs
+  Flutter **3.35.7** (`C:\Users\sriji\dev\flutter-3.35.7`); the newer Flutter
+  3.50.1 in `dev\flutter` refuses it. `pubspec.lock` was re-resolved under
+  both (not tracked: `.gitignore` ignores `*.lock`), so some package versions
+  differ from the lost build.
+- **Step 1 (commit c958ea2):** new cream/deep-green/gold theme (dark palette
+  is derived - the latest build's dark theme was never captured); shared
+  widgets `tfn_round_icon_button`, `tfn_premium_badge`, `tfn_segmented_toggle`,
+  `tfn_pill_chip`, `tfn_empty_state`, `tfn_section_label`; new top bar (logo
+  tile, Support button, initials avatar) and floating 4-tab pill nav (Home,
+  Chat, Courses, News). Market is no longer a tab; `/market` stays as a
+  pushed route. `top_bar_config.dart` deleted.
+- **Step 2 (commit 72b001b):** Login, Signup, Forgot password and Contact
+  support restyled (logic unchanged); shared auth widgets; new public
+  `/terms` page (`features/legal/`) with "I Agree". **Terms text is
+  incomplete** - only sections 1-3 recovered from photos; client must supply
+  the full wording in `legal_content.dart`.
+- **Step 3 (uncommitted at time of writing):** new Home (greeting + streak
+  chip, Continue learning, Courses for you carousel, streak card with
+  "How your streak works" sheet and weekly-goal picker, four tinted tiles,
+  Latest news, footer). New `features/streak/`: study time counted only while
+  a video plays or a document is open (`StudySession`), 1 min = a study day,
+  week = Mon-Sun, stored on the phone only (secure storage, no backend).
+  Video/document screens feed it; opening a lesson records the "Continue
+  learning" target. `/my-notes` is a ComingSoon placeholder until Step 5.
+  Old `QuickActionBlock` and its Market/IPO links on Home removed (Market is
+  not linked from the new Home).
+- **Tests:** `flutter analyze` clean (2 pre-existing infos). `flutter test`:
+  84 pass, 5 fail - the same 5 pre-existing failures as before (3 courses,
+  1 news "Forex" chip, 1 forgot-password-by-email). New: `legal_ui_test`,
+  `study_logic_test`, `helpers/fake_study.dart`; Home/shell/auth tests updated.
+- **Not yet verified by me:** Step 3 on the emulator (the owner checked Home
+  by hand). Nothing pushed.
+- **Next:** Step 4 (Courses/News/Chat restyle), Step 5 (Profile, My Notes,
+  Certifications, Live Calls, Support), Step 6 (video player: notes, tap-to-
+  seek, resume), Step 7 (document viewer: search, bookmarks, night mode,
+  highlights). Backend follow-ups to apply: `rejected` support status, chat
+  send `201`+`data`, `stub_order_` payment guard, video `status` block.
+
 ### Community Chat access-denied view made dynamic — 2026-08-21
 - Backend added a `required` field (added 21 Aug 2026) to the access-rule
   `403` on both `GET /chat/messages` and `POST /chat/messages` — one of

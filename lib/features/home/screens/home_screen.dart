@@ -1,122 +1,48 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../courses/models/course_model.dart';
 import '../../courses/providers/courses_provider.dart';
 import '../../live_calls/providers/live_calls_provider.dart';
-import '../../trading/providers/market_tab_provider.dart';
-import '../widgets/quick_action_block.dart';
+import '../../news/providers/news_provider.dart';
+import '../../news/widgets/news_list_tile.dart';
+import '../../streak/providers/study_provider.dart';
+import '../../streak/widgets/streak_card.dart';
+import '../widgets/continue_learning_card.dart';
+import '../widgets/featured_course_card.dart';
+import '../widgets/home_greeting.dart';
+import '../widgets/home_tile.dart';
 
-/// Quick-action launcher screen for the Home tab (Bottom nav tab index 0).
+/// The Home tab (first bottom-nav tab).
 ///
-/// Serves as a pure launcher providing direct access cards to key app
-/// features, laid out per the Stitch "home_launcher" mockup: a personal
-/// greeting, a featured Virtual Trading banner, a full-width Courses row,
-/// a two-column Live Calls/News row, a half-width IPOs card, a full-width
-/// Community Chat row, and a half-width Certifications card.
-class HomeScreen extends ConsumerStatefulWidget {
-  /// Constructs a [HomeScreen] quick-action launcher widget.
+/// From top to bottom: greeting + streak chip, the "Continue learning" card
+/// (once a lesson has been opened), the "Courses for you" carousel, the
+/// streak card, four coloured quick tiles (Live calls, Community, My notes,
+/// Certificates), "Latest news", and a faint TFN footer mark.
+class HomeScreen extends ConsumerWidget {
+  /// Constructs the Home screen.
   const HomeScreen({super.key});
 
-  /// Uniform gap used between every card/row on this screen (vertically
-  /// between rows and horizontally between the two cards in a row), so
-  /// spacing reads as one consistent grid rather than a mix of sizes. Cards
-  /// are sized to their own content (no fixed heights) so this gap is the
-  /// *only* space between cards — no leftover dead space inside a card can
-  /// make one gap look bigger than another.
-  static const double _gap = 10.0;
-
-  /// Returns a time-of-day greeting ("Good morning"/afternoon/evening/night)
-  /// for the given [hour] (0-23), per REQUIREMENTS.md's ask for a dynamic
-  /// Home greeting instead of a fixed one.
-  static String _greetingForHour(int hour) {
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    if (hour < 21) return 'Good evening';
-    return 'Good night';
-  }
-
-  /// Sub-greeting lines shown under the time-of-day greeting, one per app
-  /// pillar (Paper Trading, Courses, News, Community Chat) plus a couple of
-  /// generic nudges — picked once per login instead of always showing the
-  /// same line (see [_HomeScreenState._subtitle]).
-  static const List<String> _subtitles = [
-    'Ready to sharpen your strategy today?',
-    'Your virtual portfolio is waiting — zero real risk, real experience.',
-    'New lessons, new strategies — see what you can learn today.',
-    "Catch today's Live Calls before they close.",
-    'The markets never sleep — see what moved while you were away.',
-    'Practice makes perfect. Place your next virtual trade.',
-    "Stay in the loop — check today's market news.",
-    'See what other traders are saying in Community Chat.',
-    'Every great trader started with practice. Keep going.',
-    'Explore Futures, Options, Commodities, and IPOs — risk-free.',
-  ];
+  /// Gap between the tile cards, horizontally and vertically.
+  static const double _tileGap = 12;
 
   @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  /// Drives the greeting's fade-on-scroll: opacity is derived from
-  /// [_scrollController]'s offset (full scroll range needed to fully fade),
-  /// so the greeting fades out as the user scrolls up and away from it, and
-  /// fades back in on returning to the top.
-  final ScrollController _scrollController = ScrollController();
-
-  /// Distance (in pixels) the user must scroll before the greeting is fully
-  /// faded out.
-  static const double _greetingFadeDistance = 60.0;
-
-  double _greetingOpacity = 1.0;
-
-  /// One of [HomeScreen._subtitles], picked once when this screen is first
-  /// built. The Home tab stays alive for the rest of the session (per the
-  /// shell's `IndexedStack`), so this only changes again on the next fresh
-  /// login — not on every tab switch or rebuild.
-  late final String _subtitle =
-      HomeScreen._subtitles[Random().nextInt(HomeScreen._subtitles.length)];
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_updateGreetingOpacity);
-  }
-
-  void _updateGreetingOpacity() {
-    final opacity =
-        (1 - _scrollController.offset / _greetingFadeDistance).clamp(0.0, 1.0);
-    if (opacity != _greetingOpacity) {
-      setState(() => _greetingOpacity = opacity);
-    }
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
-    // Whether the user has any purchased course drives the Courses card
-    // subtitle. `GET /courses` (backing purchasedCoursesProvider) never
-    // returns per-course progress — only `GET /courses/{id}` does — so this
-    // can't show a real "X% Complete" stat without fetching every purchased
-    // course's detail just for a home-screen hint; a generic nudge instead.
-    final hasPurchasedCourses = ref.watch(purchasedCoursesProvider).isNotEmpty;
-    final coursesSubtitle = hasPurchasedCourses
-        ? 'Continue where you left off'
-        : 'Step-by-step masterclasses';
-
-    // Real logged-in user's name (see auth_provider.dart); falls back to a
-    // generic greeting on the off chance this renders before a user loads.
     final displayName = ref.watch(authProvider).user?.name ?? 'Trader';
-    final greeting = HomeScreen._greetingForHour(DateTime.now().hour);
+    final summary = ref.watch(studySummaryProvider);
+
+    // Courses worth showing: ones the user can still buy/open, falling back
+    // to everything in the feed so the carousel is never needlessly empty.
+    final explore = ref.watch(exploreCoursesProvider);
+    final allCourses = ref.watch(coursesFeedProvider).courses;
+    final List<Course> courses =
+        (explore.isNotEmpty ? explore : allCourses).take(8).toList();
+
+    final latestNews = ref.watch(newsFeedProvider).articles.take(3).toList();
 
     // Watching this here (Home is always mounted once built, per the shell's
     // IndexedStack) is what keeps liveCallsProvider's realtime socket alive
@@ -127,165 +53,164 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.watch(liveCallsProvider.select((s) => s.hasUnseenCall));
 
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          controller: _scrollController,
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      body: ListView(
+        // Extra bottom padding so the last item can scroll clear of the
+        // floating nav bar.
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 130),
+        children: [
+          HomeGreeting(fullName: displayName, streak: summary.streak),
+          const SizedBox(height: 24),
+
+          if (summary.lastLesson != null) ...[
+            ContinueLearningCard(lesson: summary.lastLesson!),
+            const SizedBox(height: 28),
+          ],
+
+          if (courses.isNotEmpty) ...[
+            _SectionHeader(
+              title: 'Courses for you',
+              onSeeAll: () => context.go('/courses'),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 300,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                // Bleed to the screen edges while the first card lines up
+                // with the page margin.
+                clipBehavior: Clip.none,
+                itemCount: courses.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (context, index) => SizedBox(
+                  width: 300,
+                  child: FeaturedCourseCard(course: courses[index]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+          ],
+
+          const StreakCard(),
+          const SizedBox(height: 20),
+
+          // Four quick tiles.
+          Row(
             children: [
-              // Extra breathing room above the greeting (beyond the scroll
-              // view's own padding) so its scroll-fade animation has clean
-              // space to play in, instead of feeling cramped against the bar.
-              const SizedBox(height: 20),
-              Opacity(
-                opacity: _greetingOpacity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$greeting, $displayName 👋🏻',
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _subtitle,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ],
+              Expanded(
+                child: HomeTile(
+                  title: 'Live calls',
+                  subtitle: 'Expert calls',
+                  icon: Icons.campaign_rounded,
+                  accent: HomeTileColors.liveCalls,
+                  showBadge: hasUnseenLiveCall,
+                  onTap: () => context.push('/live-calls'),
                 ),
               ),
-              const SizedBox(height: 50),
-
-              // Featured Virtual Trading banner
-              SizedBox(
-                height: 100,
-                width: double.infinity,
-                child: QuickActionBlock(
-                  label: 'Virtual Trading',
-                  subtitle: 'Master the markets with zero risk capital.',
-                  icon: Icons.candlestick_chart_rounded,
-                  filled: true,
-                  onTap: () => context.push('/market'),
-                ),
-              ),
-              const SizedBox(height: HomeScreen._gap),
-
-              // Full-width Courses row
-              SizedBox(
-                height: 100,
-                width: double.infinity,
-                child: QuickActionBlock(
-                  label: 'Courses',
-                  subtitle: coursesSubtitle,
-                  icon: Icons.school_rounded,
-                  horizontal: true,
-                  onTap: () => context.go('/courses'),
-                ),
-              ),
-              const SizedBox(height: HomeScreen._gap),
-
-              // Live Calls / News two-column row
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: QuickActionBlock(
-                        label: 'Live Calls',
-                        icon: Icons.record_voice_over_rounded,
-                        showBadge: hasUnseenLiveCall,
-                        onTap: () => context.push('/live-calls'),
-                      ),
-                    ),
-                    const SizedBox(width: HomeScreen._gap),
-                    Expanded(
-                      child: QuickActionBlock(
-                        label: 'News',
-                        icon: Icons.newspaper_rounded,
-                        onTap: () => context.go('/news'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: HomeScreen._gap),
-
-              // IPOs / Certifications half-width card row
-              Row(
-                children: [
-                  Expanded(
-                    child: QuickActionBlock(
-                      label: 'IPOs',
-                      icon: Icons.rocket_launch_rounded,
-                      // Jumps straight to the Market tab's IPOs sub-tab
-                      // (REQUIREMENTS.md §2b) instead of a standalone screen.
-                      onTap: () {
-                        ref.read(marketTabRequestProvider.notifier).state =
-                            MarketTab.ipos;
-                        context.push('/market');
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: HomeScreen._gap),
-                  Expanded(
-                    child: QuickActionBlock(
-                      label: 'Certifications',
-                      icon: Icons.workspace_premium_rounded,
-                      onTap: () => context.push('/certifications'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: HomeScreen._gap),
-
-              // Full-width Community Chat row
-              SizedBox(
-                height: 100,
-                width: double.infinity,
-                child: QuickActionBlock(
-                  label: 'Community Chat',
-                  subtitle: 'Join the conversation',
+              const SizedBox(width: _tileGap),
+              Expanded(
+                child: HomeTile(
+                  title: 'Community',
+                  subtitle: 'Join the chat',
                   icon: Icons.forum_rounded,
-                  horizontal: true,
-                  highlightSubtitle: true,
-                  trailingIcon: Icons.chevron_right_rounded,
+                  accent: HomeTileColors.community,
                   onTap: () => context.go('/community-chat'),
-                ),
-              ),
-              const SizedBox(height: 40),
-
-              // Faded "TFN" brand mark, AngelOne-style — scrollable content,
-              // not a fixed overlay, per Srijit's reference screenshot.
-              SizedBox(
-                width: double.infinity,
-                child: Column(
-                  children: [
-                    Text(
-                      'TFN',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.onSurface
-                            .withValues(alpha: 0.16),
-                      ),
-                    ),
-                    Text(
-                      'Trade For Nation',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant
-                            .withValues(alpha: 0.24),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: _tileGap),
+          Row(
+            children: [
+              Expanded(
+                child: HomeTile(
+                  title: 'My notes',
+                  subtitle: 'Your lesson notes',
+                  icon: Icons.sticky_note_2_rounded,
+                  accent: HomeTileColors.notes,
+                  onTap: () => context.push('/my-notes'),
+                ),
+              ),
+              const SizedBox(width: _tileGap),
+              Expanded(
+                child: HomeTile(
+                  title: 'Certificates',
+                  subtitle: 'Earned so far',
+                  icon: Icons.workspace_premium_rounded,
+                  accent: HomeTileColors.certificates,
+                  onTap: () => context.push('/certifications'),
+                ),
+              ),
+            ],
+          ),
+
+          if (latestNews.isNotEmpty) ...[
+            const SizedBox(height: 32),
+            _SectionHeader(
+              title: 'Latest news',
+              onSeeAll: () => context.go('/news'),
+            ),
+            for (var i = 0; i < latestNews.length; i++) ...[
+              NewsListTile(
+                news: latestNews[i],
+                onTap: () => context.push('/news/detail', extra: latestNews[i]),
+              ),
+              if (i < latestNews.length - 1)
+                Divider(color: scheme.outlineVariant),
+            ],
+          ],
+
+          // Faint brand mark at the very bottom.
+          const SizedBox(height: 36),
+          Center(
+            child: Column(
+              children: [
+                Text(
+                  'TFN',
+                  style: theme.textTheme.displayLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface.withValues(alpha: 0.10),
+                  ),
+                ),
+                Text(
+                  'Trade For Nation',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: scheme.onSurface.withValues(alpha: 0.22),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// A section title with a green "See all" link on the right.
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final VoidCallback onSeeAll;
+
+  const _SectionHeader({required this.title, required this.onSeeAll});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        Expanded(child: Text(title, style: theme.textTheme.headlineSmall)),
+        TextButton(
+          onPressed: onSeeAll,
+          child: Text(
+            'See all',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

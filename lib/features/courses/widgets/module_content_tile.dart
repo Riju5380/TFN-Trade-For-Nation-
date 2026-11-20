@@ -11,6 +11,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../streak/models/study_data.dart';
+import '../../streak/providers/study_provider.dart';
 import '../models/course_content_args.dart';
 import '../models/course_model.dart';
 import '../providers/course_detail_provider.dart';
@@ -78,7 +80,24 @@ class ModuleContentTile extends ConsumerWidget {
     );
   }
 
+  /// Remembers this lesson as the one to "Continue learning" from on Home.
+  /// Only video/document lessons count; the course title comes from the
+  /// already-loaded course detail (skipped if it is somehow not available).
+  void _rememberLesson(WidgetRef ref) {
+    final courseTitle = ref.read(courseDetailProvider(courseId)).course?.title;
+    if (courseTitle == null) return;
+    ref.read(studyProvider.notifier).recordLesson(LastLesson(
+          courseId: courseId,
+          courseTitle: courseTitle,
+          lessonTitle: content.title,
+        ));
+  }
+
   void _openContent(BuildContext context, WidgetRef ref) {
+    if (content.payloadKind == ContentPayloadKind.link ||
+        content.payloadKind == ContentPayloadKind.document) {
+      _rememberLesson(ref);
+    }
     switch (content.payloadKind) {
       case ContentPayloadKind.link:
         context.push(

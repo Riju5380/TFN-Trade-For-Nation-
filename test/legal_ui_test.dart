@@ -39,8 +39,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Version v1.3 · 15 Jul 2026'), findsOneWidget);
     expect(find.text('1. About TFN'), findsOneWidget);
-    expect(find.text('2. Education only, not investment advice'),
-        findsOneWidget);
+    expect(
+        find.text('2. Education only, not investment advice'), findsOneWidget);
 
     // "I Agree" closes the page and ticks the box on the login form.
     await tester.tap(find.text('I Agree'));

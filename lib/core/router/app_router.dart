@@ -412,6 +412,16 @@ final List<RouteBase> _routes = <RouteBase>[
       return const ComingSoonScreen(title: 'Portfolio');
     },
   ),
+  // My Notes — the Home tile's destination. A placeholder until the real
+  // screen (search, notes grouped by course and lesson) is built in the
+  // Profile/My Notes step of the redesign.
+  GoRoute(
+    path: '/my-notes',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const ComingSoonScreen(title: 'My Notes');
+    },
+  ),
   // Certifications — now fully scoped, no longer a ComingSoonScreen
   // placeholder. Lists every course whose certificate has been admin-approved.
   GoRoute(

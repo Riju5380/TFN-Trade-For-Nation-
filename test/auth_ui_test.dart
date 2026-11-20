@@ -7,11 +7,10 @@ import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_live_calls.dart';
 
-/// Matches Home's time-of-day-dependent greeting, used here just to confirm
+/// Matches the big first name on Home's greeting, used here just to confirm
 /// the app landed on Home after a successful login/signup. The name comes
-/// from the logged-in fake user — see helpers/fake_auth.dart.
-final _homeGreeting = find.textContaining(
-    RegExp(r'^Good (morning|afternoon|evening|night), Priya Singh 👋🏻$'));
+/// from the logged-in fake user ("Priya Singh") — see helpers/fake_auth.dart.
+final _homeGreeting = find.text('Priya');
 
 /// The redesigned auth forms are taller than the default 800x600 test screen,
 /// so a button near the bottom would sit off-screen and ignore the test's tap.
@@ -22,6 +21,7 @@ void useTallScreen(WidgetTester tester) {
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 }
+
 void main() {
   testWidgets(
       'Unauthenticated app launch lands on Login, and requires Terms acceptance to submit',
@@ -175,8 +175,7 @@ void main() {
 
   testWidgets(
       'Signup sends a real OTP via the provider, and Resend retries the '
-      'same request instead of re-registering',
-      (WidgetTester tester) async {
+      'same request instead of re-registering', (WidgetTester tester) async {
     useTallScreen(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
@@ -223,8 +222,7 @@ void main() {
 
   testWidgets(
       'Forgot password by email never touches the MSG91 provider — plain '
-      'code submitted directly to the backend',
-      (WidgetTester tester) async {
+      'code submitted directly to the backend', (WidgetTester tester) async {
     useTallScreen(tester);
     final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
@@ -301,8 +299,7 @@ void main() {
     await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
     await tester.pumpAndSettle();
 
-    expect(find.text('That code is incorrect or has expired.'),
-        findsOneWidget);
+    expect(find.text('That code is incorrect or has expired.'), findsOneWidget);
     // Still on the OTP screen — verification never reached the backend.
     expect(find.text('Enter Verification Code'), findsOneWidget);
   });

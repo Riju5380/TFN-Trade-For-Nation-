@@ -357,8 +357,7 @@ void main() {
   });
 
   group('CourseDetailNotifier.purchase', () {
-    test(
-        'creates a Razorpay order, opens checkout, and verifies on success',
+    test('creates a Razorpay order, opens checkout, and verifies on success',
         () async {
       final repo = FakeCourseRepository();
       final checkout = FakeRazorpayCheckoutService();
@@ -420,8 +419,7 @@ void main() {
           .read(courseDetailProvider(testExploreCourse.id).notifier)
           .purchase();
 
-      final state =
-          container.read(courseDetailProvider(testExploreCourse.id));
+      final state = container.read(courseDetailProvider(testExploreCourse.id));
       expect(state.course!.hasAccess, isFalse);
       expect(state.purchaseError, isNull);
       expect(state.isPurchasing, isFalse);
@@ -429,8 +427,7 @@ void main() {
   });
 
   group('CourseModule.allContentConsumed', () {
-    test('a module with one openable video is gated until it is consumed',
-        () {
+    test('a module with one openable video is gated until it is consumed', () {
       final module = testPurchasedCourseDetail.modules.first;
       expect(module.contents.single.payloadKind, ContentPayloadKind.link);
 

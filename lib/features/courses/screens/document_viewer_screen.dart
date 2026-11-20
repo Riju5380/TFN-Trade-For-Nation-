@@ -18,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../streak/providers/study_provider.dart';
+import '../../streak/study_session.dart';
 import '../models/course_content_args.dart';
 import '../providers/course_detail_provider.dart';
 import '../widgets/mark_module_complete_button.dart';
@@ -45,10 +47,21 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   /// [_markConsumedIfLastPage] only calls `markContentConsumed` once.
   bool _hasFinished = false;
 
+  /// Counts study time (for the streak) for as long as this document is open.
+  late final StudySession _studySession;
+
   @override
   void initState() {
     super.initState();
+    _studySession = StudySession(ref.read(studyProvider.notifier))
+      ..setActive(true);
     _download();
+  }
+
+  @override
+  void dispose() {
+    _studySession.dispose();
+    super.dispose();
   }
 
   Future<void> _download() async {

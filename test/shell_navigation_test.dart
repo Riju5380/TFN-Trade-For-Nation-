@@ -99,8 +99,7 @@ void main() {
     return calls;
   }
 
-  testWidgets(
-      'Tab switches play a light haptic on the default System setting',
+  testWidgets('Tab switches play a light haptic on the default System setting',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -123,7 +122,8 @@ void main() {
     expect(calls, contains('HapticFeedbackType.selectionClick'));
   });
 
-  testWidgets('Tab switches also play a light haptic on the explicit On setting',
+  testWidgets(
+      'Tab switches also play a light haptic on the explicit On setting',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(

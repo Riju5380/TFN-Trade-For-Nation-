@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../streak/providers/study_provider.dart';
+import '../../streak/study_session.dart';
 import '../models/course_content_args.dart';
 import '../providers/course_detail_provider.dart';
 import '../widgets/mark_module_complete_button.dart';
@@ -39,12 +41,16 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   /// end, so it can't be read live at gate-check time.
   bool _hasFinished = false;
 
+  /// Counts study time (for the streak) only while the video is playing.
+  late final StudySession _studySession;
+
   @override
   void initState() {
     super.initState();
+    _studySession = StudySession(ref.read(studyProvider.notifier));
     _videoController =
         VideoPlayerController.networkUrl(Uri.parse(widget.args.url));
-    _videoController.addListener(_checkForCompletion);
+    _videoController.addListener(_onVideoValueChanged);
     _videoController.initialize().then((_) {
       if (!mounted) return;
       setState(() {
@@ -55,6 +61,13 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         );
       });
     });
+  }
+
+  /// Runs on every player change: tells the study session whether the video
+  /// is playing right now, then checks for completion.
+  void _onVideoValueChanged() {
+    _studySession.setActive(_videoController.value.isPlaying);
+    _checkForCompletion();
   }
 
   /// Marks this content item consumed the first time playback reaches the
@@ -74,7 +87,8 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
 
   @override
   void dispose() {
-    _videoController.removeListener(_checkForCompletion);
+    _studySession.dispose();
+    _videoController.removeListener(_onVideoValueChanged);
     _chewieController?.dispose();
     _videoController.dispose();
     super.dispose();
