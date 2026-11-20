@@ -327,7 +327,7 @@ Condensed summary. The full, dated entries are in git history: `git log -p -- PR
   test`.
 
 ### Courses, exams, certificates + Razorpay
-- Phase 1 mock catalog (2026-07-31), including 3 semester courses taken from the client's syllabus document (2026-08-03). Phase 3 replaced the mocks
+- Phase 1 mock catalog (2026-07-31), including 3 semester courses taken from the client's syllabus document (2026-08-03; that syllabus is no longer used). Phase 3 replaced the mocks
   with the real API on 2026-08-12: integer ids, the `/courses/:id` route that always fetches fresh data, server-side `?q=` search, video playback
   (`video_player` + `chewie`, HLS) and PDF viewing.
 - Decision: each course has **one Final Exam** (no per-module exams). Ratings are only an average plus a write-only rate action, because there is no

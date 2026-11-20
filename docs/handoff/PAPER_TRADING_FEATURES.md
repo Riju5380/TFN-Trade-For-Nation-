@@ -11,7 +11,9 @@ the app needs the API to support.
 IPOs were also removed, then reinstated the same day after a further plan
 change. See `REQUIREMENTS.md` section 2 for the full removal/reinstatement
 notes — that doc is the source of truth on why/status; flagged for a client
-sanity-check before treated as fully final.
+sanity-check before treated as fully final. Items marked "from the client's
+updated plan" came from a spreadsheet that is no longer valid (2026-11-20) —
+re-confirm them with the client.
 
 ---
 

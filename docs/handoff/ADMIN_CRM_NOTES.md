@@ -9,8 +9,9 @@
 > flags). See `REQUIREMENTS.md` section 11 and `CLAUDE.md`'s pillar list for
 > where this fits in the overall project.
 
-Source: the client's updated project plan (`TFN Project Details - Updated
-new.xlsx`), "CRM Admin" rows for each module.
+Source: the client's project-plan spreadsheet ("TFN Project Details - Updated
+new.xlsx"), "CRM Admin" rows for each module. **That spreadsheet is no longer
+valid (2026-11-20)**, so re-confirm anything here with the client.
 
 ---
 

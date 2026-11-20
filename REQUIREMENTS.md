@@ -1,5 +1,10 @@
 # TFN — Requirements
 
+> **Note (2026-11-20):** the client's project-plan spreadsheet ("TFN Project
+> Details - Updated new.xlsx") is no longer valid, and the syllabus document is
+> no longer used. Sections below that say "from the client's updated plan" came
+> from that spreadsheet; re-confirm them with the client before relying on them.
+
 Status tags: `Not started` / `In progress` / `Done`
 Phase tags tell the agent which build stage a feature belongs to.
 
