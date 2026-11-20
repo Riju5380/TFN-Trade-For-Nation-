@@ -11,6 +11,7 @@ import 'package:chewie/chewie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
+import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../../streak/providers/study_provider.dart';
 import '../../streak/study_session.dart';
@@ -48,8 +49,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   void initState() {
     super.initState();
     _studySession = StudySession(ref.read(studyProvider.notifier));
-    _videoController =
-        VideoPlayerController.networkUrl(Uri.parse(widget.args.url));
+    _videoController = VideoPlayerController.networkUrl(
+      Uri.parse(widget.args.url),
+      // The CloudFront cookies for an uploaded video; empty for plain links.
+      httpHeaders: widget.args.headers,
+    );
     _videoController.addListener(_onVideoValueChanged);
     _videoController.initialize().then((_) {
       if (!mounted) return;
@@ -60,8 +64,15 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           aspectRatio: _videoController.value.aspectRatio,
         );
       });
+    }).catchError((Object _) {
+      // Without this the screen would show a spinner forever.
+      if (mounted) setState(() => _failed = true);
     });
   }
+
+  /// Set when the player could not start (bad link, expired access, no
+  /// network); shows a message instead of an endless spinner.
+  bool _failed = false;
 
   /// Runs on every player change: tells the study session whether the video
   /// is playing right now, then checks for completion.
@@ -105,9 +116,15 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         children: [
           Expanded(
             child: Center(
-              child: _chewieController == null
-                  ? const CircularProgressIndicator()
-                  : Chewie(controller: _chewieController!),
+              child: _failed
+                  ? const AppInlineMessage(
+                      message: 'This video could not be played. Please check '
+                          'your connection and try opening it again.',
+                      icon: Icons.error_outline_rounded,
+                    )
+                  : _chewieController == null
+                      ? const CircularProgressIndicator()
+                      : Chewie(controller: _chewieController!),
             ),
           ),
           if (courseId != null && moduleId != null)

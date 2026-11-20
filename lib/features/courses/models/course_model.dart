@@ -35,6 +35,10 @@ class CourseCategory {
 /// over exhaustively. This enum is the real, stable dispatch key for
 /// "what should tapping this row do".
 enum ContentPayloadKind {
+  /// An uploaded lesson video — see [ModuleContent.video]. Streams over
+  /// HLS/CloudFront when ready; otherwise explains why it can't play yet.
+  video,
+
   /// Open [ModuleContent.externalUrl] — used by both "Video" and "Links".
   link,
 
@@ -46,6 +50,92 @@ enum ContentPayloadKind {
 
   /// Nothing to open (locked, or a "Quiz" placeholder row per §9.1).
   none,
+}
+
+/// Where an uploaded lesson video is in the backend's pipeline (the
+/// `video.status` field, `BACKEND_API_STATUS` §7.3).
+enum VideoStatus {
+  /// Transcoded and signed: [LessonVideo.hlsUrl] can be played.
+  ready,
+
+  /// Still being transcoded — try again later.
+  processing,
+
+  /// Transcoding failed.
+  failed,
+
+  /// Ready, but the server can't sign streaming access yet (CloudFront is
+  /// not configured). Production returns this until the AWS setup is done.
+  unavailable,
+}
+
+/// The `video` block of a [ModuleContent] — an uploaded video streamed over
+/// AWS HLS (`BACKEND_API_STATUS` §7.3).
+class LessonVideo {
+  /// Pipeline status; only [VideoStatus.ready] carries a playable link.
+  final VideoStatus status;
+
+  /// The HLS playlist URL (`.m3u8`), when [status] is [VideoStatus.ready].
+  final String? hlsUrl;
+
+  /// The three CloudFront cookies joined into one `Cookie` header value, to
+  /// be sent on the playlist and every segment request. `null` unless ready.
+  final String? cookieHeader;
+
+  /// When the signed access expires (UTC), or `null` if not given.
+  final DateTime? expiresAt;
+
+  /// Constructs a [LessonVideo].
+  const LessonVideo({
+    required this.status,
+    this.hlsUrl,
+    this.cookieHeader,
+    this.expiresAt,
+  });
+
+  /// Whether this video can be played right now.
+  bool get isPlayable =>
+      status == VideoStatus.ready && hlsUrl != null && cookieHeader != null;
+
+  /// A short explanation of why the video can't be played, or `null` when it
+  /// can.
+  String? get unavailableMessage {
+    if (isPlayable) return null;
+    return switch (status) {
+      VideoStatus.processing => 'This video is still processing. Please check '
+          'back soon.',
+      VideoStatus.failed => 'This video could not be prepared. Please contact '
+          'support.',
+      _ => 'This video is not available to stream yet. Please check back '
+          'soon.',
+    };
+  }
+
+  /// Parses a [LessonVideo] from the backend's `video` JSON object.
+  factory LessonVideo.fromJson(Map<String, dynamic> json) {
+    final status = switch (json['status']) {
+      'ready' => VideoStatus.ready,
+      'processing' => VideoStatus.processing,
+      'failed' => VideoStatus.failed,
+      _ => VideoStatus.unavailable,
+    };
+
+    // Join the three CloudFront cookies into one `Cookie` header value.
+    String? cookieHeader;
+    final cookies = json['cookies'];
+    if (cookies is Map && cookies.isNotEmpty) {
+      cookieHeader =
+          cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
+    }
+
+    final expiresAt = json['expires_at'];
+    return LessonVideo(
+      status: status,
+      hlsUrl: json['hls_url'] as String?,
+      cookieHeader: cookieHeader,
+      expiresAt: expiresAt is String ? DateTime.tryParse(expiresAt) : null,
+    );
+  }
 }
 
 /// One content item inside a [CourseModule].
@@ -81,6 +171,10 @@ class ModuleContent {
   /// locked, or if this content type doesn't use this field.
   final String? notes;
 
+  /// The uploaded-video block (AWS HLS streaming). `null` for anything that
+  /// isn't an uploaded video, and while locked.
+  final LessonVideo? video;
+
   /// Constructs a [ModuleContent].
   const ModuleContent({
     required this.id,
@@ -91,6 +185,7 @@ class ModuleContent {
     this.externalUrl,
     this.documentUrl,
     this.notes,
+    this.video,
   });
 
   /// Parses a [ModuleContent] from the backend's JSON object shape.
@@ -104,6 +199,9 @@ class ModuleContent {
       externalUrl: json['external_url'] as String?,
       documentUrl: json['document_url'] as String?,
       notes: json['notes'] as String?,
+      video: json['video'] is Map<String, dynamic>
+          ? LessonVideo.fromJson(json['video'] as Map<String, dynamic>)
+          : null,
     );
   }
 
@@ -112,11 +210,21 @@ class ModuleContent {
   /// the right thing to dispatch UI behavior on.
   ContentPayloadKind get payloadKind {
     if (locked) return ContentPayloadKind.none;
+    if (video != null) return ContentPayloadKind.video;
     if (externalUrl != null) return ContentPayloadKind.link;
     if (documentUrl != null) return ContentPayloadKind.document;
     if (notes != null) return ContentPayloadKind.notes;
     return ContentPayloadKind.none;
   }
+
+  /// Whether the learner can actually finish this item right now: it has
+  /// something to open ([payloadKind] isn't [ContentPayloadKind.none]) and,
+  /// for an uploaded video, the video is playable. A video that is still
+  /// processing (or unavailable) must not block marking the module complete,
+  /// since nobody could ever watch it.
+  bool get canBeConsumed =>
+      payloadKind != ContentPayloadKind.none &&
+      (video == null || video!.isPlayable);
 }
 
 /// One module within a course's curriculum.
@@ -195,7 +303,7 @@ class CourseModule {
   /// gate on.
   bool allContentConsumed(Set<int> consumedContentIds) {
     return contents
-        .where((content) => content.payloadKind != ContentPayloadKind.none)
+        .where((content) => content.canBeConsumed)
         .every((content) => consumedContentIds.contains(content.id));
   }
 }

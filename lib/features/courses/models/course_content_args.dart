@@ -27,6 +27,11 @@ class CourseContentArgs {
   /// module's "mark complete" checkbox/button.
   final int? contentId;
 
+  /// Extra HTTP headers the video player must send on every request —
+  /// the CloudFront `Cookie` header for an uploaded (HLS) lesson video.
+  /// Empty for plain links and documents.
+  final Map<String, String> headers;
+
   /// Constructs [CourseContentArgs].
   const CourseContentArgs({
     required this.url,
@@ -34,5 +39,6 @@ class CourseContentArgs {
     this.courseId,
     this.moduleId,
     this.contentId,
+    this.headers = const {},
   });
 }

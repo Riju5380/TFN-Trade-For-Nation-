@@ -45,6 +45,26 @@ respective backend contracts arrived.
 
 ## Log
 
+### Fix: uploaded lesson videos did not open (the `video` block) — 2026-11-20
+- **Bug (reported by the owner):** tapping a lesson video did nothing. Cause:
+  the backend's AWS-HLS `video` block (BACKEND_API_STATUS §7.3, added 12 Oct)
+  was never parsed - uploaded videos have `external_url: null`, so the lesson
+  looked like it had nothing to open.
+- **Fix:** `LessonVideo`/`VideoStatus` model; `ContentPayloadKind.video`; a
+  ready video opens the player with the three CloudFront cookies joined into
+  one `Cookie` header (`CourseContentArgs.headers` ->
+  `VideoPlayerController(httpHeaders:)`); processing/failed/unavailable show a
+  snackbar message; a video that fails to start shows an error instead of an
+  endless spinner. A non-playable video no longer blocks "mark module
+  complete" (`ModuleContent.canBeConsumed`).
+- **Still to know:** per the backend doc, production returns
+  `status: "unavailable"` until the AWS/CloudFront setup is finished, so such
+  videos cannot stream yet whatever the app does. The app now says so. NOT
+  verified against a real `ready` video. Not handled yet: re-fetching the
+  course when the signed cookies expire (`expires_at`, ~180 min).
+- Tests: 99 pass, 1 stale (forgot password by email). New: video-block
+  parsing tests.
+
 ### Redesign rebuild, Step 5 (Profile, My Notes, Certifications, Live Calls, Support) — 2026-11-20
 - **Profile:** new page - profile card (initials, name, @username, "Phone
   verified"), Courses/Certificates/Notes stat tiles, grouped sections (My

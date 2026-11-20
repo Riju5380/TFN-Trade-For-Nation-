@@ -312,6 +312,57 @@ void main() {
     });
   });
 
+  group('Uploaded lesson videos (the backend `video` block)', () {
+    ModuleContent contentWith(Map<String, dynamic>? video) =>
+        ModuleContent.fromJson({
+          'id': 45,
+          'title': 'Intro video',
+          'content_type': 'Video',
+          'order': 1,
+          'locked': false,
+          'external_url': null,
+          'document_url': null,
+          'notes': null,
+          'video': video,
+        });
+
+    test('a ready video is playable, with the cookies joined into one header',
+        () {
+      final content = contentWith({
+        'status': 'ready',
+        'hls_url': 'https://cdn.example.com/courses/12/45/source.m3u8',
+        'cookies': {
+          'CloudFront-Policy': 'p',
+          'CloudFront-Signature': 's',
+          'CloudFront-Key-Pair-Id': 'k',
+        },
+        'expires_at': '2026-11-20T13:30:00+00:00',
+      });
+      expect(content.payloadKind, ContentPayloadKind.video);
+      expect(content.video!.isPlayable, isTrue);
+      expect(content.video!.cookieHeader,
+          'CloudFront-Policy=p; CloudFront-Signature=s; CloudFront-Key-Pair-Id=k');
+      expect(content.video!.expiresAt, isNotNull);
+      expect(content.canBeConsumed, isTrue);
+    });
+
+    test(
+        'processing, failed and unavailable videos explain themselves and '
+        'never block completing the module', () {
+      for (final status in ['processing', 'failed', 'unavailable']) {
+        final content = contentWith({'status': status});
+        expect(content.payloadKind, ContentPayloadKind.video, reason: status);
+        expect(content.video!.isPlayable, isFalse, reason: status);
+        expect(content.video!.unavailableMessage, isNotEmpty, reason: status);
+        expect(content.canBeConsumed, isFalse, reason: status);
+      }
+    });
+
+    test('no video block still falls back to external_url / nothing', () {
+      expect(contentWith(null).payloadKind, ContentPayloadKind.none);
+    });
+  });
+
   group('CoursesFeedNotifier.patchCourseAccess', () {
     test('locally flips one course\'s hasAccess without re-fetching', () async {
       final repo = FakeCourseRepository();

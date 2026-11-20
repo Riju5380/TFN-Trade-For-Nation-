@@ -99,7 +99,9 @@ void openModuleContent(
   ModuleContent content,
 ) {
   if (content.payloadKind == ContentPayloadKind.link ||
-      content.payloadKind == ContentPayloadKind.document) {
+      content.payloadKind == ContentPayloadKind.document ||
+      (content.payloadKind == ContentPayloadKind.video &&
+          content.video!.isPlayable)) {
     final courseTitle = ref.read(courseDetailProvider(courseId)).course?.title;
     if (courseTitle != null) {
       ref.read(studyProvider.notifier).recordLesson(LastLesson(
@@ -111,6 +113,29 @@ void openModuleContent(
   }
   {
     switch (content.payloadKind) {
+      case ContentPayloadKind.video:
+        final video = content.video!;
+        if (!video.isPlayable) {
+          // Processing / failed / not yet streamable: say so instead of
+          // doing nothing, so a tap never feels broken.
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(video.unavailableMessage!)));
+          break;
+        }
+        context.push(
+          '/course-content/video',
+          extra: CourseContentArgs(
+            url: video.hlsUrl!,
+            title: content.title,
+            courseId: courseId,
+            moduleId: moduleId,
+            contentId: content.id,
+            // CloudFront needs the signed cookies on the playlist and on
+            // every segment request.
+            headers: {'Cookie': video.cookieHeader!},
+          ),
+        );
       case ContentPayloadKind.link:
         context.push(
           '/course-content/video',

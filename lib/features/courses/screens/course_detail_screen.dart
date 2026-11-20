@@ -427,7 +427,9 @@ class _ProgressCard extends ConsumerWidget {
     for (final content in module.contents) {
       final kind = content.payloadKind;
       if (!content.locked &&
-          (kind == ContentPayloadKind.link ||
+          content.canBeConsumed &&
+          (kind == ContentPayloadKind.video ||
+              kind == ContentPayloadKind.link ||
               kind == ContentPayloadKind.document)) {
         return content;
       }
