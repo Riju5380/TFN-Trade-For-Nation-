@@ -164,11 +164,15 @@ class CourseDetailScreen extends ConsumerWidget {
                   for (final module in course.modules)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLowest,
+                      // A Material (not a coloured Container) so the
+                      // ExpansionTile's tap ripple paints on this card
+                      // instead of being hidden behind it. Flutter 3.50
+                      // asserts on the Container version.
+                      child: Material(
+                        color: scheme.surfaceContainerLowest,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: scheme.outlineVariant),
+                          side: BorderSide(color: scheme.outlineVariant),
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: ModuleSection(

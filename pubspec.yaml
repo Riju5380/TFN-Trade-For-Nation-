@@ -19,7 +19,10 @@ dependencies:
   razorpay_flutter: ^1.4.5
   file_saver: ^0.3.1
   pusher_client_socket: ^0.0.7
-  pdfrx: ^2.2.24
+  # Capped below 2.7: from 2.7 pdfium compiles C code on the host, so
+  # `flutter test` would need Visual Studio's C++ tools on Windows.
+  # 2.6.6 is the newest release that still compiles under Flutter 3.50.
+  pdfrx: ">=2.6.6 <2.7.0"
 
 dev_dependencies:
   flutter_test:

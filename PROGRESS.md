@@ -45,7 +45,26 @@ respective backend contracts arrived.
 
 ## Log
 
-### Redesign rebuild, Step 7 (document viewer) — 2026-11-20 — CODE DONE, ANDROID BUILD BLOCKED
+### Toolchain: Flutter 3.50.1 upgrade unblocked the Android build — 2026-11-20
+- Developer Mode is now on, so the pdfium symlink blocker below is gone.
+- Flutter had self-updated to **3.50.1**, which broke the build three ways:
+  - Gradle 8.14 → **9.5.0**, AGP 8.11.1 → **9.3.1**, Kotlin 2.2.20 →
+    **2.4.20** (Flutter's own template values). `app/build.gradle.kts`: dropped
+    the `kotlin-android` plugin and `kotlinOptions`; uses
+    `kotlin { compilerOptions }` like the template.
+  - **NDK pinned to 27.0.12077973** (already installed). Flutter wants 28.2,
+    which isn't installed; the build warns that six plugins prefer 28.2 but
+    succeeds. If a plugin misbehaves, install NDK 28.2 and remove the pin.
+  - **pdfrx pinned to 2.6.6** (`>=2.6.6 <2.7.0`). 2.2.24 no longer compiles
+    under the new Dart; 2.7+ compiles C code on the host, so `flutter test`
+    would need Visual Studio C++ tools on Windows.
+- Flutter 3.50 asserts when a `ListTile` sits inside a coloured `Container`:
+  the course-detail module card is now a `Material` (same look; the tap
+  ripple shows now).
+- Debug build installed and launched on the emulator; the owner checked the
+  new document viewer. Tests: 126 pass, 1 stale (forgot password by email).
+
+### Redesign rebuild, Step 7 (document viewer) — 2026-11-20 — DONE (build unblocked, see entry above)
 - **Engine:** replaced `flutter_pdfview` (no text selection/search) with
   `pdfrx` ^2.2.24 (pdfium via `pdfium_flutter`). Removed the unused
   `flutter_pdfview` and `chewie` packages.
