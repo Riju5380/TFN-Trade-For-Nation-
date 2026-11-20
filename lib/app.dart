@@ -22,6 +22,22 @@ class TfnApp extends ConsumerWidget {
       darkTheme: AppTheme.dark,
       themeMode: ref.watch(themeModeProvider),
       routerConfig: ref.watch(routerProvider),
+      // Respect the phone's font-size setting, but only within a sensible
+      // range: below 0.9 text gets unreadably small, and above 1.3 the
+      // fixed-size pieces (nav bar, buttons, tiles) start to clip. Within the
+      // range, users who need larger text still get it.
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            textScaler: mediaQuery.textScaler.clamp(
+              minScaleFactor: 0.9,
+              maxScaleFactor: 1.3,
+            ),
+          ),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

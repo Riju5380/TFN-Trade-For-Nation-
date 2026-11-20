@@ -10,6 +10,7 @@ import '../models/otp_purpose_model.dart';
 import '../models/otp_screen_args_model.dart';
 import '../models/reset_password_args_model.dart';
 import '../providers/auth_provider.dart';
+import '../widgets/auth_parts.dart';
 
 /// OTP verification screen for confirming user registration or password reset.
 ///
@@ -202,31 +203,28 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Widget build(BuildContext context) {
     final isSignup = widget.args.purpose == OtpPurpose.signup;
 
+    final theme = Theme.of(context);
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Verify OTP'),
-      ),
+      // Back arrow only — the heading is in the body.
+      appBar: AppBar(),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Enter Verification Code',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                style: theme.textTheme.headlineLarge,
               ),
               const SizedBox(height: 8),
               Text(
                 isSignup
                     ? 'We sent a 6-digit code to your registered mobile number.'
                     : 'Enter the 6-digit verification code to reset your password.',
-                style: TextStyle(
-                  color: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.color
-                      ?.withValues(alpha: 0.7),
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 32),
@@ -244,22 +242,19 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       maxLength: 1,
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: theme.textTheme.titleLarge,
                       inputFormatters: [
                         FilteringTextInputFormatter.digitsOnly,
                       ],
+                      // The borders come from the app theme (rounded).
                       decoration: const InputDecoration(
                         counterText: '',
-                        // Default OutlineInputBorder content padding eats
-                        // most of a 44px-wide box, pushing the digit off to
-                        // one side — isDense + zero padding lets it center
-                        // in the box regardless of how narrow it is.
+                        // The theme's content padding eats most of a 44px-wide
+                        // box, pushing the digit off to one side — isDense +
+                        // small padding lets it center in the box regardless
+                        // of how narrow it is.
                         isDense: true,
                         contentPadding: EdgeInsets.symmetric(vertical: 12),
-                        border: OutlineInputBorder(),
                       ),
                       onChanged: (value) {
                         if (value.isNotEmpty && index < _codeLength - 1) {
@@ -279,39 +274,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               if (_errorMessage != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 16.0),
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(
-                        color: Colors.red,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600),
-                    textAlign: TextAlign.center,
-                  ),
+                  child: AuthErrorBanner(_errorMessage!),
                 ),
 
               // Verify Button
-              ElevatedButton(
-                onPressed: _isSubmitting ? null : _onVerifyPressed,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: _isSubmitting
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text(
-                        'Verify OTP',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
+              AuthSubmitButton(
+                label: 'Verify OTP',
+                isBusy: _isSubmitting,
+                onPressed: _onVerifyPressed,
               ),
               const SizedBox(height: 24),
 

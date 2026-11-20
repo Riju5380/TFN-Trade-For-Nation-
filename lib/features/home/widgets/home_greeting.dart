@@ -53,7 +53,7 @@ class HomeGreeting extends StatelessWidget {
               Text(
                 greeting,
                 style: theme.textTheme.bodyLarge?.copyWith(
-                  fontSize: 18,
+                  fontSize: 16,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
@@ -63,7 +63,7 @@ class HomeGreeting extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.headlineLarge?.copyWith(
-                  fontSize: 38,
+                  fontSize: 30,
                   fontWeight: FontWeight.w800,
                 ),
               ),

@@ -74,7 +74,7 @@ class NewsListTile extends StatelessWidget {
                     news.title,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 19),
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
                   ),
                   const SizedBox(height: 6),
                   Text(

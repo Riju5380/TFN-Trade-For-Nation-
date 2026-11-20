@@ -112,37 +112,30 @@ class _NewsDetailBody extends StatelessWidget {
                   _buildCategoryBadge(context, primaryColor),
                   const SizedBox(height: 8.0),
                 ],
+                // Sizes come from the shared theme scale: a 24px headline, a
+                // 12px date and 16px body text with generous line spacing.
                 Text(
                   news.title,
-                  style: const TextStyle(
-                    fontSize: 20.0,
-                    fontWeight: FontWeight.bold,
-                    height: 1.3,
-                  ),
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
                 const SizedBox(height: 10.0),
                 Row(
                   children: [
                     Icon(Icons.access_time,
-                        size: 14.0, color: Colors.grey[600]),
+                        size: 14.0, color: colorScheme.onSurfaceVariant),
                     const SizedBox(width: 4.0),
                     Text(
                       _formatDate(news.publishedAt),
-                      style: TextStyle(
-                        fontSize: 12.0,
-                        color: Colors.grey[600],
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
                 const Divider(height: 24.0, thickness: 1.0),
                 Text(
                   news.content,
-                  style: TextStyle(
-                    fontSize: 15.0,
-                    height: 1.6,
-                    color: colorScheme.onSurface,
-                  ),
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        height: 1.65,
+                      ),
                 ),
               ],
             ),
@@ -179,11 +172,10 @@ class _NewsDetailBody extends StatelessWidget {
       ),
       child: Text(
         news.category!,
-        style: TextStyle(
-          fontSize: 12.0,
-          fontWeight: FontWeight.bold,
-          color: primaryColor,
-        ),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: primaryColor,
+            ),
       ),
     );
   }

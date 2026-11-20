@@ -68,6 +68,16 @@ respective backend contracts arrived.
   stars and no Submit step; news test used the old chip/clear icon). The
   remaining failure is "Forgot password by email" - stale, because the email
   option on Forgot password is disabled in the UI.
+- **Type-scale pass (owner asked for professional font sizes):** one scale in
+  `app_theme.dart` - headlineLarge 28, headlineMedium 24, headlineSmall/
+  titleLarge 20, titleMedium 16, titleSmall 14, bodyLarge 16 (also the text-
+  field size), bodyMedium 14, bodySmall 12, labelLarge 15 (buttons), mono
+  labels 12/11; line heights 1.25-1.5. Smaller overrides: app bar brand
+  18/13, Home greeting 16 + name 30, pill chips 14, news row title 17.
+  News detail now uses theme styles (24 headline, 16 body). OTP and Set New
+  Password screens restyled to match the other auth screens (shared widgets,
+  theme headings). System font scaling is respected but clamped to 0.9-1.3x in
+  `app.dart`. Unused `NewsCard` deleted. Not tested at the 1.3x extreme.
 - **Bug found by the owner on the emulator:** the "Submit" label on the Rate
   card was clipped. Cause: buttons forced to a fixed height (52/56px) shorter
   than the theme's padding + text (~58px). Fixed by removing the fixed height

@@ -123,7 +123,7 @@ class StreakCard extends ConsumerWidget {
                   formatStudiedThisWeek(summary.weeklySeconds),
                   style: theme.textTheme.bodyLarge?.copyWith(
                     fontFamily: 'JetBrainsMono',
-                    fontSize: 15,
+                    fontSize: 14,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),

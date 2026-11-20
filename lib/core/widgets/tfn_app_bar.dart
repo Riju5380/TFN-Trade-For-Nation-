@@ -81,7 +81,7 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
               Text(
                 'TFN',
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 22,
+                  fontSize: 18,
                   height: 1.1,
                   fontWeight: FontWeight.w800,
                 ),
@@ -89,7 +89,7 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
               Text(
                 'Trade For Nation',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 15,
+                  fontSize: 13,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
