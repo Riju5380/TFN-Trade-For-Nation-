@@ -3,7 +3,7 @@
          builds — which only merge this file — can reach the backend API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="Trade For Nation"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

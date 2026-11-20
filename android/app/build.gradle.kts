@@ -28,9 +28,19 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The app name shown under the launcher icon; debug builds override
+        // it below so both can be told apart on one phone.
+        manifestPlaceholders["appLabel"] = "Trade For Nation"
     }
 
     buildTypes {
+        debug {
+            // Debug builds install NEXT TO a normal build instead of
+            // replacing it: a different app id (and name), so a build signed
+            // with another key never conflicts and no app data is lost.
+            applicationIdSuffix = ".rebuild"
+            manifestPlaceholders["appLabel"] = "TFN Rebuild"
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
