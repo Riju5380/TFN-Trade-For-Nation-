@@ -2,11 +2,11 @@
 ///
 /// Shows one [LiveCall]'s full structured detail — symbol/action, segment
 /// and time frame, entry/target/stop-loss, risk level, an optional chart
-/// image, and its current status. Replaces the old, much simpler
-/// `AdminMessageCard` (header + description only).
+/// image, and its current status.
 library;
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../models/live_call_model.dart';
 
 /// Displays a single [LiveCall] as a card.
@@ -18,11 +18,20 @@ class LiveCallCard extends StatelessWidget {
   const LiveCallCard({super.key, required this.call});
 
   /// Month abbreviations for [_formatPublishedAt] — no `intl` dependency
-  /// exists in this project, so this stays a small manual lookup (same
-  /// convention as the card this replaces used).
+  /// exists in this project, so this stays a small manual lookup.
   static const _monthAbbreviations = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
 
   /// Formats [publishedAt] as e.g. "Aug 14, 09:15".
@@ -36,44 +45,48 @@ class LiveCallCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _HeaderRow(call: call),
-            const SizedBox(height: 6),
-            _TagsRow(call: call),
-            const SizedBox(height: 12),
-            _PricesRow(call: call),
-            if (call.riskLevel != null) ...[
-              const SizedBox(height: 10),
-              _RiskLevelChip(riskLevel: call.riskLevel!),
-            ],
-            if (call.description != null) ...[
-              const SizedBox(height: 10),
-              Text(call.description!, style: theme.textTheme.bodyMedium),
-            ],
-            if (call.chartImageUrl != null) ...[
-              const SizedBox(height: 12),
-              _ChartImage(url: call.chartImageUrl!),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _StatusChip(status: call.status),
-                Text(
-                  _formatPublishedAt(call.publishedAt),
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ],
-            ),
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _HeaderRow(call: call),
+          const SizedBox(height: 8),
+          _TagsRow(call: call),
+          const SizedBox(height: 18),
+          _PricesRow(call: call),
+          if (call.riskLevel != null) ...[
+            const SizedBox(height: 16),
+            _RiskLevelChip(riskLevel: call.riskLevel!),
           ],
-        ),
+          if (call.description != null) ...[
+            const SizedBox(height: 14),
+            Text(call.description!, style: theme.textTheme.bodyLarge),
+          ],
+          if (call.chartImageUrl != null) ...[
+            const SizedBox(height: 14),
+            _ChartImage(url: call.chartImageUrl!),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _StatusChip(status: call.status),
+              Text(
+                _formatPublishedAt(call.publishedAt),
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -88,27 +101,37 @@ class _HeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isBuy = call.action == LiveCallAction.buy;
-    final actionColor = isBuy ? Colors.green : Colors.red;
+    final background = isBuy ? scheme.primaryContainer : scheme.errorContainer;
+    final foreground =
+        isBuy ? scheme.onPrimaryContainer : scheme.onErrorContainer;
 
     return Row(
       children: [
         Expanded(
           child: Text(
-            call.exchange == null ? call.symbol : '${call.symbol} · ${call.exchange}',
-            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            call.exchange == null
+                ? call.symbol
+                : '${call.symbol} · ${call.exchange}',
+            style: theme.textTheme.titleLarge,
           ),
         ),
+        const SizedBox(width: 12),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: actionColor.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(6),
+            color: background,
+            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
           ),
           child: Text(
             isBuy ? 'BUY' : 'SELL',
-            style: theme.textTheme.labelMedium
-                ?.copyWith(color: actionColor, fontWeight: FontWeight.bold),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: foreground,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 1,
+            ),
           ),
         ),
       ],
@@ -117,7 +140,7 @@ class _HeaderRow extends StatelessWidget {
 }
 
 /// Segment · Time Frame · (Options-only) Strike/Type/Expiry, shown as small
-/// muted text.
+/// muted mono text.
 class _TagsRow extends StatelessWidget {
   final LiveCall call;
 
@@ -138,7 +161,7 @@ class _TagsRow extends StatelessWidget {
 
     return Text(
       parts.join('  ·  '),
-      style: theme.textTheme.labelSmall
+      style: theme.textTheme.labelMedium
           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
     );
   }
@@ -152,18 +175,26 @@ class _PricesRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Row(
       children: [
         Expanded(child: _PriceTile(label: 'Entry', value: call.entryPrice)),
         if (call.targetPrice != null)
           Expanded(
             child: _PriceTile(
-                label: 'Target', value: call.targetPrice, color: Colors.green),
+              label: 'Target',
+              value: call.targetPrice,
+              color: scheme.primary,
+            ),
           ),
         if (call.stopLoss != null)
           Expanded(
-            child:
-                _PriceTile(label: 'Stop Loss', value: call.stopLoss, color: Colors.red),
+            child: _PriceTile(
+              label: 'Stop Loss',
+              value: call.stopLoss,
+              color: scheme.error,
+            ),
           ),
       ],
     );
@@ -184,21 +215,27 @@ class _PriceTile extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: theme.textTheme.labelSmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: theme.textTheme.labelMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 4),
         Text(
           value == null ? '—' : value!.toStringAsFixed(2),
-          style: theme.textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.w600, color: color),
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontFamily: 'JetBrainsMono',
+            fontWeight: FontWeight.w500,
+            color: color,
+          ),
         ),
       ],
     );
   }
 }
 
-/// Small pill showing the admin-defined risk level string verbatim — never
-/// a hardcoded 3-way switch, since this list is admin-managed (§3).
+/// Small outlined pill showing the admin-defined risk level string verbatim —
+/// never a hardcoded 3-way switch, since this list is admin-managed (§3).
 class _RiskLevelChip extends StatelessWidget {
   final String riskLevel;
 
@@ -208,17 +245,18 @@ class _RiskLevelChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         border: Border.all(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
-      child: Text('Risk: $riskLevel', style: theme.textTheme.labelSmall),
+      child: Text('Risk: $riskLevel', style: theme.textTheme.labelMedium),
     );
   }
 }
 
-/// Small pill showing [LiveCall.status].
+/// Small pill showing [LiveCall.status]: green while open, grey once it has
+/// expired or closed.
 class _StatusChip extends StatelessWidget {
   final LiveCallStatus status;
 
@@ -227,18 +265,20 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isOpen = status == LiveCallStatus.active;
+    final foreground = isOpen ? scheme.onPrimaryContainer : scheme.outline;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: (isOpen ? theme.colorScheme.primary : theme.colorScheme.outline)
-            .withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
+        color: isOpen ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Text(
         status.label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: isOpen ? theme.colorScheme.primary : theme.colorScheme.outline,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: foreground,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -256,7 +296,7 @@ class _ChartImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(16),
       child: Image.network(
         url,
         fit: BoxFit.cover,

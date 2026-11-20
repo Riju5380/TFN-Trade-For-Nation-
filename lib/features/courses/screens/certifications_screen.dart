@@ -13,8 +13,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/widgets/tfn_empty_state.dart';
 import '../models/course_content_args.dart';
 import '../models/course_model.dart';
 import '../providers/certificates_provider.dart';
@@ -55,9 +57,19 @@ class CertificationsScreen extends ConsumerWidget {
       // just something to offer once a first certificate exists.
       return RefreshIndicator(
         onRefresh: () => ref.read(certificatesProvider.notifier).refresh(),
-        child: const SingleChildScrollView(
-          physics: AlwaysScrollableScrollPhysics(),
-          child: _EmptyState(),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: SizedBox(
+              height: constraints.maxHeight,
+              child: const TfnEmptyState(
+                icon: Icons.workspace_premium_outlined,
+                title: 'No certificates yet',
+                message: 'Complete a purchased course, pass its exam, and wait '
+                    'for admin approval to see your certificate here.',
+              ),
+            ),
+          ),
         ),
       );
     }
@@ -65,57 +77,11 @@ class CertificationsScreen extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.read(certificatesProvider.notifier).refresh(),
       child: ListView.separated(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         itemCount: state.certificates.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 12),
+        separatorBuilder: (context, index) => const SizedBox(height: 14),
         itemBuilder: (context, index) =>
             _CertificateTile(certificate: state.certificates[index]),
-      ),
-    );
-  }
-}
-
-/// Shown when the user has no admin-approved certificates yet.
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(24.0),
-              decoration: BoxDecoration(
-                color:
-                    theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.workspace_premium_outlined,
-                  size: 64, color: theme.colorScheme.primary),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'No certificates yet',
-              style: theme.textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Complete a purchased course, pass its exam, and wait for '
-              'admin approval to see your certificate here.',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -185,29 +151,45 @@ class _CertificateTileState extends State<_CertificateTile> {
     final fileUrl = certificate.fileUrl;
     final canOpen = !isRejected && fileUrl != null;
 
+    final scheme = theme.colorScheme;
+    final gold = AppTheme.goldFor(context);
+
     return Card(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: isRejected ? scheme.error : gold, width: 1.4),
+      ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(12.0),
-        leading: CircleAvatar(
-          backgroundColor: isRejected
-              ? theme.colorScheme.errorContainer
-              : theme.colorScheme.primaryContainer,
+        contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        leading: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color:
+                isRejected ? scheme.errorContainer : scheme.tertiaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
           child: Icon(
             isRejected
                 ? Icons.workspace_premium_outlined
                 : Icons.workspace_premium_rounded,
-            color: isRejected
-                ? theme.colorScheme.error
-                : theme.colorScheme.primary,
+            size: 28,
+            color: isRejected ? scheme.error : gold,
           ),
         ),
-        title: Text(certificate.courseTitle, style: theme.textTheme.titleSmall),
-        subtitle: Text(
-          isRejected
-              ? certificate.rejectionReason ?? 'Rejected by admin.'
-              : certificate.certificateNumber,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: isRejected ? theme.colorScheme.error : null,
+        title:
+            Text(certificate.courseTitle, style: theme.textTheme.titleMedium),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            isRejected
+                ? certificate.rejectionReason ?? 'Rejected by admin.'
+                : certificate.certificateNumber,
+            style: (isRejected
+                    ? theme.textTheme.bodyMedium
+                    : theme.textTheme.labelMedium)
+                ?.copyWith(color: isRejected ? scheme.error : null),
           ),
         ),
         trailing: !canOpen

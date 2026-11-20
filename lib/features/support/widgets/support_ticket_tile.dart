@@ -6,9 +6,10 @@
 library;
 
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_theme.dart';
 import '../models/support_ticket_model.dart';
 
-/// Displays a single [SupportTicket] as a tappable list tile.
+/// Displays a single [SupportTicket] as a tappable card.
 class SupportTicketTile extends StatelessWidget {
   /// The ticket this tile represents.
   final SupportTicket ticket;
@@ -24,7 +25,7 @@ class SupportTicketTile extends StatelessWidget {
   });
 
   /// Month abbreviations — no `intl` dependency exists in this project, so
-  /// this stays a small manual lookup (same convention `LiveCallCard` uses).
+  /// this stays a small manual lookup.
   static const _monthAbbreviations = [
     'Jan',
     'Feb',
@@ -47,47 +48,98 @@ class SupportTicketTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        leading: Icon(
-          ticket.channel == SupportTicketChannel.call
-              ? Icons.call_outlined
-              : Icons.chat_outlined,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  ticket.channel == SupportTicketChannel.call
+                      ? Icons.call_outlined
+                      : Icons.chat_outlined,
+                  size: 24,
+                  color: scheme.primary,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ticket.subject,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Updated ${_formatUpdatedAt(ticket.updatedAt)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SupportStatusPill(status: ticket.status),
+            ],
+          ),
         ),
-        title:
-            Text(ticket.subject, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('Updated ${_formatUpdatedAt(ticket.updatedAt)}'),
-        trailing: _StatusPill(status: ticket.status),
       ),
     );
   }
 }
 
-/// Small pill showing [SupportTicket.status].
-class _StatusPill extends StatelessWidget {
+/// Small pill showing a ticket's [SupportTicketStatus]: green while the
+/// ticket is open or in progress, grey once it is resolved or rejected.
+///
+/// Shared by the ticket list and the ticket detail screen.
+class SupportStatusPill extends StatelessWidget {
+  /// The status to show.
   final SupportTicketStatus status;
 
-  const _StatusPill({required this.status});
+  /// Constructs a [SupportStatusPill].
+  const SupportStatusPill({super.key, required this.status});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final isActive = status == SupportTicketStatus.open ||
         status == SupportTicketStatus.inProgress;
-    final color =
-        isActive ? theme.colorScheme.primary : theme.colorScheme.outline;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
+        color: isActive ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
       ),
       child: Text(
         status.label,
-        style: theme.textTheme.labelSmall
-            ?.copyWith(color: color, fontWeight: FontWeight.w600),
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: isActive ? scheme.onPrimaryContainer : scheme.outline,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

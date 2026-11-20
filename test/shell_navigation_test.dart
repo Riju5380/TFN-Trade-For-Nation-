@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +74,10 @@ void main() {
     await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
     expect(find.text('Priya Singh'), findsOneWidget);
-    expect(find.text('Log Out'), findsOneWidget);
+    // "Log out" sits at the bottom of a long, lazily-built list.
+    await tester.scrollUntilVisible(find.text('Log out'), 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Log out'), findsOneWidget);
   });
 
   /// Records every `HapticFeedback.vibrate` call made through

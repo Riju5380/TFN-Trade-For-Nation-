@@ -45,6 +45,31 @@ respective backend contracts arrived.
 
 ## Log
 
+### Redesign rebuild, Step 5 (Profile, My Notes, Certifications, Live Calls, Support) — 2026-11-20
+- **Profile:** new page - profile card (initials, name, @username, "Phone
+  verified"), Courses/Certificates/Notes stat tiles, grouped sections (My
+  learning, Account, Preferences with Appearance + Haptic feedback toggles,
+  Help and legal), Log out, Delete my account. Shared `ProfileGroup`/
+  `ProfileRow`/`ProfileStatTile` in `features/profile/widgets/`.
+- **Backend gaps handled honestly (no endpoint exists for these):**
+  Password row reuses the phone-OTP reset flow (`/forgot-password`); Delete my
+  account explains it is handled by support and links to the Contact form;
+  Privacy policy (`/privacy`) is a PLACEHOLDER document ("Coming soon") - the
+  client must supply the real text in `legal_content.dart`.
+- **Notes (new `features/notes/`):** `Note` model (video seconds or document
+  page), `NotesStorage` (secure storage, on-phone only), `notesProvider`, and
+  the real **My Notes** screen (search, grouped by course then lesson, delete
+  x, "Copy all notes"). Nothing writes notes yet - the video player (Step 6)
+  and document viewer (Step 7) will save into it.
+- **Certifications:** TfnEmptyState + gold-outlined certificate cards.
+  **Live Calls:** card rewritten to the new look (mono tags, large prices,
+  green/red from the theme, status chip); new empty state. **Support:** new
+  ticket cards/status pill/detail cards; `rejected` status (renamed from
+  `closed` by the backend; both wire values map to it, label "Rejected").
+- `TfnAppBar` gained `pageActions` (right end of the page-title row).
+- **Tests:** 96 pass, 1 fails (stale "Forgot password by email"). New:
+  `notes_test`, `fake_notes`; profile test rewritten (toggle widgets, stats).
+
 ### Redesign rebuild, Step 4 (Courses, News, Chat) — 2026-11-20
 - **Courses tab:** search box, pill category chips, an Explore | Purchased(N)
   toggle (replaces the old TabBar; labels are now "Explore"/"Purchased"), and

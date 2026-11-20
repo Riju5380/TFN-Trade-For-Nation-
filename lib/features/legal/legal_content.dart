@@ -40,6 +40,24 @@ class LegalDocument {
   });
 }
 
+/// The Privacy Policy — a PLACEHOLDER.
+///
+/// The real policy text was not available when the app was rebuilt, and legal
+/// wording must not be invented. The client has to supply the approved text
+/// before release; replace the single section below with it.
+const LegalDocument privacyPolicy = LegalDocument(
+  title: 'Privacy policy',
+  versionLabel: 'draft',
+  sections: [
+    LegalSection(
+      heading: 'Coming soon',
+      body: 'Our full privacy policy will be published here before launch. '
+          'If you have questions about how your data is handled, please '
+          'contact support from the Profile page.',
+    ),
+  ],
+);
+
 /// The Terms & Conditions. The version matches the `terms_version` the
 /// backend records when a user signs up (`v1.3 — 15 Jul 2026`).
 const LegalDocument termsAndConditions = LegalDocument(

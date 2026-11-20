@@ -29,7 +29,9 @@ enum SupportTicketStatus {
   /// The support team considers this resolved.
   resolved,
 
-  /// Closed — no further action expected.
+  /// Closed — no further action expected. The backend renamed this status
+  /// to `rejected` (20 Nov 2026 status doc); both wire values map here so an
+  /// older server still works.
   closed,
 }
 
@@ -55,7 +57,7 @@ extension SupportTicketStatusLabel on SupportTicketStatus {
         SupportTicketStatus.open => 'Open',
         SupportTicketStatus.inProgress => 'In Progress',
         SupportTicketStatus.resolved => 'Resolved',
-        SupportTicketStatus.closed => 'Closed',
+        SupportTicketStatus.closed => 'Rejected',
       };
 }
 
@@ -137,6 +139,7 @@ class SupportTicket {
       case 'resolved':
         return SupportTicketStatus.resolved;
       case 'closed':
+      case 'rejected':
         return SupportTicketStatus.closed;
       default:
         throw FormatException('Unknown support ticket status: $value');

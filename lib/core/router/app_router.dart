@@ -54,6 +54,7 @@ import '../../features/support/screens/ticket_list_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
 import '../../features/trading/screens/market/instrument_detail_screen.dart';
 import '../../features/legal/legal_content.dart';
+import '../../features/notes/screens/my_notes_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
@@ -412,14 +413,22 @@ final List<RouteBase> _routes = <RouteBase>[
       return const ComingSoonScreen(title: 'Portfolio');
     },
   ),
-  // My Notes — the Home tile's destination. A placeholder until the real
-  // screen (search, notes grouped by course and lesson) is built in the
-  // Profile/My Notes step of the redesign.
+  // My Notes — search plus notes grouped by course and lesson; reached from
+  // the Home tile and the Profile page.
   GoRoute(
     path: '/my-notes',
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'My Notes');
+      return const MyNotesScreen();
+    },
+  ),
+  // Privacy policy (a placeholder document until the client supplies the
+  // approved text — see `legal_content.dart`).
+  GoRoute(
+    path: '/privacy',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const LegalDocumentScreen(document: privacyPolicy);
     },
   ),
   // Certifications — now fully scoped, no longer a ComingSoonScreen

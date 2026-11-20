@@ -14,6 +14,7 @@ import '../../../core/widgets/tfn_app_bar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/support_ticket_model.dart';
 import '../repository/support_repository.dart';
+import '../widgets/support_ticket_tile.dart';
 
 /// Displays one Support ticket's fields, fetched by [ticketId].
 class TicketDetailScreen extends ConsumerStatefulWidget {
@@ -88,75 +89,62 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
 
     final ticket = _ticket!;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            ticket.subject,
-            style: theme.textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.bold),
+          Text(ticket.subject, style: theme.textTheme.headlineMedium),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Text('Status', style: theme.textTheme.bodyLarge),
+              const SizedBox(width: 12),
+              SupportStatusPill(status: ticket.status),
+            ],
           ),
-          const SizedBox(height: 8),
-          _StatusRow(status: ticket.status),
-          const Divider(height: 32),
-          _DetailRow(
-            icon: ticket.channel == SupportTicketChannel.call
-                ? Icons.call_outlined
-                : Icons.chat_outlined,
-            label: 'Channel',
-            value: ticket.channel.label,
-          ),
-          _DetailRow(
-            icon: Icons.phone_outlined,
-            label: 'Contact Number',
-            value: ticket.contactPhoneNumber,
-          ),
-          if (ticket.description != null && ticket.description!.isNotEmpty)
-            _DetailRow(
-              icon: Icons.notes_outlined,
-              label: 'Description',
-              value: ticket.description!,
+          const SizedBox(height: 22),
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: scheme.outlineVariant),
             ),
-          const SizedBox(height: 16),
+            child: Column(
+              children: [
+                _DetailRow(
+                  icon: ticket.channel == SupportTicketChannel.call
+                      ? Icons.call_outlined
+                      : Icons.chat_outlined,
+                  label: 'Channel',
+                  value: ticket.channel.label,
+                ),
+                _DetailRow(
+                  icon: Icons.smartphone_rounded,
+                  label: 'Contact Number',
+                  value: ticket.contactPhoneNumber,
+                ),
+                if (ticket.description != null &&
+                    ticket.description!.isNotEmpty)
+                  _DetailRow(
+                    icon: Icons.notes_outlined,
+                    label: 'Description',
+                    value: ticket.description!,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
           Text(
             'Our support team will reach out to you directly — over '
             'WhatsApp or by phone — there is no chat here to reply in.',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Ticket status, shown as a labeled pill row.
-class _StatusRow extends StatelessWidget {
-  final SupportTicketStatus status;
-
-  const _StatusRow({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Text('Status: ', style: theme.textTheme.bodyMedium),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Text(
-            status.label,
-            style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -176,23 +164,33 @@ class _DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16.0),
+      padding: const EdgeInsets.only(bottom: 18.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 12),
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: scheme.primaryContainer,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, size: 22, color: scheme.primary),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.labelMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
-                Text(value, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 2),
+                Text(value, style: theme.textTheme.bodyLarge),
               ],
             ),
           ),

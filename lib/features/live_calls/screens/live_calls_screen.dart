@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/widgets/tfn_empty_state.dart';
 import '../providers/live_calls_provider.dart';
 import '../widgets/live_call_card.dart';
 
@@ -67,18 +68,22 @@ class _LiveCallsScreenState extends ConsumerState<LiveCallsScreen> {
 
     if (state.calls.isEmpty) {
       return _scrollable(
-        const AppInlineMessage(
-          message: 'No live calls right now. Purchase a course or subscribe '
-              'to Paper Trading to unlock exclusive calls, or check back soon.',
-          icon: Icons.campaign_outlined,
+        const SizedBox(
+          height: 460,
+          child: TfnEmptyState(
+            icon: Icons.campaign_outlined,
+            title: 'No live calls right now',
+            message: 'Purchase a course or subscribe to Paper Trading to '
+                'unlock exclusive calls, or check back soon.',
+          ),
         ),
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
       itemCount: state.calls.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
       itemBuilder: (context, index) => LiveCallCard(call: state.calls[index]),
     );
   }

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
+import '../../../core/widgets/tfn_empty_state.dart';
 import '../providers/support_tickets_provider.dart';
 import '../widgets/support_ticket_tile.dart';
 
@@ -57,19 +58,23 @@ class TicketListScreen extends ConsumerWidget {
 
     if (state.tickets.isEmpty) {
       return _scrollable(
-        const AppInlineMessage(
-          message: 'You haven\'t contacted support yet. Tap "Contact '
-              'Support" below to raise a ticket — our team will reach out '
-              'over WhatsApp or by phone.',
-          icon: Icons.support_agent_outlined,
+        const SizedBox(
+          height: 460,
+          child: TfnEmptyState(
+            icon: Icons.headset_mic_outlined,
+            title: 'No tickets yet',
+            message: 'You haven\'t contacted support yet. Tap "Contact '
+                'Support" below to raise a ticket — our team will reach out '
+                'over WhatsApp or by phone.',
+          ),
         ),
       );
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
       itemCount: state.tickets.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
+      separatorBuilder: (context, index) => const SizedBox(height: 14),
       itemBuilder: (context, index) {
         final ticket = state.tickets[index];
         return SupportTicketTile(

@@ -22,8 +22,17 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// have no page-specific title of their own.
   final String? pageTitle;
 
+  /// Optional widgets at the right end of the secondary (page title) row,
+  /// such as a "copy all" icon button. Ignored when [pageTitle] is `null`.
+  final List<Widget> pageActions;
+
   /// Constructs a [TfnAppBar].
-  const TfnAppBar({super.key, this.actions = const [], this.pageTitle});
+  const TfnAppBar({
+    super.key,
+    this.actions = const [],
+    this.pageTitle,
+    this.pageActions = const [],
+  });
 
   static const double _primaryHeight = 76;
   static const double _secondaryHeight = 56;
@@ -121,6 +130,8 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                    ...pageActions,
+                    if (pageActions.isNotEmpty) const SizedBox(width: 8),
                   ],
                 ),
               ),
