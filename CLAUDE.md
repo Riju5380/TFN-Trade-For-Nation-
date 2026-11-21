@@ -6,10 +6,12 @@ separately, not in this repo) tracks virtual balances, calculates gains/losses
 against real prices, and serves courses, news, live calls and chat.
 
 The app's pillars:
-1. **Paper Trading** — virtual futures, options, commodity and IPO trading,
-   Angel One style. Equity and Forex were removed from scope by the client.
-   In the redesigned app the Market screen is no longer a bottom-nav tab (it
-   is still reachable at `/market`); trading logic waits for the backend.
+1. **Paper Trading** — virtual equity, futures, options, commodity and IPO
+   trading, Angel One style. Forex stays removed. Equity is **back in scope**
+   (decided 2026-11-21, after the backend built it) and **Market is a
+   bottom-nav tab again** (centre slot: Home, Chat, Market, Courses, News).
+   The backend plan is in `docs/paper-trading/` (7 phases; only Phase 1 is
+   live). Build each phase against fixtures first, then switch to the live API.
    See REQUIREMENTS.md §2 and `docs/handoff/PAPER_TRADING_FEATURES.md`.
 2. **Courses** — free and paid courses (video/document modules, exams,
    certificates), Razorpay payments. Real backend.
@@ -35,7 +37,8 @@ My Notes and a study streak.
 | What the new design looks like                 | design_reference/README.md (+ screenshots) |
 | Backend API — current, checked against the code | docs/backend/BACKEND_API_STATUS.md        |
 | Backend API — full original guide (older)      | docs/backend/FLUTTER_APP_API_GUIDE.md      |
-| Paper-trading spec for the backend developer   | docs/handoff/PAPER_TRADING_FEATURES.md     |
+| Paper-trading backend plan (current, by phase) | docs/paper-trading/README.md (+ API_INDEX.md, PHASE_N files) |
+| Paper-trading spec for the backend developer   | docs/handoff/PAPER_TRADING_FEATURES.md (older) |
 | Admin panel (out of scope, reference only)     | docs/handoff/ADMIN_CRM_NOTES.md            |
 
 When the two backend docs disagree, **BACKEND_API_STATUS.md wins** (its §12

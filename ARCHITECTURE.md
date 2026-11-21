@@ -191,8 +191,8 @@ lib/
 ## Navigation structure (see REQUIREMENTS.md section 0 for full spec)
 
 - Bottom nav is now: **Home, Community Chat, Market, Courses, News** —
-  Market's paper-trading scope is **Futures/Options/Commodity**, plus
-  **IPOs** (Equity and Forex removed entirely; IPOs were removed then
+  Market's paper-trading scope is **Equity/Futures/Options/Commodity**, plus
+  **IPOs** (Equity was re-added 2026-11-21; Forex stays removed; IPOs were removed then
   reinstated the same day — see REQUIREMENTS.md section 2, flagged for a
   client sanity-check before final). Inside Market, `trading/screens/market/`
   hosts an internal search bar + pinned Orders/Portfolio buttons, with a

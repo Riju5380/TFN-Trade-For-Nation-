@@ -18,10 +18,11 @@ Phase tags tell the agent which build stage a feature belongs to.
    app). No data/dashboard content here — keep it simple and fast.
 2. **Community Chat** — a SINGLE GLOBAL public chat room, not private groups
    (see section 3 below — this changed significantly from the earlier design)
-3. **Market** — paper trading for **Futures, Options, and Commodity**, plus
-   **IPOs** (reinstated after a sudden further plan change — see section
-   2a). Equity and Forex remain removed from scope by the client — see
-   section 2's removal note (flagged for a client sanity-check before final).
+3. **Market** — paper trading for **Equity, Futures, Options and
+   Commodity**, plus **IPOs**. **Equity is back in scope (2026-11-21)**; Forex
+   remains removed — see section 2's update note. Market is the centre
+   bottom-nav tab again. Each segment tab is shown only when the backend's
+   `GET /segments` says it is enabled (`docs/paper-trading/README.md` §3).
    Below the shell's persistent top bar, Market now has its own internal
    header (search bar + pinned Orders/Portfolio buttons) — see section 2b.
 4. **Courses** — two sub-tabs: **Explore Courses** and **Purchased Courses**
@@ -98,6 +99,14 @@ real backend per `API_DOC_from_backend.md`; biometric login still not built.**
 **Phase: 1 (UI) → Phase 5 (logic)**
 Design reference: Angel One app. Full feature breakdown lives in
 `docs/handoff/PAPER_TRADING_FEATURES.md` (hand this file to the backend dev).
+
+**UPDATE 2026-11-21 — Equity is back in scope.** The backend built an Equity
+segment and it was decided to add the Equity tab back; Market sub-tabs are now
+Watchlist · Equity · Futures · Options · Commodity · IPOs, each shown only
+when enabled by the backend. Market is a bottom-nav tab again (centre slot).
+Order types are Market and Limit only (no SL/CO/BO/GTT/AMO/OCO). Forex stays
+removed. The paragraph below is the original 2026-08-03 decision, kept for
+history.
 
 **Removed from scope (client discussion, 2026-08-03):** Equity and Forex
 are no longer part of the app — not folded into another feature, genuinely
@@ -655,6 +664,6 @@ Flutter app receives, even though the app never builds the admin UI itself.
 6. Market tab's top bar has no Notification icon — confirm intentional.
 7. Does the Market tab's "Orders" button combine Order Book + Position Book
    into one screen, or stay as two separate destinations? (see section 2b)
-8. The Equity/Forex scope cut (see section 2) needs a direct sanity-check
-   with the client before being treated as fully final.
+8. ~~The Equity/Forex scope cut needs a client sanity-check.~~ Resolved
+   2026-11-21: Equity is back in scope; Forex stays removed (see section 2).
 9. IPO details — see section 2a.

@@ -4,7 +4,14 @@
 > (template at the bottom). Read this file right after CLAUDE.md to know what
 > exists and what's next.
 
-## Current status (2026-11-20)
+## Current status (2026-11-21)
+- **Paper trading started** on branch `start-paper-trading`. Market is a
+  bottom-nav tab again (5 tabs: Home, Chat, Market, Courses, News). Equity is
+  back in scope. Backend plan: `docs/paper-trading/` — only Phase 1
+  (foundation) is live; Phases 2–6 wait for the backend push. **Next:** the
+  Phase 1 screens (subscribe/wallet gate, segment-driven Market tabs).
+
+## Previous status (2026-11-20)
 - **Redesign rebuild** (REBUILD_PLAN.md): Steps 1–7 done, including the new
   video player and document viewer, both checked on the emulator.
   **Next: Step 8** — verify every screen against `design_reference/` on the
@@ -24,7 +31,7 @@
 | 2     | Auth logic (signup/login/OTP/forgot)   | Real API — MSG91 OTP never tested end to end; biometric login not started |
 | 3     | Courses logic                          | Real API — browse, detail, rating, progress, exams, certificates, free enroll, Razorpay purchase; real Razorpay keys still pending |
 | 4     | News logic                             | Real API — backend `image_url` bug for admin-uploaded images (see History); push notifications not started |
-| 5     | Paper trading logic                    | Not started  |
+| 5     | Paper trading logic                    | Started 2026-11-21 — Market tab back in nav; Phase 1 screens next |
 | 6     | Testing, real API wiring, polish       | Not started  |
 
 **Not one of the 6 numbered phases:** Live Calls, Community Chat and Support
@@ -34,6 +41,21 @@ its backend contract arrived.
 ---
 
 ## Log
+
+### Paper trading kickoff: Market tab back in the nav bar — 2026-11-21
+- **Decisions:** Equity is back in scope; Market returns as a bottom-nav tab.
+- **Docs added:** `docs/paper-trading/` (README, API_INDEX, PHASE_1_Foundation).
+  PHASE_2–7 files are referenced but not received yet.
+- **Code:** `app_router.dart` — Market is now shell branch 2 (centre), the
+  standalone `/market` root route is gone; `bottom_nav_bar.dart` — 5 tabs with
+  a candlestick icon. `/market/detail` stays a root route so it covers the bar.
+- **Tests:** `shell_navigation_test` expects 5 tabs; `market_ui_test` opens
+  Market by tapping the tab. All 127 pass; analyzer 0 errors/warnings.
+- **Learning note:** a `StatefulShellRoute` branch keeps its own back stack per
+  tab, so inserting a tab only means adding a branch AND a matching entry in
+  the bar's tab list — their order must stay identical.
+- **Still to do:** Equity sub-tab, segment-driven tabs from `GET /segments`,
+  subscribe/wallet gate (Phase 1 screens).
 
 ### Polish: professional component sizing and one typeface — 2026-11-20
 - **Why:** controls were oversized (app bar 76px, 52px logo, ~56px inputs and
