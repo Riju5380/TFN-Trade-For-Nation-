@@ -3,6 +3,9 @@
 /// Equity and Forex were removed from scope by the client (see
 /// REQUIREMENTS.md section 2's removal note) — only these 3 remain.
 enum MarketSegment {
+  /// Cash equity (shares). Back in scope since 2026-11-21.
+  equity,
+
   /// Futures contract trading.
   futures,
 

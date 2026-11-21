@@ -42,6 +42,32 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 (paper trading): segment-driven Market tabs + Equity — 2026-11-21
+- **What:** the Market sub-tabs now come from `GET /paper-trading/segments`.
+  Watchlist is always shown; Equity / Futures / Options / Commodity / IPOs
+  appear only when the server says `enabled: true` (IPOs only if an enabled
+  `ipo` row exists). A closed market gets a small "Closed" tag; `prices_status:
+  paused` shows a "Prices paused" banner. If `/segments` fails or nothing is
+  enabled, only Watchlist shows.
+- **Equity** is a new tab (`equity_screen.dart`, `mock_data/equities.dart`,
+  `MarketSegment.equity`). Like Futures/Options/Commodity it still uses MOCK
+  data until the real instruments API is wired in.
+- **Code:** `MarketTabKey` enum replaces the fixed tab numbers, so hiding a tab
+  can't make a "jump to IPOs" request land on the wrong one.
+  `segments_provider.dart` (+ `segments_repository.dart`,
+  `segment_status_model.dart`) loads and exposes the tab list;
+  `market_screen.dart` rebuilds its TabController when the list changes.
+- **Tests:** `segments_tabs_test` (8) — parsing, all tabs, none enabled, no
+  `ipo` row, fetch failure, Closed tag, paused banner, hidden-tab jump request.
+  Fakes in `helpers/fake_paper_wallet.dart` enable every segment by default.
+  151 pass.
+- **Gotcha learned:** on Windows PowerShell 5.1, `Set-Content` without
+  `-Encoding utf8` can corrupt non-ASCII characters (— ₹). Use the editor tools
+  for files with such characters.
+- **Still to do in Phase 1:** real instruments list + search (replacing mock
+  data), instrument detail, charts, Day's Targets, live price channel, real
+  watchlist, and refreshing `/segments` on app resume / every few minutes.
+
 ### Phase 1 (paper trading): subscription gate + pay flow — 2026-11-21
 - **What:** the Market tab now checks `GET /paper-trading/wallet`. No active
   wallet → "Start paper trading" (or "Your quarter has ended" → Renew) with a

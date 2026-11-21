@@ -1,21 +1,47 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Sub-tab indices for the Market screen's swipeable selector, per
-/// REQUIREMENTS.md §2b: Watchlist, Futures, Options, IPOs, Commodity.
-class MarketTab {
-  static const int watchlist = 0;
-  static const int futures = 1;
-  static const int options = 2;
-  static const int ipos = 3;
-  static const int commodity = 4;
+/// The Market screen's sub-tabs, in display order:
+/// Watchlist · Equity · Futures · Options · Commodity · IPOs
+/// (docs/paper-trading/README.md §3).
+///
+/// WHY names instead of numbers: the server decides which tabs exist (see
+/// `enabledMarketTabsProvider`), so a tab's position changes. Identifying a
+/// tab by its name means a request like "open IPOs" cannot land on the wrong
+/// tab when another one is hidden.
+enum MarketTabKey {
+  /// The user's starred instruments. Always shown.
+  watchlist('Watchlist', null),
+
+  /// Cash equity. Shown when the `equity` segment is enabled.
+  equity('Equity', 'equity'),
+
+  /// Futures. Shown when the `futures` segment is enabled.
+  futures('Futures', 'futures'),
+
+  /// Options. Shown when the `options` segment is enabled.
+  options('Options', 'options'),
+
+  /// Commodity (MCX). Shown when the `commodity` segment is enabled.
+  commodity('Commodity', 'commodity'),
+
+  /// IPOs. Shown when the server lists an enabled `ipo` segment.
+  ipo('IPOs', 'ipo');
+
+  /// Text shown on the tab.
+  final String label;
+
+  /// The matching key in `GET /segments`, or `null` for Watchlist (which has
+  /// no segment — it is always available).
+  final String? segmentKey;
+
+  const MarketTabKey(this.label, this.segmentKey);
 }
 
-/// Holds a pending request to switch the Market tab's active sub-tab from
-/// outside the Market screen — e.g. Home's "IPOs" quick action jumping
-/// straight to the IPOs sub-tab. `null` means no pending request.
+/// Holds a pending request to switch the Market screen's active sub-tab from
+/// outside it (e.g. a Home shortcut to IPOs). `null` means no pending request.
 ///
-/// The Market screen consumes and clears this back to `null` after
-/// animating to the requested tab, so tapping the same quick action twice
-/// in a row still triggers a fresh jump — a `StateProvider` only notifies
-/// listeners when the value actually changes.
-final marketTabRequestProvider = StateProvider<int?>((ref) => null);
+/// The Market screen consumes the request and resets it to `null`, so asking
+/// for the same tab twice in a row still triggers a fresh jump — a
+/// `StateProvider` only notifies listeners when the value actually changes.
+/// If the requested tab is currently hidden, the request is ignored.
+final marketTabRequestProvider = StateProvider<MarketTabKey?>((ref) => null);

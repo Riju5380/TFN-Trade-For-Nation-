@@ -259,7 +259,8 @@ class ApiCommunityChatRepository implements CommunityChatRepository {
 ///
 /// Overridden with a fake in widget tests so they don't hit the real
 /// network/socket — see `test/helpers/fake_community_chat.dart`.
-final communityChatRepositoryProvider = Provider<CommunityChatRepository>((ref) {
+final communityChatRepositoryProvider =
+    Provider<CommunityChatRepository>((ref) {
   return ApiCommunityChatRepository(
     ref.watch(apiClientProvider),
     ref.watch(reverbSocketServiceProvider),

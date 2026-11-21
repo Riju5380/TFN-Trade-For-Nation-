@@ -34,7 +34,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
-            ...paperWalletOverrides(),
+          ...paperWalletOverrides(),
         ],
         child: const TfnApp(),
       ),
@@ -113,7 +113,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
-            ...paperWalletOverrides(),
+          ...paperWalletOverrides(),
           ...hapticsOverrides(), // defaults to System - nothing saved yet
         ],
         child: const TfnApp(),
@@ -138,7 +138,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
-            ...paperWalletOverrides(),
+          ...paperWalletOverrides(),
           ...hapticsOverrides(
               storage: FakeHapticsStorage()..mode = HapticsMode.on),
         ],
@@ -163,7 +163,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
-            ...paperWalletOverrides(),
+          ...paperWalletOverrides(),
           ...hapticsOverrides(
               storage: FakeHapticsStorage()..mode = HapticsMode.off),
         ],

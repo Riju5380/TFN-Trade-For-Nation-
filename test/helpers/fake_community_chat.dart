@@ -144,7 +144,8 @@ class FakeCommunityChatRepository implements CommunityChatRepository {
 /// `TfnApp` while logged in needs this override too, even if it never visits
 /// the Chat tab — the shell's `IndexedStack` mounts every tab's screen (and
 /// therefore [communityChatProvider]) up front.
-List<Override> communityChatOverrides({FakeCommunityChatRepository? repository}) {
+List<Override> communityChatOverrides(
+    {FakeCommunityChatRepository? repository}) {
   return [
     communityChatRepositoryProvider
         .overrideWithValue(repository ?? FakeCommunityChatRepository()),

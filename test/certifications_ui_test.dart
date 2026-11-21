@@ -51,8 +51,7 @@ void main() {
     expect(find.text('TFN-2026-000042'), findsOneWidget);
   });
 
-  testWidgets(
-      'Shows a mix of approved and rejected certificates distinctly',
+  testWidgets('Shows a mix of approved and rejected certificates distinctly',
       (tester) async {
     final repo = FakeCourseRepository()
       ..certificates = [testCertificate, testRejectedCertificate];
@@ -68,8 +67,8 @@ void main() {
       findsOneWidget,
     );
     // The rejected tile has no downloadable file, so it isn't tappable.
-    final rejectedTile =
-        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Options Trading 101'));
+    final rejectedTile = tester
+        .widget<ListTile>(find.widgetWithText(ListTile, 'Options Trading 101'));
     expect(rejectedTile.onTap, isNull);
   });
 

@@ -1,35 +1,63 @@
-/// Market tab screen (Bottom nav tab index 2).
+/// Market tab screen (bottom nav, centre tab).
 ///
 /// Hosts the internal header — a search bar plus pinned "Orders" and
 /// "Portfolio" round icon buttons (not part of the swipeable tabs) — and a
-/// horizontally swipeable tab selector switching between 5 sections:
-/// Watchlist, Futures, Options, IPOs, Commodity. See REQUIREMENTS.md §2b for
-/// the confirmed layout this implements. No own AppBar — the shell's
-/// DynamicTopBar (Wallet + Profile) already renders above this.
+/// horizontally swipeable tab selector. Which tabs exist is decided by the
+/// backend's `GET /segments` (see `enabledMarketTabsProvider`): Watchlist is
+/// always there, and Equity / Futures / Options / Commodity / IPOs appear only
+/// when the admin has switched them on (docs/paper-trading/README.md §3).
+/// No own AppBar — the shell's DynamicTopBar already renders above this.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../models/segment_status_model.dart';
 import '../../providers/market_search_provider.dart';
 import '../../providers/market_tab_provider.dart';
+import '../../providers/segments_provider.dart';
 import 'commodity_screen.dart';
+import 'equity_screen.dart';
 import 'futures_screen.dart';
 import 'ipo_screen.dart';
 import 'options_screen.dart';
 import 'watchlist_screen.dart';
 
-/// Hosts the search bar, pinned Orders/Portfolio buttons, and the
-/// Watchlist/Futures/Options/IPOs/Commodity sub-tabs.
-class MarketScreen extends ConsumerStatefulWidget {
+/// Shows the Market sub-tabs the server allows.
+///
+/// A thin outer widget: it only watches the tab list and hands it to
+/// [_MarketBody]. The body is keyed by the list, so when the list changes
+/// (a segment switched on/off) Flutter builds a brand-new body with a
+/// correctly sized `TabController` instead of patching the old one.
+class MarketScreen extends ConsumerWidget {
   /// Constructs a [MarketScreen] widget.
   const MarketScreen({super.key});
 
   @override
-  ConsumerState<MarketScreen> createState() => _MarketScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tabs = ref.watch(enabledMarketTabsProvider);
+    return Scaffold(
+      body: _MarketBody(
+        key: ValueKey(tabs.map((t) => t.name).join(',')),
+        tabs: tabs,
+      ),
+    );
+  }
 }
 
-class _MarketScreenState extends ConsumerState<MarketScreen>
+/// The header, banner, tab bar and tab pages for one fixed list of [tabs].
+class _MarketBody extends ConsumerStatefulWidget {
+  /// The tabs to show, in order.
+  final List<MarketTabKey> tabs;
+
+  /// Constructs a [_MarketBody].
+  const _MarketBody({super.key, required this.tabs});
+
+  @override
+  ConsumerState<_MarketBody> createState() => _MarketBodyState();
+}
+
+class _MarketBodyState extends ConsumerState<_MarketBody>
     with SingleTickerProviderStateMixin {
   late final TextEditingController _searchController;
   late final TabController _tabController;
@@ -39,15 +67,18 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     super.initState();
     _searchController = TextEditingController();
 
-    // If a jump request was already pending BEFORE this screen ever
-    // existed (e.g. Home's "IPOs" quick action, on the very first visit to
-    // Market this session), ref.listen below won't catch it — listen only
-    // fires on a CHANGE after it's registered, not the value already set.
-    // Read it directly here so the very first mount still opens the right
-    // tab, then clear it once mounted so it doesn't get consumed twice.
+    // A jump request may already be pending BEFORE this screen exists (e.g. a
+    // shortcut from Home on the very first visit). `ref.listen` below only
+    // fires on a CHANGE, so read it directly here, then clear it once mounted
+    // so it is not consumed twice.
     final pendingTab = ref.read(marketTabRequestProvider);
-    _tabController =
-        TabController(length: 5, vsync: this, initialIndex: pendingTab ?? 0);
+    final pendingIndex =
+        pendingTab == null ? -1 : widget.tabs.indexOf(pendingTab);
+    _tabController = TabController(
+      length: widget.tabs.length,
+      vsync: this,
+      initialIndex: pendingIndex < 0 ? 0 : pendingIndex,
+    );
     if (pendingTab != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         ref.read(marketTabRequestProvider.notifier).state = null;
@@ -62,9 +93,28 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
     super.dispose();
   }
 
+  /// The page widget for [tab].
+  Widget _pageFor(MarketTabKey tab) {
+    switch (tab) {
+      case MarketTabKey.watchlist:
+        return const WatchlistScreen();
+      case MarketTabKey.equity:
+        return const EquityScreen();
+      case MarketTabKey.futures:
+        return const FuturesScreen();
+      case MarketTabKey.options:
+        return const OptionsScreen();
+      case MarketTabKey.commodity:
+        return const CommodityScreen();
+      case MarketTabKey.ipo:
+        return const IpoScreen();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final searchQuery = ref.watch(marketSearchQueryProvider);
+    final segments = ref.watch(segmentsProvider).info;
 
     // Keep controller text in sync with provider state if cleared externally.
     if (_searchController.text != searchQuery) {
@@ -74,59 +124,54 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
       );
     }
 
-    // Home's "IPOs" quick action (or any other external caller) can jump
-    // straight to a specific sub-tab by setting marketTabRequestProvider —
-    // this listener animates to it and clears the request so it doesn't
-    // fire again on its own. Using ref.listen (not watch) means this only
-    // runs on an actual new request, not every rebuild.
-    ref.listen<int?>(marketTabRequestProvider, (previous, requestedTab) {
-      if (requestedTab != null) {
-        _tabController.animateTo(requestedTab);
-        ref.read(marketTabRequestProvider.notifier).state = null;
-      }
+    // Any caller can jump to a sub-tab by setting marketTabRequestProvider.
+    // The request is always cleared; it is only followed if that tab is
+    // currently shown (a hidden tab simply cannot be opened).
+    ref.listen<MarketTabKey?>(marketTabRequestProvider, (previous, requested) {
+      if (requested == null) return;
+      final index = widget.tabs.indexOf(requested);
+      if (index >= 0) _tabController.animateTo(index);
+      ref.read(marketTabRequestProvider.notifier).state = null;
     });
 
-    return Scaffold(
-      body: Column(
-        children: [
-          _buildInternalHeader(context, searchQuery),
-          SizedBox(
-            height: 36.0,
-            child: Material(
-              color: Colors.transparent,
-              child: TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                labelStyle: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
-                unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
-                indicatorWeight: 2.0,
-                tabs: const [
-                  Tab(text: 'Watchlist'),
-                  Tab(text: 'Futures'),
-                  Tab(text: 'Options'),
-                  Tab(text: 'IPOs'),
-                  Tab(text: 'Commodity'),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
+    return Column(
+      children: [
+        _buildInternalHeader(context, searchQuery),
+        if (segments?.pricesPaused ?? false) const _PricesPausedBanner(),
+        SizedBox(
+          height: 36.0,
+          child: Material(
+            color: Colors.transparent,
+            child: TabBar(
               controller: _tabController,
-              children: const [
-                WatchlistScreen(),
-                FuturesScreen(),
-                OptionsScreen(),
-                IpoScreen(),
-                CommodityScreen(),
+              isScrollable: true,
+              labelStyle: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(fontWeight: FontWeight.w600),
+              unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
+              indicatorWeight: 2.0,
+              tabs: [
+                for (final tab in widget.tabs)
+                  Tab(
+                    child: _MarketTabLabel(
+                      tab: tab,
+                      status: tab.segmentKey == null
+                          ? null
+                          : segments?.byKey(tab.segmentKey!),
+                    ),
+                  ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [for (final tab in widget.tabs) _pageFor(tab)],
+          ),
+        ),
+      ],
     );
   }
 
@@ -220,6 +265,69 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         tooltip: tooltip,
         color: colorScheme.onSurfaceVariant,
         onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+/// The text on one sub-tab, plus a small "Closed" tag when the segment's
+/// market is not open right now (PHASE_1_Foundation.md §6.4).
+class _MarketTabLabel extends StatelessWidget {
+  /// Which tab this label is for.
+  final MarketTabKey tab;
+
+  /// The server's status for this tab's segment, or `null` for Watchlist.
+  final SegmentStatus? status;
+
+  /// Constructs a [_MarketTabLabel].
+  const _MarketTabLabel({required this.tab, this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final closed = status != null && !status!.isOpen;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(tab.label),
+        if (closed) ...[
+          const SizedBox(width: 6),
+          Text(
+            'Closed',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 10,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Banner shown across the Market tab while the price feed is paused: prices
+/// on screen may be old, so the user is told not to rely on them.
+class _PricesPausedBanner extends StatelessWidget {
+  /// Constructs a [_PricesPausedBanner].
+  const _PricesPausedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        'Prices paused — values shown may be out of date.',
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: scheme.onErrorContainer),
       ),
     );
   }

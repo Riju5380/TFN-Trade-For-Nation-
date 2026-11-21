@@ -7,6 +7,8 @@ import '../providers/watchlist_provider.dart';
 extension _SegmentLabel on MarketSegment {
   String get label {
     switch (this) {
+      case MarketSegment.equity:
+        return 'EQ';
       case MarketSegment.futures:
         return 'FUT';
       case MarketSegment.options:

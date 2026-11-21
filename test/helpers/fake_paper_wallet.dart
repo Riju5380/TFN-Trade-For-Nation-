@@ -1,8 +1,10 @@
-/// Test doubles for the Paper Trading wallet — no real network touched by any
-/// widget test that uses these.
+/// Test doubles for the Paper Trading wallet and market segments - no real
+/// network touched by any widget test that uses these.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tfn/features/trading/models/segment_status_model.dart';
+import 'package:tfn/features/trading/repository/segments_repository.dart';
 import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
 import 'package:tfn/features/wallet/repository/paper_wallet_repository.dart';
@@ -44,8 +46,8 @@ class FakePaperWalletRepository implements PaperWalletRepository {
   /// "the network came back".
   Object? verifyError;
 
-  /// How many times each call ran — lets tests assert "verify retried, subscribe
-  /// NOT called again".
+  /// How many times each call ran - lets tests assert "verify retried,
+  /// subscribe NOT called again".
   int fetchCalls = 0;
   int subscribeCalls = 0;
   int verifyCalls = 0;
@@ -91,11 +93,66 @@ class FakePaperWalletRepository implements PaperWalletRepository {
   }
 }
 
-/// Overrides for tests: swaps the real wallet repository for [repository]
-/// (an active wallet by default). Combine with `loggedInAuthOverrides()`.
-List<Override> paperWalletOverrides({FakePaperWalletRepository? repository}) {
+/// Builds one [SegmentStatus] for tests. Open and enabled unless told
+/// otherwise.
+SegmentStatus testSegment(
+  String key, {
+  bool enabled = true,
+  bool isOpen = true,
+}) {
+  return SegmentStatus(
+    key: key,
+    label: key,
+    enabled: enabled,
+    isOpen: isOpen,
+    closedReason: isOpen ? null : (enabled ? 'outside_hours' : 'disabled'),
+  );
+}
+
+/// Every segment enabled and open, prices live - the default for tests that
+/// just need all the Market tabs to exist.
+SegmentsInfo allSegmentsEnabled() => SegmentsInfo(
+      segments: [
+        testSegment('equity'),
+        testSegment('futures'),
+        testSegment('options'),
+        testSegment('commodity'),
+        testSegment('ipo'),
+      ],
+    );
+
+/// In-memory [SegmentsRepository]. Defaults to every segment enabled; set
+/// [info] to test hidden tabs / closed badges / paused prices, or [error] to
+/// make the fetch fail.
+class FakeSegmentsRepository implements SegmentsRepository {
+  /// What [fetchSegments] returns.
+  SegmentsInfo info;
+
+  /// Set to make [fetchSegments] throw.
+  Object? error;
+
+  /// Constructs the fake.
+  FakeSegmentsRepository({SegmentsInfo? info})
+      : info = info ?? allSegmentsEnabled();
+
+  @override
+  Future<SegmentsInfo> fetchSegments({required String token}) async {
+    if (error != null) throw error!;
+    return info;
+  }
+}
+
+/// Overrides for tests: swaps the real wallet and segments repositories for
+/// fakes. Defaults to an ACTIVE wallet and EVERY segment enabled. Combine with
+/// `loggedInAuthOverrides()`.
+List<Override> paperWalletOverrides({
+  FakePaperWalletRepository? repository,
+  FakeSegmentsRepository? segments,
+}) {
   return [
     paperWalletRepositoryProvider
         .overrideWithValue(repository ?? FakePaperWalletRepository()),
+    segmentsRepositoryProvider
+        .overrideWithValue(segments ?? FakeSegmentsRepository()),
   ];
 }
