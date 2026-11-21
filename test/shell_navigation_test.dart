@@ -11,8 +11,8 @@ import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_haptics.dart';
 import 'helpers/fake_live_calls.dart';
 
-/// Automated widget test for the shell: the floating 4-tab navigation
-/// (Home, Chat, Courses, News), the top bar (Support button + profile
+/// Automated widget test for the shell: the floating 5-tab navigation
+/// (Home, Chat, Market, Courses, News), the top bar (Support button + profile
 /// avatar on every tab), and the haptic tick on tab switches.
 void main() {
   test('TopBarAvatar.initialsOf builds up to two upper-case initials', () {
@@ -23,7 +23,7 @@ void main() {
     expect(TopBarAvatar.initialsOf(null), '?');
   });
 
-  testWidgets('Shell shows 4 tabs and the same top bar on each',
+  testWidgets('Shell shows 5 tabs and the same top bar on each',
       (WidgetTester tester) async {
     // Build TfnApp inside ProviderScope, already logged in so it lands on
     // the shell (Home) instead of the /login gate.
@@ -39,12 +39,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // The floating bar has exactly the 4 tabs - no Market tab any more.
-    expect(find.byType(TfnNavItem), findsNWidgets(4));
-    for (final label in ['Home', 'Chat', 'Courses', 'News']) {
+    // The floating bar has exactly the 5 tabs - Market (Paper Trading) is
+    // back in the centre slot.
+    expect(find.byType(TfnNavItem), findsNWidgets(5));
+    for (final label in ['Home', 'Chat', 'Market', 'Courses', 'News']) {
       expect(find.widgetWithText(TfnNavItem, label), findsOneWidget);
     }
-    expect(find.widgetWithText(TfnNavItem, 'Market'), findsNothing);
 
     // Top bar: Support button + profile avatar (initials of the fake user
     // "Priya Singh"); the old Notification / Wallet / Live Calls icons are gone.
@@ -59,7 +59,7 @@ void main() {
     expectTopBar();
 
     // Switching through every tab keeps the same top bar.
-    for (final label in ['Chat', 'Courses', 'News', 'Home']) {
+    for (final label in ['Chat', 'Market', 'Courses', 'News', 'Home']) {
       await tester.tap(find.widgetWithText(TfnNavItem, label));
       await tester.pumpAndSettle();
       expectTopBar();

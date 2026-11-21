@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/haptics/haptics_provider.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// Floating bottom navigation bar hosting the 4 main tabs of TFN
-/// (Home, Community Chat, Courses, News).
+/// Floating bottom navigation bar hosting the 5 main tabs of TFN
+/// (Home, Community Chat, Market, Courses, News).
 ///
 /// Drawn as a rounded "pill" that floats above the page with a soft shadow
 /// and side margins, instead of Material's full-width `NavigationBar` — the
@@ -26,10 +26,13 @@ class BottomNavBar extends ConsumerWidget {
     required this.navigationShell,
   });
 
-  /// The four tabs, in the same order as the router's shell branches.
+  /// The five tabs, in the same order as the router's shell branches.
+  /// Market (Paper Trading) sits in the centre.
   static const List<_NavTab> _tabs = [
     _NavTab('Home', Icons.home_outlined, Icons.home_rounded),
     _NavTab('Chat', Icons.forum_outlined, Icons.forum_rounded),
+    _NavTab('Market', Icons.candlestick_chart_outlined,
+        Icons.candlestick_chart_rounded),
     _NavTab('Courses', Icons.menu_book_outlined, Icons.menu_book_rounded),
     _NavTab('News', Icons.newspaper_outlined, Icons.newspaper_rounded),
   ];

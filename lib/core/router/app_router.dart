@@ -140,7 +140,8 @@ final List<RouteBase> _routes = <RouteBase>[
       return const SplashScreen();
     },
   ),
-  // Stateful shell route for the 4 bottom navigation tabs.
+  // Stateful shell route for the 5 bottom navigation tabs
+  // (Home, Chat, Market, Courses, News).
   StatefulShellRoute.indexedStack(
     builder: (BuildContext context, GoRouterState state,
         StatefulNavigationShell navigationShell) {
@@ -174,7 +175,24 @@ final List<RouteBase> _routes = <RouteBase>[
         ],
       ),
 
-      // Branch 2: Courses tab
+      // Branch 2: Market tab (Paper Trading) — back in the bottom nav, in
+      // the centre slot, now that the backend's paper-trading API exists
+      // (docs/paper-trading/README.md §3). MarketScreen has no AppBar of its
+      // own, so the shell's DynamicTopBar renders above it like on every
+      // other tab. Its detail screens stay at the root level (below) so they
+      // cover the bottom bar.
+      StatefulShellBranch(
+        routes: <RouteBase>[
+          GoRoute(
+            path: '/market',
+            builder: (BuildContext context, GoRouterState state) {
+              return const MarketScreen();
+            },
+          ),
+        ],
+      ),
+
+      // Branch 3: Courses tab
       StatefulShellBranch(
         routes: <RouteBase>[
           GoRoute(
@@ -186,7 +204,7 @@ final List<RouteBase> _routes = <RouteBase>[
         ],
       ),
 
-      // Branch 3: News tab
+      // Branch 4: News tab
       StatefulShellBranch(
         routes: <RouteBase>[
           GoRoute(
@@ -206,17 +224,8 @@ final List<RouteBase> _routes = <RouteBase>[
   // would render each screen's own app bar underneath `MainShellScreen`'s
   // `DynamicTopBar` (two stacked top bars) and keep the bottom nav bar
   // showing behind a full-screen detail view, neither of which is wanted.
-  // The Market screen is no longer a bottom-nav tab (the latest design has 4
-  // tabs: Home, Chat, Courses, News). It stays reachable as a normal pushed
-  // screen — MarketScreen draws its own Scaffold — until paper trading is
-  // given its own entry point in the redesign.
-  GoRoute(
-    path: '/market',
-    parentNavigatorKey: _rootNavigatorKey,
-    builder: (BuildContext context, GoRouterState state) {
-      return const MarketScreen();
-    },
-  ),
+  // Market (Paper Trading) is the shell's centre tab again — see Branch 2
+  // above. Only its detail screen lives here, at the root level.
   GoRoute(
     path: '/market/detail',
     parentNavigatorKey: _rootNavigatorKey,
