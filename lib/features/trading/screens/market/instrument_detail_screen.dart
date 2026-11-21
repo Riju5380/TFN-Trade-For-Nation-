@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
+import '../../providers/trading_enabled_provider.dart';
 import '../../widgets/order_sheet.dart';
 
 /// Detailed view screen for a selected instrument (Futures, Options, or
@@ -8,7 +10,10 @@ import '../../widgets/order_sheet.dart';
 ///
 /// Displays market metrics, a TradingView chart placeholder container, and
 /// action buttons to launch the [OrderSheet] for Buy or Sell orders.
-class InstrumentDetailScreen extends StatelessWidget {
+///
+/// The Buy/Sell buttons are disabled with a \"Trading opens soon\" note until
+/// [tradingEnabledProvider] turns on (backend Phase 2).
+class InstrumentDetailScreen extends ConsumerWidget {
   /// The instrument being detailed.
   final Instrument instrument;
 
@@ -36,7 +41,8 @@ class InstrumentDetailScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tradingEnabled = ref.watch(tradingEnabledProvider);
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isPositive = instrument.isPositive;
@@ -161,28 +167,46 @@ class InstrumentDetailScreen extends StatelessWidget {
                 border:
                     Border(top: BorderSide(color: colorScheme.outlineVariant)),
               ),
-              child: Row(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => _openOrderSheet(context, true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                      ),
-                      child: const Text('BUY'),
+                  // A null onPressed is how Flutter disables a button.
+                  if (!tradingEnabled) ...[
+                    Text(
+                      'Trading opens soon',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: () => _openOrderSheet(context, false),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.error,
-                        foregroundColor: colorScheme.onError,
+                    const SizedBox(height: 8),
+                  ],
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: tradingEnabled
+                              ? () => _openOrderSheet(context, true)
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                          ),
+                          child: const Text('BUY'),
+                        ),
                       ),
-                      child: const Text('SELL'),
-                    ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: tradingEnabled
+                              ? () => _openOrderSheet(context, false)
+                              : null,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.error,
+                            foregroundColor: colorScheme.onError,
+                          ),
+                          child: const Text('SELL'),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

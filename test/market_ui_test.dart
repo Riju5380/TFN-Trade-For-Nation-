@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
+import 'package:tfn/features/trading/providers/trading_enabled_provider.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
@@ -24,6 +25,8 @@ void main() {
             ...liveCallsOverrides(),
             ...communityChatOverrides(),
             ...paperWalletOverrides(),
+            // Phase 2 behaviour: Buy/Sell enabled so the order sheet is testable.
+            tradingEnabledProvider.overrideWith((ref) => true),
           ],
           child: const TfnApp(),
         ),

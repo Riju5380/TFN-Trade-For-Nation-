@@ -7,6 +7,7 @@ import 'package:tfn/core/payments/razorpay_checkout_service.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
 import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
+import 'package:tfn/features/wallet/widgets/wallet_summary_card.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_live_calls.dart';
@@ -55,6 +56,12 @@ void main() {
       expect(wallet.daysLeft, 0);
     });
 
+    test('WalletSummaryCard.expiryLabel words the remaining days', () {
+      expect(WalletSummaryCard.expiryLabel(0), 'Expires today');
+      expect(WalletSummaryCard.expiryLabel(1), 'Expires tomorrow');
+      expect(WalletSummaryCard.expiryLabel(12), 'Expires in 12 days');
+    });
+
     test('SubscriptionOrder converts rupees to paise', () {
       final order = SubscriptionOrder.fromJson({
         'payment_id': 42,
@@ -97,6 +104,12 @@ void main() {
     await openMarketTab(tester, FakePaperWalletRepository());
     expect(find.text('Start paper trading'), findsNothing);
     expect(find.text('Watchlist'), findsWidgets);
+
+    // The wallet card above the tabs shows the balance (Indian grouping) and
+    // the quarter's expiry.
+    expect(find.text('Virtual balance'), findsOneWidget);
+    expect(find.text('₹1,00,000'), findsOneWidget);
+    expect(find.textContaining('Expires in'), findsOneWidget);
   });
 
   testWidgets('no wallet: the gate asks the user to subscribe',

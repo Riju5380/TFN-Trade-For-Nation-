@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_empty_state.dart';
 import '../providers/paper_wallet_provider.dart';
+import 'wallet_summary_card.dart';
 
 /// Guards the Market tab: shows [child] only when the user has an active Paper
 /// Trading wallet (docs/paper-trading/PHASE_1_Foundation.md §6.1).
@@ -14,7 +15,7 @@ import '../providers/paper_wallet_provider.dart';
 ///
 /// States: loading → spinner; first load failed → message with Retry;
 /// inactive → "Start paper trading"; expired → "Your quarter has ended";
-/// active → [child].
+/// active → the wallet balance card above [child].
 class PaperTradingGate extends ConsumerWidget {
   /// The Market screen shown once the wallet is active.
   final Widget child;
@@ -38,7 +39,16 @@ class PaperTradingGate extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (wallet.isActive) return child;
+    if (wallet.isActive) {
+      // The balance card sits above the Market screen; the screen keeps the
+      // rest of the height.
+      return Column(
+        children: [
+          WalletSummaryCard(wallet: wallet),
+          Expanded(child: child),
+        ],
+      );
+    }
 
     final isExpired = wallet.isExpired;
     return TfnEmptyState(
