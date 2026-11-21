@@ -85,13 +85,21 @@ void main() {
       expect(find.text('Intraday (MIS)'), findsOneWidget);
       expect(find.text('Order Type'), findsOneWidget);
 
-      // 7. Select Bracket Order (BO / Robo).
+      // 7. Open the Order Type list: only Market and Limit are offered —
+      // CO/BO/AMO are gone for good, and SL/SL-M/GTT stay hidden until the
+      // backend's Phase 6b is live. Then pick Limit.
       await tester.tap(find.text('Market (Instant LTP)'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bracket Order (BO / Robo)').last);
+      expect(find.text('Limit (Specified Price)'), findsOneWidget);
+      expect(find.text('SL (Stop-Limit)'), findsNothing);
+      expect(find.text('SL-M (Stop-Market)'), findsNothing);
+      expect(find.text('Cover Order (CO)'), findsNothing);
+      expect(find.text('Bracket Order (BO / Robo)'), findsNothing);
+      expect(find.textContaining('AMO'), findsNothing);
+      expect(find.textContaining('GTT'), findsNothing);
+      await tester.tap(find.text('Limit (Specified Price)').last);
       await tester.pumpAndSettle();
-      expect(find.text('Target Price (₹)'), findsOneWidget);
-      expect(find.text('Stop Loss (₹)'), findsOneWidget);
+      expect(find.text('Limit Price (₹)'), findsOneWidget);
 
       // 8. Place the order and dismiss the summary dialog.
       final placeOrderFinder = find.text('PLACE BUY ORDER');

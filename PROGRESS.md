@@ -42,6 +42,19 @@ its backend contract arrived.
 
 ## Log
 
+### Order types trimmed to what the backend supports — 2026-11-21
+- **Why:** the backend confirmed Market + Limit now, SL/SL-M/GTT in Phase 6b
+  (shipped switched off), and no CO/BO/AMO/OCO ever. See
+  `docs/paper-trading/ORDER_TYPES_DECISION.md`.
+- **Code:** removed Cover/Bracket orders, AMO and their fields from
+  `order_entry_provider.dart` and `order_sheet.dart`. New
+  `order_availability_provider.dart` decides what the order sheet shows:
+  SL, SL-M and the GTT toggle stay hidden until Phase 6b is live.
+- **Tests:** `market_ui_test` now picks Limit; new `order_availability_test`
+  covers stop orders + GTT on, and Limit switched off. 129 pass.
+- **Learning note:** a small `StateProvider` holding a "what is allowed" object
+  lets the UI react to server switches without changing any screen code.
+
 ### Paper trading kickoff: Market tab back in the nav bar — 2026-11-21
 - **Decisions:** Equity is back in scope; Market returns as a bottom-nav tab.
 - **Docs added:** `docs/paper-trading/` (README, API_INDEX, PHASE_1_Foundation).

@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument_model.dart';
+import '../providers/order_availability_provider.dart';
 import '../providers/order_entry_provider.dart';
 
 /// Modal bottom sheet widget for entering Buy/Sell orders for any instrument
-/// (Futures, Options, or Commodity — the order-type engine is shared across
-/// all 3 segments per REQUIREMENTS.md §2).
+/// (Equity, Futures, Options or Commodity — the order-type engine is shared
+/// across all segments per REQUIREMENTS.md §2).
 ///
 /// Uses [orderEntryProvider] to manage form state (order type, product type,
-/// GTT/AMO toggles, and conditional fields) in compliance with CLAUDE.md.
+/// GTT toggle and conditional price fields) and [orderAvailabilityProvider]
+/// to decide which order types / options the backend currently allows
+/// (Market + Limit now; SL, SL-M and GTT only once Phase 6b is live).
 class OrderSheet extends ConsumerStatefulWidget {
   /// Target instrument being traded.
   final Instrument instrument;
@@ -47,6 +50,37 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
     super.dispose();
   }
 
+  /// Builds the Order Type dropdown entries the backend currently allows.
+  ///
+  /// Market is always there; Limit is there unless the server switched it off;
+  /// SL and SL-M appear only when [OrderAvailability.stopOrdersEnabled] is
+  /// true (Phase 6b). Building the list from the provider keeps the "what is
+  /// allowed" rule in one place instead of scattered `if`s in the layout.
+  List<DropdownMenuItem<OrderType>> _orderTypeItems(
+      OrderAvailability availability) {
+    return [
+      const DropdownMenuItem(
+        value: OrderType.market,
+        child: Text('Market (Instant LTP)'),
+      ),
+      if (availability.limitEnabled)
+        const DropdownMenuItem(
+          value: OrderType.limit,
+          child: Text('Limit (Specified Price)'),
+        ),
+      if (availability.stopOrdersEnabled) ...const [
+        DropdownMenuItem(
+          value: OrderType.slLimit,
+          child: Text('SL (Stop-Limit)'),
+        ),
+        DropdownMenuItem(
+          value: OrderType.slMarket,
+          child: Text('SL-M (Stop-Market)'),
+        ),
+      ],
+    ];
+  }
+
   /// Handles "Place Order" button tap.
   ///
   /// PHASE 1 NOTE: Order placement is simulated for UI preview. Real order
@@ -79,6 +113,14 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(orderEntryProvider);
+    final availability = ref.watch(orderAvailabilityProvider);
+    final orderTypeItems = _orderTypeItems(availability);
+    // If the selected type was just hidden (e.g. the server switched Limit
+    // off), show Market instead — a DropdownButton must hold a value that is
+    // in its list.
+    final selectedType = orderTypeItems.any((i) => i.value == state.orderType)
+        ? state.orderType
+        : OrderType.market;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final primaryColor = state.isBuy ? colorScheme.primary : colorScheme.error;
@@ -222,34 +264,9 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                 ),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<OrderType>(
-                    value: state.orderType,
+                    value: selectedType,
                     isExpanded: true,
-                    items: const [
-                      DropdownMenuItem(
-                        value: OrderType.market,
-                        child: Text('Market (Instant LTP)'),
-                      ),
-                      DropdownMenuItem(
-                        value: OrderType.limit,
-                        child: Text('Limit (Specified Price)'),
-                      ),
-                      DropdownMenuItem(
-                        value: OrderType.slMarket,
-                        child: Text('SL-Market (Stop-Loss Market)'),
-                      ),
-                      DropdownMenuItem(
-                        value: OrderType.slLimit,
-                        child: Text('SL-Limit (Stop-Loss Limit)'),
-                      ),
-                      DropdownMenuItem(
-                        value: OrderType.coverOrder,
-                        child: Text('Cover Order (CO)'),
-                      ),
-                      DropdownMenuItem(
-                        value: OrderType.bracketOrder,
-                        child: Text('Bracket Order (BO / Robo)'),
-                      ),
-                    ],
+                    items: orderTypeItems,
                     onChanged: (OrderType? newType) {
                       if (newType != null) {
                         ref
@@ -278,7 +295,7 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
               ),
               const SizedBox(height: 12),
 
-              // Conditional Price Field (Limit, SL-Limit, Bracket)
+              // Conditional Price Field (Limit, SL)
               if (state.showPriceField) ...[
                 TextFormField(
                   initialValue: widget.instrument.price.toStringAsFixed(2),
@@ -291,7 +308,7 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                 const SizedBox(height: 12),
               ],
 
-              // Conditional Trigger Price Field (SL-Market, SL-Limit, Cover)
+              // Conditional Trigger Price Field (SL, SL-M)
               if (state.showTriggerPriceField) ...[
                 TextFormField(
                   initialValue: widget.instrument.price.toStringAsFixed(2),
@@ -304,78 +321,25 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                 const SizedBox(height: 12),
               ],
 
-              // Conditional Bracket Order Target & Stop-Loss Fields
-              if (state.showBracketFields) ...[
+              // GTT validity — hidden until the backend's Phase 6b is live and
+              // switched on (orderAvailabilityProvider.gttEnabled).
+              if (availability.gttEnabled) ...[
                 Row(
                   children: [
-                    Expanded(
-                      child: TextFormField(
-                        initialValue: (widget.instrument.price *
-                                (state.isBuy ? 1.02 : 0.98))
-                            .toStringAsFixed(2),
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Target Price (₹)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
+                    Checkbox(
+                      value: state.isGtt,
+                      onChanged: (val) {
+                        ref
+                            .read(orderEntryProvider.notifier)
+                            .toggleGtt(val ?? false);
+                      },
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextFormField(
-                        initialValue: (widget.instrument.price *
-                                (state.isBuy ? 0.98 : 1.02))
-                            .toStringAsFixed(2),
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Stop Loss (₹)',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
+                    Text('GTT (valid up to 30 days)',
+                        style: theme.textTheme.bodyMedium),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
               ],
-
-              // Validity Checkboxes (GTT & AMO) in Wrap layout to prevent overflow
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: state.isGtt,
-                        onChanged: (val) {
-                          ref
-                              .read(orderEntryProvider.notifier)
-                              .toggleGtt(val ?? false);
-                        },
-                      ),
-                      Text('GTT (Good Till Triggered)',
-                          style: theme.textTheme.bodyMedium),
-                    ],
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Checkbox(
-                        value: state.isAmo,
-                        onChanged: (val) {
-                          ref
-                              .read(orderEntryProvider.notifier)
-                              .toggleAmo(val ?? false);
-                        },
-                      ),
-                      Text('AMO (After Market)',
-                          style: theme.textTheme.bodyMedium),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
 
               // Place Order Button
               ElevatedButton(

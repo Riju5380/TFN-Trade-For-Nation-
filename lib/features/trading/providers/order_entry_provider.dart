@@ -1,25 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument_model.dart';
 
-/// Supported order types per PAPER_TRADING_FEATURES.md feature specification.
+/// Order types the backend supports (docs/paper-trading + backend reply
+/// 2026-11-21). Cover Order, Bracket Order, AMO and OCO are NOT supported and
+/// have no plans to be, so they do not exist here.
+///
+/// Which of these the user actually sees is decided by
+/// `orderAvailabilityProvider` — SL and SL-M stay hidden until Phase 6b is live.
 enum OrderType {
-  /// Executes immediately at current market price.
+  /// Executes immediately at the current market price. Always available.
   market,
 
-  /// Executes when price reaches user-specified limit price or better.
+  /// Executes at the user's limit price or better. Sent as `limit_price`,
+  /// a string in tick-size steps.
   limit,
 
-  /// Triggers a market order when trigger price is hit.
-  slMarket,
-
-  /// Triggers a limit order when trigger price is hit.
+  /// Stop-limit ("SL", Phase 6b): needs `trigger_price` and `limit_price`.
   slLimit,
 
-  /// Cover Order — compulsory stop loss placed with market/limit entry.
-  coverOrder,
-
-  /// Bracket Order (Robo) — entry order bundled with target and stop-loss orders.
-  bracketOrder,
+  /// Stop-market ("SL-M", Phase 6b): needs `trigger_price` only.
+  slMarket,
 }
 
 /// Product type / position holding convention.
@@ -39,17 +39,15 @@ class OrderEntryState {
   /// True for Buy order, false for Sell order.
   final bool isBuy;
 
-  /// Selected order type (Market, Limit, SL-Market, SL-Limit, Cover, Bracket).
+  /// Selected order type (Market, Limit, SL, SL-M).
   final OrderType orderType;
 
   /// Selected product holding type (Intraday vs Delivery).
   final ProductType productType;
 
-  /// Flag indicating if Good Till Triggered (GTT) validity is enabled.
+  /// Whether the GTT validity option (`validity: "gtt"`, open up to 30 days)
+  /// is ticked. Only offered once Phase 6b is live.
   final bool isGtt;
-
-  /// Flag indicating if After Market Order (AMO) is enabled.
-  final bool isAmo;
 
   /// Quantity or lot size to trade.
   final int quantity;
@@ -57,14 +55,8 @@ class OrderEntryState {
   /// User-specified limit price.
   final double price;
 
-  /// User-specified trigger price for SL/CO/GTT orders.
+  /// User-specified trigger price for SL / SL-M orders.
   final double triggerPrice;
-
-  /// User-specified target price for Bracket Orders (take profit).
-  final double targetPrice;
-
-  /// User-specified stop loss price for Bracket Orders.
-  final double stopLossPrice;
 
   /// Constructs an [OrderEntryState] instance.
   const OrderEntryState({
@@ -73,28 +65,19 @@ class OrderEntryState {
     this.orderType = OrderType.market,
     this.productType = ProductType.intraday,
     this.isGtt = false,
-    this.isAmo = false,
     this.quantity = 1,
     this.price = 0.0,
     this.triggerPrice = 0.0,
-    this.targetPrice = 0.0,
-    this.stopLossPrice = 0.0,
   });
 
-  /// Helper indicating whether limit price input field should be visible.
+  /// Whether the limit price field is shown (Limit and SL need `limit_price`).
   bool get showPriceField =>
-      orderType == OrderType.limit ||
-      orderType == OrderType.slLimit ||
-      orderType == OrderType.bracketOrder;
+      orderType == OrderType.limit || orderType == OrderType.slLimit;
 
-  /// Helper indicating whether trigger price input field should be visible.
+  /// Whether the trigger price field is shown (SL and SL-M need
+  /// `trigger_price`).
   bool get showTriggerPriceField =>
-      orderType == OrderType.slMarket ||
-      orderType == OrderType.slLimit ||
-      orderType == OrderType.coverOrder;
-
-  /// Helper indicating whether Bracket Order target and stop-loss fields should be visible.
-  bool get showBracketFields => orderType == OrderType.bracketOrder;
+      orderType == OrderType.slMarket || orderType == OrderType.slLimit;
 
   /// Creates a copy of [OrderEntryState] with specified field updates.
   OrderEntryState copyWith({
@@ -103,12 +86,9 @@ class OrderEntryState {
     OrderType? orderType,
     ProductType? productType,
     bool? isGtt,
-    bool? isAmo,
     int? quantity,
     double? price,
     double? triggerPrice,
-    double? targetPrice,
-    double? stopLossPrice,
   }) {
     return OrderEntryState(
       instrument: instrument ?? this.instrument,
@@ -116,12 +96,9 @@ class OrderEntryState {
       orderType: orderType ?? this.orderType,
       productType: productType ?? this.productType,
       isGtt: isGtt ?? this.isGtt,
-      isAmo: isAmo ?? this.isAmo,
       quantity: quantity ?? this.quantity,
       price: price ?? this.price,
       triggerPrice: triggerPrice ?? this.triggerPrice,
-      targetPrice: targetPrice ?? this.targetPrice,
-      stopLossPrice: stopLossPrice ?? this.stopLossPrice,
     );
   }
 }
@@ -138,8 +115,6 @@ class OrderEntryNotifier extends StateNotifier<OrderEntryState> {
       isBuy: isBuy,
       price: instrument.price,
       triggerPrice: instrument.price,
-      targetPrice: instrument.price * (isBuy ? 1.02 : 0.98),
-      stopLossPrice: instrument.price * (isBuy ? 0.98 : 1.02),
     );
   }
 
@@ -158,14 +133,9 @@ class OrderEntryNotifier extends StateNotifier<OrderEntryState> {
     state = state.copyWith(productType: productType);
   }
 
-  /// Toggles GTT (Good Till Triggered) checkbox flag.
+  /// Toggles the GTT validity flag.
   void toggleGtt(bool value) {
     state = state.copyWith(isGtt: value);
-  }
-
-  /// Toggles AMO (After Market Order) checkbox flag.
-  void toggleAmo(bool value) {
-    state = state.copyWith(isAmo: value);
   }
 
   /// Updates quantity lot size.
