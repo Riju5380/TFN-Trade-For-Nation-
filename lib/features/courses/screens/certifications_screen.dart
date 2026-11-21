@@ -156,12 +156,12 @@ class _CertificateTileState extends State<_CertificateTile> {
 
     return Card(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: isRejected ? scheme.error : gold, width: 1.4),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         leading: Container(
           width: 52,
           height: 52,

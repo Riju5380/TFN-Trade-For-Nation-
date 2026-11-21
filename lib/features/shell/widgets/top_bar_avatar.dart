@@ -40,13 +40,13 @@ class TopBarAvatar extends ConsumerWidget {
           customBorder: const CircleBorder(),
           onTap: () => context.push('/profile'),
           child: Container(
-            width: 52,
-            height: 52,
+            width: 40,
+            height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: scheme.primaryContainer,
-              border: Border.all(color: scheme.primary, width: 1.6),
+              border: Border.all(color: scheme.primary, width: 1.5),
             ),
             child: Text(
               initialsOf(name),

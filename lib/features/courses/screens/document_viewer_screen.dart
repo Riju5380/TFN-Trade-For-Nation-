@@ -62,6 +62,7 @@ class DocumentViewerScreen extends ConsumerStatefulWidget {
 
 class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
   final PdfViewerController _controller = PdfViewerController();
+
   /// Text search. Created in [_onViewerReady], once the document has loaded:
   /// pdfrx's searcher reads the document the moment it is constructed, so
   /// creating it earlier (in `initState`) crashes. `null` until then.
@@ -494,18 +495,16 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                   IconButton(
                     tooltip: 'Previous match',
                     icon: const Icon(Icons.keyboard_arrow_up_rounded),
-                    onPressed:
-                        (_searcher?.hasMatches ?? false)
-                            ? _searcher!.goToPrevMatch
-                            : null,
+                    onPressed: (_searcher?.hasMatches ?? false)
+                        ? _searcher!.goToPrevMatch
+                        : null,
                   ),
                   IconButton(
                     tooltip: 'Next match',
                     icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    onPressed:
-                        (_searcher?.hasMatches ?? false)
-                            ? _searcher!.goToNextMatch
-                            : null,
+                    onPressed: (_searcher?.hasMatches ?? false)
+                        ? _searcher!.goToNextMatch
+                        : null,
                   ),
                 ],
               ),
@@ -648,7 +647,7 @@ class _DocumentViewerScreenState extends ConsumerState<DocumentViewerScreen> {
                               ? 'Loading…'
                               : 'Page $_page of $_pageCount',
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontFamily: 'JetBrainsMono',
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             fontWeight: FontWeight.w500,
                             color: scheme.onPrimaryContainer,
                           ),

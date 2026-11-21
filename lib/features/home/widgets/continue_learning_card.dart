@@ -19,12 +19,12 @@ class ContinueLearningCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => context.push('/courses/${lesson.courseId}'),
         child: Ink(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: scheme.outlineVariant),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -42,7 +42,7 @@ class ContinueLearningCard extends StatelessWidget {
                 height: 68,
                 decoration: BoxDecoration(
                   color: scheme.primary,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(Icons.play_arrow_rounded,
                     size: 38, color: scheme.onPrimary),

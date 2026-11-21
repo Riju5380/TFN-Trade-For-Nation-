@@ -130,15 +130,16 @@ class _CountryCodePickerState extends State<CountryCodePicker> {
 
     return InkWell(
       onTap: _showCountryPickerBottomSheet,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       child: Container(
-        // Vertical padding chosen so the button is the same height as the
-        // number field beside it (see the theme's input decoration).
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+        // Fixed 52px so the button matches the number field beside it: a 16px
+        // text line (24px) plus the theme input padding (14px top and bottom).
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLowest,
           border: Border.all(color: scheme.outlineVariant),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

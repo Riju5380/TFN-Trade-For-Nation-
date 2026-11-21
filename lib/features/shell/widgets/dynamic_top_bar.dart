@@ -17,7 +17,7 @@ class DynamicTopBar extends StatelessWidget implements PreferredSizeWidget {
   const DynamicTopBar({super.key});
 
   @override
-  Size get preferredSize => const Size.fromHeight(76);
+  Size get preferredSize => const Size.fromHeight(64);
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +26,7 @@ class DynamicTopBar extends StatelessWidget implements PreferredSizeWidget {
         TfnRoundIconButton(
           icon: Icons.headset_mic_outlined,
           tooltip: 'Support',
-          size: 52,
+          size: 40,
           onPressed: () => context.push('/support'),
         ),
         const TopBarAvatar(),

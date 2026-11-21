@@ -192,11 +192,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen>
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24.0),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(24.0),
+          borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
         ),
       ),

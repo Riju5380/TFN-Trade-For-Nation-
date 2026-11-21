@@ -34,8 +34,8 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.pageActions = const [],
   });
 
-  static const double _primaryHeight = 76;
-  static const double _secondaryHeight = 56;
+  static const double _primaryHeight = 64;
+  static const double _secondaryHeight = 48;
 
   @override
   Size get preferredSize => Size.fromHeight(
@@ -46,12 +46,12 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// with a real transparent background, so it sits cleanly on the tile.
   Widget _logoTile(ColorScheme scheme) {
     return Container(
-      width: 52,
-      height: 52,
-      padding: const EdgeInsets.all(6),
+      width: 40,
+      height: 40,
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Image.asset('assets/icon/icon.png', fit: BoxFit.contain),
@@ -82,7 +82,7 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _logoTile(scheme),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,15 +90,15 @@ class TfnAppBar extends StatelessWidget implements PreferredSizeWidget {
               Text(
                 'TFN',
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 18,
+                  fontSize: 16,
                   height: 1.1,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
                 'Trade For Nation',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: scheme.onSurfaceVariant,
                 ),
               ),

@@ -57,8 +57,8 @@ class InstrumentDetailScreen extends StatelessWidget {
                     // Symbol & Name Header
                     Text(
                       instrument.symbol,
-                      style: theme.textTheme.headlineSmall
-                          ?.copyWith(fontFamily: 'JetBrainsMono'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()]),
                     ),
                     Text(
                       instrument.name,
@@ -74,7 +74,7 @@ class InstrumentDetailScreen extends StatelessWidget {
                         Text(
                           '₹${instrument.price.toStringAsFixed(2)}',
                           style: theme.textTheme.headlineMedium?.copyWith(
-                            fontFamily: 'JetBrainsMono',
+                            fontFeatures: const [FontFeature.tabularFigures()],
                             color: changeColor,
                           ),
                         ),
@@ -201,8 +201,8 @@ class InstrumentDetailScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           value,
-          style:
-              theme.textTheme.titleSmall?.copyWith(fontFamily: 'JetBrainsMono'),
+          style: theme.textTheme.titleSmall
+              ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
       ],
     );

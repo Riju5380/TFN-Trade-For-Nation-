@@ -74,7 +74,7 @@ class NewsListTile extends StatelessWidget {
                     news.title,
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 17),
+                    style: theme.textTheme.titleMedium?.copyWith(fontSize: 16),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -91,7 +91,7 @@ class NewsListTile extends StatelessWidget {
             if (imageUrl != null) ...[
               const SizedBox(width: 16),
               ClipRRect(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(14),
                 child: Image.network(
                   imageUrl,
                   width: 108,

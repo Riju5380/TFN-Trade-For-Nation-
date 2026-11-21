@@ -30,6 +30,13 @@ android {
         manifestPlaceholders["appLabel"] = "Trade For Nation"
     }
 
+    // The AGP 9.3.1 "lintVital" pass that runs before a release build crashes
+    // inside its own Java doc-comment parser (a tooling bug, not an app
+    // problem), which blocks `flutter build apk`. Skip it for release builds.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         debug {
             // Debug builds install NEXT TO a normal build instead of

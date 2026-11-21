@@ -29,7 +29,7 @@ class FeaturedCourseCard extends StatelessWidget {
       color: scheme.surfaceContainerLowest,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: premium ? gold : scheme.outlineVariant,
           width: premium ? 1.8 : 1,
@@ -42,7 +42,7 @@ class FeaturedCourseCard extends StatelessWidget {
           children: [
             CourseHero(course: course, height: 150),
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -50,20 +50,20 @@ class FeaturedCourseCard extends StatelessWidget {
                     course.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge,
+                    style: theme.textTheme.titleMedium,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       if (course.averageRating != null &&
                           course.ratingCount > 0) ...[
-                        Icon(Icons.star_rounded, size: 20, color: gold),
+                        Icon(Icons.star_rounded, size: 18, color: gold),
                         const SizedBox(width: 4),
                       ],
                       Expanded(
                         child: Text(
                           courseRatingLabel(course),
-                          style: theme.textTheme.bodyLarge?.copyWith(
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -71,7 +71,7 @@ class FeaturedCourseCard extends StatelessWidget {
                       Text(
                         coursePriceLabel(course),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontFamily: 'JetBrainsMono',
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           fontWeight: FontWeight.w700,
                           color: premium ? gold : scheme.primary,
                         ),

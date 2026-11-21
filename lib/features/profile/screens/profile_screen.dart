@@ -82,7 +82,7 @@ class ProfileScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: scheme.outlineVariant),
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -123,7 +123,7 @@ class ProfileScreen extends ConsumerWidget {
                   Text(
                     '@${user.username}',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontFamily: 'JetBrainsMono',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       fontWeight: FontWeight.w400,
                       color: scheme.onSurfaceVariant,
                     ),
@@ -330,7 +330,7 @@ class _PreferencesCard extends ConsumerWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(

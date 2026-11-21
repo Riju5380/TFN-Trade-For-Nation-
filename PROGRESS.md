@@ -11,7 +11,9 @@
   emulator and the phone.
 - Toolchain: Flutter 3.50.1, Gradle 9.5, AGP 9.3.1, NDK pinned to 27, pdfrx
   capped below 2.7 (see the toolchain entry in the Log for why).
-- Tests: 126 pass, 1 stale (forgot password by email).
+- Tests: all pass. Forgot password is phone-only (the backend has email OTP
+  switched off); the old email-flow test was replaced by one that checks Email
+  is dimmed, the notice shows, and the phone field is used.
 - Backend reference: `docs/backend/BACKEND_API_STATUS.md` (20 Nov 2026). Its
   §12 lists where the live backend differs from the older guide.
 
@@ -32,6 +34,26 @@ its backend contract arrived.
 ---
 
 ## Log
+
+### Polish: professional component sizing and one typeface — 2026-11-20
+- **Why:** controls were oversized (app bar 76px, 52px logo, ~56px inputs and
+  buttons, ~44px chips, 76px nav bar) and three font families (Hanken Grotesk,
+  Inter, JetBrains Mono) made the UI look uneven.
+- **Typeface:** Inter only. Headings are Inter 600/700 with slight negative
+  tracking; the monospace labels are now plain Inter. Prices/numbers that used
+  JetBrains Mono now use `FontFeature.tabularFigures()` (equal-width digits so
+  columns line up — the professional way to get aligned numbers).
+- **New sizes (in `app_theme.dart` + shared widgets):** app bar 64 (logo 40),
+  page-title row 48, buttons/inputs 48 tall with radius 12, search icon 22,
+  filter chips ~34 tall (row 44), segmented toggle ~40, bottom nav 64 with 24px
+  icons and 11px labels, round icon buttons 40. Text scale: body 14, card
+  title 16, screen title 20.
+- **Cards:** radius 24/28 → 16, inner image/tile radius 20/18 → 14; course card
+  hero 190 → 168 with tighter padding.
+- Analyzer clean (only the existing `material.dart` deprecation info). All
+  tests pass (the stale forgot-password-by-email test was rewritten for the
+  phone-only flow).
+- Not yet checked on a device — eyeball each screen for tight spots.
 
 ### Fix: opening a document showed a red error screen — 2026-11-20
 - **Bug (reported by the owner):** tapping a PDF lesson showed "Null check

@@ -41,14 +41,14 @@ class TfnSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           prefixIcon: const Padding(
-            padding: EdgeInsets.only(left: 6),
-            child: Icon(Icons.search_rounded, size: 28),
+            padding: EdgeInsets.only(left: 4),
+            child: Icon(Icons.search_rounded, size: 22),
           ),
           suffixIcon: value.text.isEmpty
               ? null
               : IconButton(
                   tooltip: 'Clear search',
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const Icon(Icons.close_rounded, size: 20),
                   onPressed: () {
                     controller.clear();
                     onCleared();

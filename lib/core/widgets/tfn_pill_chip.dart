@@ -30,33 +30,44 @@ class TfnPillChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-          decoration: BoxDecoration(
-            color: selected
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-            border: Border.all(
-              color: selected ? scheme.primaryContainer : scheme.outlineVariant,
-            ),
-          ),
-          child: Text(
-            label,
-            style: textTheme.bodyLarge?.copyWith(
-              fontSize: 14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    // Center (shrink-wrapped) keeps the chip at its own 36px height even when a
+    // parent such as a horizontal ListView forces a taller row; without it the
+    // chip stretched to the row height and its text sat at the top.
+    return Center(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            height: 36,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
               color: selected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurfaceVariant,
+                  ? scheme.primaryContainer
+                  : scheme.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+              border: Border.all(
+                color:
+                    selected ? scheme.primaryContainer : scheme.outlineVariant,
+              ),
+            ),
+            child: Text(
+              label,
+              style: textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: selected
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),

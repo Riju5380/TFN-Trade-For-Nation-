@@ -51,7 +51,7 @@ class LiveCallCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -224,7 +224,7 @@ class _PriceTile extends StatelessWidget {
         Text(
           value == null ? '—' : value!.toStringAsFixed(2),
           style: theme.textTheme.titleLarge?.copyWith(
-            fontFamily: 'JetBrainsMono',
+            fontFeatures: const [FontFeature.tabularFigures()],
             fontWeight: FontWeight.w500,
             color: color,
           ),

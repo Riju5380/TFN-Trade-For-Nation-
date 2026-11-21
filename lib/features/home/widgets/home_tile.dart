@@ -50,12 +50,12 @@ class HomeTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Ink(
           height: 168,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: accent.withValues(alpha: 0.38)),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -64,7 +64,7 @@ class HomeTile extends StatelessWidget {
             ),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
             child: Stack(
               children: [
                 // Decorative rings in the bottom-right corner.

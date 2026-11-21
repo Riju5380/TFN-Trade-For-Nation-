@@ -90,7 +90,9 @@ class InstrumentListItem extends ConsumerWidget {
                           child: Text(
                             instrument.symbol,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              fontFamily: 'JetBrainsMono',
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
                               fontWeight: FontWeight.w700,
                             ),
                             overflow: TextOverflow.ellipsis,
@@ -128,7 +130,7 @@ class InstrumentListItem extends ConsumerWidget {
                   Text(
                     '₹${instrument.price.toStringAsFixed(2)}',
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontFamily: 'JetBrainsMono',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: colorScheme.onSurface,
                     ),
                   ),

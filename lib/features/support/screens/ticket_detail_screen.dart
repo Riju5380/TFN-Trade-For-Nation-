@@ -109,7 +109,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
             decoration: BoxDecoration(
               color: scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(16),
               border: Border.all(color: scheme.outlineVariant),
             ),
             child: Column(

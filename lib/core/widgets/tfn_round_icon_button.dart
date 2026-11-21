@@ -28,14 +28,14 @@ class TfnRoundIconButton extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     required this.tooltip,
-    this.size = 46,
+    this.size = 40,
     this.showBadge = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final iconWidget = Icon(icon, color: scheme.onSurface, size: size * 0.48);
+    final iconWidget = Icon(icon, color: scheme.onSurface, size: size * 0.5);
 
     return Tooltip(
       message: tooltip,

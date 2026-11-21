@@ -50,7 +50,7 @@ class TfnSegmentedToggle extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return Container(
-      padding: const EdgeInsets.all(5),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -119,7 +119,7 @@ class _Segment extends StatelessWidget {
           onTap: enabled ? onTap : null,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
               color: selected ? scheme.primaryContainer : Colors.transparent,
               borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -128,10 +128,10 @@ class _Segment extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (selected && showCheck) ...[
-                  Icon(Icons.check, size: 18, color: foreground),
+                  Icon(Icons.check, size: 16, color: foreground),
                   const SizedBox(width: 6),
                 ] else if (icon != null) ...[
-                  Icon(icon, size: 18, color: foreground),
+                  Icon(icon, size: 16, color: foreground),
                   const SizedBox(width: 6),
                 ],
                 Flexible(
@@ -148,7 +148,7 @@ class _Segment extends StatelessWidget {
                   const SizedBox(width: 8),
                   Container(
                     padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
                     decoration: BoxDecoration(
                       color: selected
                           ? scheme.surfaceContainerLowest

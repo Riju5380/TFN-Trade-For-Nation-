@@ -27,7 +27,7 @@ class StreakCard extends ConsumerWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -40,14 +40,14 @@ class StreakCard extends ConsumerWidget {
                 button: true,
                 label: 'How your streak works',
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                   onTap: () => showStreakExplainer(context, summary.streak),
                   child: Container(
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
                       color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       Icons.local_fire_department_rounded,
@@ -122,7 +122,7 @@ class StreakCard extends ConsumerWidget {
                 child: Text(
                   formatStudiedThisWeek(summary.weeklySeconds),
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    fontFamily: 'JetBrainsMono',
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     fontSize: 14,
                     color: scheme.onSurfaceVariant,
                   ),

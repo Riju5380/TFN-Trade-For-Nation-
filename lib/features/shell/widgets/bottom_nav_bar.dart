@@ -61,10 +61,10 @@ class BottomNavBar extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         child: Container(
-          height: 76,
-          padding: const EdgeInsets.all(8),
+          height: 64,
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
             color: scheme.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -106,7 +106,7 @@ class _NavTab {
   const _NavTab(this.label, this.icon, this.selectedIcon);
 }
 
-/// One tab button inside [BottomNavBar]: an icon over a small monospace
+/// One tab button inside [BottomNavBar]: an icon over a small
 /// label. The selected tab gets a light-green pill behind it.
 ///
 /// Public (not private) so widget tests can find a specific tab with
@@ -161,15 +161,15 @@ class TfnNavItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(selected ? selectedIcon : icon, size: 26, color: color),
-              const SizedBox(height: 4),
+              Icon(selected ? selectedIcon : icon, size: 24, color: color),
+              const SizedBox(height: 2),
               Text(
                 label,
                 maxLines: 1,
                 style: textTheme.labelMedium?.copyWith(
-                  fontSize: 12,
+                  fontSize: 11,
                   color: color,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ],

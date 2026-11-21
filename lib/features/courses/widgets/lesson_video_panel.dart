@@ -277,11 +277,11 @@ class _NoteCard extends ConsumerWidget {
     return Material(
       color: scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: scheme.outlineVariant),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
@@ -369,13 +369,13 @@ class _LessonsTab extends ConsumerWidget {
               ? scheme.primaryContainer.withValues(alpha: 0.55)
               : scheme.surfaceContainerLowest,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             side: BorderSide(
               color: isCurrent ? scheme.primary : scheme.outlineVariant,
             ),
           ),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             onTap: isCurrent
                 ? null
                 : () => openModuleContent(

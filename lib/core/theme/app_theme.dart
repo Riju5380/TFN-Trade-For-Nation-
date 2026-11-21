@@ -28,14 +28,26 @@ class AppTheme {
   static const double radiusFull = 999;
 
   /// Corner radius of cards and sheets.
-  static const double radiusCard = 20;
+  static const double radiusCard = 16;
 
   /// Corner radius of buttons and text fields.
-  static const double radiusControl = 16;
+  static const double radiusControl = 12;
 
-  static const String _headlineFont = 'HankenGrotesk';
-  static const String _bodyFont = 'Inter';
-  static const String _monoFont = 'JetBrainsMono';
+  /// One typeface for the whole app. Inter is the usual choice of
+  /// professional fintech/productivity apps: neutral, very legible at small
+  /// sizes, and it has tabular (equal-width) digits for prices. Mixing three
+  /// families (headline + body + monospace) made the old UI look uneven.
+  static const String _font = 'Inter';
+
+  /// Gives digits equal width so prices and percentages line up in columns.
+  /// Use as `fontFeatures: AppTheme.tabularFigures` instead of a mono font.
+  static const List<FontFeature> tabularFigures = [
+    FontFeature.tabularFigures(),
+  ];
+
+  /// Standard height of buttons and text fields: 48 is the common
+  /// professional-app size, comfortably above the 44px touch minimum.
+  static const double controlHeight = 48;
 
   /// The gold accent used for PREMIUM badges, prices and the "your
   /// progress" label. Exposed as a constant (not a [ColorScheme] role)
@@ -165,7 +177,7 @@ class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: scaffoldBackgroundColor,
       cardColor: cardColor,
-      fontFamily: _bodyFont,
+      fontFamily: _font,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         // Same tone as the page so the bar reads as part of it.
@@ -175,9 +187,7 @@ class AppTheme {
         scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
+        titleTextStyle: textTheme.titleLarge,
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: cardColor,
@@ -199,7 +209,7 @@ class AppTheme {
         filled: true,
         fillColor: colorScheme.surfaceContainerLowest,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: inputBorder(colorScheme.outlineVariant),
         enabledBorder: inputBorder(colorScheme.outlineVariant),
         focusedBorder: inputBorder(colorScheme.primary, 1.5),
@@ -213,7 +223,8 @@ class AppTheme {
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
           shape: controlShape,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(64, controlHeight),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
@@ -224,7 +235,8 @@ class AppTheme {
           foregroundColor: colorScheme.onPrimary,
           elevation: 0,
           shape: controlShape,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(64, controlHeight),
           textStyle:
               textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
@@ -234,7 +246,8 @@ class AppTheme {
           foregroundColor: colorScheme.onSurface,
           side: BorderSide(color: colorScheme.outline),
           shape: controlShape,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          minimumSize: const Size(64, controlHeight),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -260,7 +273,7 @@ class AppTheme {
         side: BorderSide(color: colorScheme.outlineVariant),
         shape: const StadiumBorder(),
         showCheckmark: false,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
       dividerTheme: DividerThemeData(
         color: colorScheme.outlineVariant,
@@ -282,114 +295,58 @@ class AppTheme {
         backgroundColor: colorScheme.surfaceContainerLowest,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
     );
   }
 
-  /// Builds the shared [TextTheme]: Hanken Grotesk for headings, Inter for
-  /// body copy, JetBrains Mono for the small uppercase-style labels.
+  /// Builds the shared [TextTheme]: Inter everywhere, on a compact,
+  /// professional scale (14px body, 16px card titles, 20px screen titles).
+  /// Small labels are plain Inter too (no monospace, no wide tracking), which
+  /// is what reads as polished in apps like Zerodha, Groww or Coursera.
   static TextTheme _buildTextTheme(ColorScheme colorScheme) {
     final onSurface = colorScheme.onSurface;
     final onSurfaceVariant = colorScheme.onSurfaceVariant;
 
+    /// Small helper so each style below is one readable line.
+    TextStyle style(
+      double size,
+      FontWeight weight, {
+      double height = 1.4,
+      double letterSpacing = 0,
+      Color? color,
+    }) {
+      return TextStyle(
+        fontFamily: _font,
+        fontSize: size,
+        height: height,
+        fontWeight: weight,
+        letterSpacing: letterSpacing,
+        color: color ?? onSurface,
+      );
+    }
+
     return TextTheme(
-      displayLarge: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 36,
-        height: 1.2,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.02 * 36,
-        color: onSurface,
-      ),
-      headlineLarge: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 28,
-        height: 1.25,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.01 * 28,
-        color: onSurface,
-      ),
-      headlineMedium: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 24,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-        color: onSurface,
-      ),
-      headlineSmall: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 20,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-        color: onSurface,
-      ),
-      titleLarge: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 20,
-        height: 1.3,
-        fontWeight: FontWeight.w700,
-        color: onSurface,
-      ),
-      titleMedium: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 16,
-        height: 1.35,
-        fontWeight: FontWeight.w600,
-        color: onSurface,
-      ),
-      titleSmall: TextStyle(
-        fontFamily: _headlineFont,
-        fontSize: 14,
-        height: 1.4,
-        fontWeight: FontWeight.w600,
-        color: onSurface,
-      ),
-      bodyLarge: TextStyle(
-        fontFamily: _bodyFont,
-        fontSize: 16,
-        height: 1.5,
-        fontWeight: FontWeight.w400,
-        color: onSurface,
-      ),
-      bodyMedium: TextStyle(
-        fontFamily: _bodyFont,
-        fontSize: 14,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-        color: onSurface,
-      ),
-      bodySmall: TextStyle(
-        fontFamily: _bodyFont,
-        fontSize: 12,
-        height: 1.4,
-        fontWeight: FontWeight.w400,
-        color: onSurfaceVariant,
-      ),
-      labelLarge: TextStyle(
-        fontFamily: _bodyFont,
-        fontSize: 15,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        color: onSurface,
-      ),
-      labelMedium: TextStyle(
-        fontFamily: _monoFont,
-        fontSize: 12,
-        height: 1.35,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.05 * 12,
-        color: onSurfaceVariant,
-      ),
-      labelSmall: TextStyle(
-        fontFamily: _monoFont,
-        fontSize: 11,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.05 * 11,
-        color: onSurfaceVariant,
-      ),
+      displayLarge:
+          style(32, FontWeight.w700, height: 1.2, letterSpacing: -0.6),
+      headlineLarge:
+          style(26, FontWeight.w700, height: 1.25, letterSpacing: -0.4),
+      headlineMedium:
+          style(22, FontWeight.w700, height: 1.3, letterSpacing: -0.3),
+      headlineSmall:
+          style(18, FontWeight.w600, height: 1.3, letterSpacing: -0.2),
+      titleLarge: style(20, FontWeight.w600, height: 1.3, letterSpacing: -0.2),
+      titleMedium:
+          style(16, FontWeight.w600, height: 1.35, letterSpacing: -0.1),
+      titleSmall: style(14, FontWeight.w600),
+      bodyLarge: style(16, FontWeight.w400, height: 1.5),
+      bodyMedium: style(14, FontWeight.w400, height: 1.45),
+      bodySmall: style(12, FontWeight.w400, color: onSurfaceVariant),
+      labelLarge: style(14, FontWeight.w600, height: 1.3),
+      labelMedium: style(12, FontWeight.w500, color: onSurfaceVariant),
+      labelSmall: style(11, FontWeight.w500,
+          height: 1.3, letterSpacing: 0.2, color: onSurfaceVariant),
     );
   }
 }

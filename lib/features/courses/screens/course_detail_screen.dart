@@ -171,7 +171,7 @@ class CourseDetailScreen extends ConsumerWidget {
                       child: Material(
                         color: scheme.surfaceContainerLowest,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(14),
                           side: BorderSide(color: scheme.outlineVariant),
                         ),
                         clipBehavior: Clip.antiAlias,
@@ -382,7 +382,7 @@ class _StatTile extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -456,7 +456,7 @@ class _ProgressCard extends ConsumerWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -477,7 +477,7 @@ class _ProgressCard extends ConsumerWidget {
               Text(
                 '${progress.toStringAsFixed(0)}%',
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontFamily: 'JetBrainsMono',
+                  fontFeatures: const [FontFeature.tabularFigures()],
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -564,7 +564,7 @@ class _RatingCardState extends ConsumerState<_RatingCard> {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(

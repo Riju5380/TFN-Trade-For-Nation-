@@ -31,7 +31,7 @@ class TfnCategoryChipRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 48,
+      height: 44,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -42,7 +42,7 @@ class TfnCategoryChipRow extends StatelessWidget {
             onTap: () => onSelected(null),
           ),
           for (var i = 0; i < names.length; i++) ...[
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             TfnPillChip(
               label: names[i],
               selected: selectedId == ids[i],

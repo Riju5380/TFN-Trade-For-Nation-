@@ -40,15 +40,15 @@ class CourseCard extends StatelessWidget {
     final gold = AppTheme.goldFor(context);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: scheme.surfaceContainerLowest,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(
             color: premium ? gold : scheme.outlineVariant,
-            width: premium ? 1.8 : 1,
+            width: premium ? 1.5 : 1,
           ),
         ),
         child: InkWell(
@@ -56,18 +56,18 @@ class CourseCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CourseHero(course: course, height: 190),
+              CourseHero(course: course, height: 168),
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(course.title, style: theme.textTheme.headlineSmall),
+                    Text(course.title, style: theme.textTheme.titleMedium),
                     if (course.instructorName.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
                         course.instructorName,
-                        style: theme.textTheme.bodyLarge?.copyWith(
+                        style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
@@ -96,21 +96,21 @@ class CourseCard extends StatelessWidget {
     return Row(
       children: [
         if (rated) ...[
-          Icon(Icons.star_rounded, size: 22, color: gold),
+          Icon(Icons.star_rounded, size: 18, color: gold),
           const SizedBox(width: 4),
         ],
         Expanded(
           child: Text(
             courseRatingLabel(course),
-            style: theme.textTheme.bodyLarge?.copyWith(
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
           ),
         ),
         Text(
           coursePriceLabel(course),
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontFamily: 'JetBrainsMono',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
             fontWeight: FontWeight.w700,
             color: course.isFree ? scheme.primary : gold,
           ),
@@ -141,7 +141,7 @@ class CourseCard extends StatelessWidget {
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             color: scheme.tertiaryContainer,
             borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -150,7 +150,7 @@ class CourseCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.all_inclusive_rounded,
-                  size: 20, color: scheme.onTertiaryContainer),
+                  size: 16, color: scheme.onTertiaryContainer),
               const SizedBox(width: 8),
               Text(
                 _accessLabel,

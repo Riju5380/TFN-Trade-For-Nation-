@@ -63,7 +63,7 @@ class HomeGreeting extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.headlineLarge?.copyWith(
-                  fontSize: 30,
+                  fontSize: 24,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -92,7 +92,7 @@ class HomeGreeting extends StatelessWidget {
                 Text(
                   '$streak',
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontFamily: 'JetBrainsMono',
+                    fontFeatures: const [FontFeature.tabularFigures()],
                     color: scheme.onPrimaryContainer,
                     fontWeight: FontWeight.w700,
                   ),

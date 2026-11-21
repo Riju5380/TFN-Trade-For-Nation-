@@ -73,7 +73,7 @@ class HomeScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 14),
             SizedBox(
-              height: 300,
+              height: 244,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 // Bleed to the screen edges while the first card lines up

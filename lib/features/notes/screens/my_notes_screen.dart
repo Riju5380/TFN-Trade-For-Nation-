@@ -150,7 +150,7 @@ class _CourseGroup extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(18, 16, 8, 8),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: scheme.outlineVariant),
               ),
               child: Column(

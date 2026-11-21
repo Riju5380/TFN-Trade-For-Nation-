@@ -221,14 +221,13 @@ void main() {
   });
 
   testWidgets(
-      'Forgot password by email never touches the MSG91 provider — plain '
-      'code submitted directly to the backend', (WidgetTester tester) async {
+      'Forgot password is phone-only while email OTP is switched off — Email '
+      'is dimmed, a notice explains why, and the phone field is shown',
+      (WidgetTester tester) async {
     useTallScreen(tester);
-    final otpProviderService = FakeOtpProviderService();
     await tester.pumpWidget(
       ProviderScope(
-        overrides:
-            loggedOutAuthOverrides(otpProviderService: otpProviderService),
+        overrides: loggedOutAuthOverrides(),
         child: const TfnApp(),
       ),
     );
@@ -237,26 +236,17 @@ void main() {
     await tester.tap(find.text('Forgot password?'));
     await tester.pumpAndSettle();
 
-    // Email is the default Reset Method — no need to switch segments.
-    await tester.enterText(find.byType(TextField).first, 'raj@example.com');
-    await tester.tap(find.text('Send Reset Request'));
+    // The notice about email OTP being unavailable is visible.
+    expect(find.textContaining('Email OTP verification is temporarily'),
+        findsOneWidget);
+    // Phone is the active method, so the phone number field is on screen.
+    expect(find.text('Phone number'), findsOneWidget);
+
+    // Tapping the dimmed Email option does nothing — still the phone field.
+    await tester.tap(find.text('Email'));
     await tester.pumpAndSettle();
-    expect(find.text('Enter Verification Code'), findsOneWidget);
-
-    // The MSG91 provider was never called for an email identifier.
-    expect(otpProviderService.lastSentIdentifier, isNull);
-
-    final otpBoxes = find.byType(TextField);
-    for (var i = 0; i < 6; i++) {
-      await tester.enterText(otpBoxes.at(i), '${i + 1}');
-    }
-    await tester.tap(find.widgetWithText(ElevatedButton, 'Verify OTP'));
-    await tester.pumpAndSettle();
-
-    // Verify never called the provider either — the typed code went
-    // straight through to Reset Password unchecked.
-    expect(otpProviderService.lastVerifiedOtp, isNull);
-    expect(find.text('Create New Password'), findsOneWidget);
+    expect(find.text('Phone number'), findsOneWidget);
+    expect(find.text('Email address'), findsNothing);
   });
 
   testWidgets('OTP screen shows the provider\'s error when the code is wrong',

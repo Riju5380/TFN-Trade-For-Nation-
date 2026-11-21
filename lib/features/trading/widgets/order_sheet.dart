@@ -117,8 +117,10 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       children: [
                         Text(
                           widget.instrument.symbol,
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontFamily: 'JetBrainsMono'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ]),
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
@@ -133,7 +135,7 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                   Text(
                     '₹${widget.instrument.price.toStringAsFixed(2)}',
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontFamily: 'JetBrainsMono',
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: primaryColor,
                     ),
                   ),

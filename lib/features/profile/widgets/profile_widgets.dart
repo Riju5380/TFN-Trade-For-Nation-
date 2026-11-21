@@ -17,7 +17,7 @@ class ProfileGroup extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
@@ -127,7 +127,7 @@ class ProfileStatTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 20),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
@@ -135,7 +135,7 @@ class ProfileStatTile extends StatelessWidget {
           Text(
             '$value',
             style: theme.textTheme.headlineMedium?.copyWith(
-              fontFamily: 'JetBrainsMono',
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: scheme.primary,
               fontWeight: FontWeight.w500,
             ),
