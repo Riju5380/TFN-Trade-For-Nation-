@@ -42,6 +42,31 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 (paper trading): subscription gate + pay flow — 2026-11-21
+- **What:** the Market tab now checks `GET /paper-trading/wallet`. No active
+  wallet → "Start paper trading" (or "Your quarter has ended" → Renew) with a
+  button to `/paper-trading/subscribe`, which runs `POST /subscribe` → Razorpay
+  Checkout → `POST /subscriptions/{id}/verify` and closes itself when the
+  wallet turns active. Load failure → message + Retry.
+- **Files:** `features/wallet/` — `models/paper_wallet_model.dart`,
+  `models/subscription_order_model.dart`, `repository/paper_wallet_repository.dart`,
+  `providers/paper_wallet_provider.dart`, `screens/paper_trading_subscribe_screen.dart`,
+  `widgets/paper_trading_gate.dart`. Router wraps the Market branch in the gate.
+- **Safety rule from the plan:** if verify can't reach the server AFTER the user
+  paid, the notifier keeps that payment and "Retry" re-sends verify only —
+  never a second subscribe (would charge twice).
+- **Reused:** `ApiClient`, `RazorpayCheckoutService` (same as course purchase).
+- **Tests:** `paper_wallet_test` (+ `helpers/fake_paper_wallet.dart`) covers
+  parsing, every gate state, the happy path, cancel, and the verify retry.
+  The two older tests that open Market now use an active fake wallet. 140 pass.
+- **Not done yet (rest of Phase 1):** wallet summary card on the Market header,
+  segment-driven tabs from `GET /segments` (incl. Equity), instruments list +
+  search, instrument detail, charts, Day's Targets, live prices, real watchlist.
+  Buy/Sell must be disabled ("Trading opens soon") in this phase — still TODO.
+- **Learning note:** `ref.listen` fires only when a value CHANGES, so the
+  subscribe screen can pop itself the moment the wallet becomes active without
+  re-triggering for someone who was already active.
+
 ### Order types trimmed to what the backend supports — 2026-11-21
 - **Why:** the backend confirmed Market + Limit now, SL/SL-M/GTT in Phase 6b
   (shipped switched off), and no CO/BO/AMO/OCO ever. See

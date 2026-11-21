@@ -57,7 +57,9 @@ import '../../features/legal/legal_content.dart';
 import '../../features/notes/screens/my_notes_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
+import '../../features/wallet/screens/paper_trading_subscribe_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
+import '../../features/wallet/widgets/paper_trading_gate.dart';
 
 /// Private navigator key for root navigator routes (top-level screens outside shell).
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
@@ -186,7 +188,9 @@ final List<RouteBase> _routes = <RouteBase>[
           GoRoute(
             path: '/market',
             builder: (BuildContext context, GoRouterState state) {
-              return const MarketScreen();
+              // The gate shows Market only for users with an active Paper
+              // Trading wallet; everyone else is sent to subscribe.
+              return const PaperTradingGate(child: MarketScreen());
             },
           ),
         ],
@@ -226,6 +230,14 @@ final List<RouteBase> _routes = <RouteBase>[
   // showing behind a full-screen detail view, neither of which is wanted.
   // Market (Paper Trading) is the shell's centre tab again — see Branch 2
   // above. Only its detail screen lives here, at the root level.
+  // Subscribe + pay for Paper Trading (opened from the Market tab's gate).
+  GoRoute(
+    path: '/paper-trading/subscribe',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const PaperTradingSubscribeScreen();
+    },
+  ),
   GoRoute(
     path: '/market/detail',
     parentNavigatorKey: _rootNavigatorKey,

@@ -7,6 +7,7 @@ import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_live_calls.dart';
+import 'helpers/fake_paper_wallet.dart';
 
 /// Automated widget test for the Phase 1 Market tab: the Watchlist/Futures/
 /// Options/IPOs/Commodity sub-tabs, shared search bar, watchlist star
@@ -22,6 +23,7 @@ void main() {
             ...loggedInAuthOverrides(),
             ...liveCallsOverrides(),
             ...communityChatOverrides(),
+            ...paperWalletOverrides(),
           ],
           child: const TfnApp(),
         ),

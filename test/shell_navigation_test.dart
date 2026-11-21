@@ -10,6 +10,7 @@ import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_haptics.dart';
 import 'helpers/fake_live_calls.dart';
+import 'helpers/fake_paper_wallet.dart';
 
 /// Automated widget test for the shell: the floating 5-tab navigation
 /// (Home, Chat, Market, Courses, News), the top bar (Support button + profile
@@ -33,6 +34,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
+            ...paperWalletOverrides(),
         ],
         child: const TfnApp(),
       ),
@@ -111,6 +113,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
+            ...paperWalletOverrides(),
           ...hapticsOverrides(), // defaults to System - nothing saved yet
         ],
         child: const TfnApp(),
@@ -135,6 +138,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
+            ...paperWalletOverrides(),
           ...hapticsOverrides(
               storage: FakeHapticsStorage()..mode = HapticsMode.on),
         ],
@@ -159,6 +163,7 @@ void main() {
           ...loggedInAuthOverrides(),
           ...liveCallsOverrides(),
           ...communityChatOverrides(),
+            ...paperWalletOverrides(),
           ...hapticsOverrides(
               storage: FakeHapticsStorage()..mode = HapticsMode.off),
         ],
