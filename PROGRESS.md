@@ -42,6 +42,22 @@ its backend contract arrived.
 
 ## Log
 
+### Equity list: all shares + last row clear of the nav bar — 2026-11-23
+- **Fixed:** the Equity tab asked the server once and showed only the first 100
+  shares. It now loads page by page (`pagedInstrumentsProvider`, built on the
+  same `PagedListNotifier` as Orders/Trades) and fetches the next page as you
+  near the bottom; a new search starts again from page 1. A switched-off
+  segment still shows the calm "not available" note with no Retry.
+- **Fixed:** the last row hid behind the floating nav bar and could not be
+  tapped. Every Market list (Equity, Futures, Options, Commodity, IPO,
+  Watchlist) now ends with `floatingNavClearance` (110 px) of bottom padding,
+  defined next to `BottomNavBar`.
+- **Admin note:** order expiry (e.g. when a pending limit order lapses) is set
+  from the admin panel, so the app just shows whatever status the server sends.
+- **Learning note (reuse):** instead of writing a second paging loop, the
+  equity list reuses `PagedListNotifier` + `PagedListView`; only the row
+  builder and padding are new.
+
 ### Phase 1 leftover (paper trading), chart upgrades — 2026-11-23
 - **What:** four additions to the chart, all still on the detail page.
   1. **Zoom:** pinch with two fingers, mouse wheel, or the zoom +/- buttons;

@@ -28,6 +28,13 @@ class PagedListView<T> extends StatelessWidget {
   /// Optional widget shown above the rows (for example a filter summary).
   final Widget? header;
 
+  /// Space around the rows. Lists under the floating nav bar pass a large
+  /// bottom value (`floatingNavClearance`) so the last row can be tapped.
+  final EdgeInsets padding;
+
+  /// Space put between two rows (0 keeps the rows' own margins).
+  final double rowGap;
+
   /// Constructs a [PagedListView].
   const PagedListView({
     super.key,
@@ -37,6 +44,8 @@ class PagedListView<T> extends StatelessWidget {
     required this.itemBuilder,
     required this.empty,
     this.header,
+    this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 24),
+    this.rowGap = 0,
   });
 
   @override
@@ -89,7 +98,7 @@ class PagedListView<T> extends StatelessWidget {
         },
         child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: padding,
           itemCount: state.items.length + extra + (showFooter ? 1 : 0),
           itemBuilder: (context, index) {
             if (header != null && index == 0) return header!;
@@ -102,7 +111,10 @@ class PagedListView<T> extends StatelessWidget {
                 onRetry: state.hasMore ? onLoadMore : () => onRefresh(),
               );
             }
-            return itemBuilder(context, state.items[itemIndex]);
+            final row = itemBuilder(context, state.items[itemIndex]);
+            if (rowGap == 0) return row;
+            return Padding(
+                padding: EdgeInsets.only(bottom: rowGap), child: row);
           },
         ),
       ),

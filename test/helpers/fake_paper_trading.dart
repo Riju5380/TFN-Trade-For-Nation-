@@ -50,6 +50,12 @@ class FakeInstrumentsRepository implements InstrumentsRepository {
   /// Set to make [fetchInstruments] throw.
   Object? error;
 
+  /// Rows per page; `null` returns everything on page 1.
+  int? pageSize;
+
+  /// Every page number requested (only recorded when [pageSize] is set).
+  final List<int> pagesAsked = [];
+
   /// Every `q` value requested, in order.
   final List<String?> queries = [];
 
@@ -78,7 +84,19 @@ class FakeInstrumentsRepository implements InstrumentsRepository {
             i.symbol.toLowerCase().contains(q) ||
             i.name.toLowerCase().contains(q))
         .toList();
-    return PagedResult(items: matches, currentPage: 1, lastPage: 1);
+    // Page the matches like the server does (pageSize null = everything).
+    final size = pageSize;
+    if (size == null) {
+      return PagedResult(items: matches, currentPage: 1, lastPage: 1);
+    }
+    pagesAsked.add(page);
+    final last = matches.isEmpty ? 1 : (matches.length / size).ceil();
+    final from = (page - 1) * size;
+    return PagedResult(
+      items: matches.skip(from).take(size).toList(),
+      currentPage: page,
+      lastPage: last,
+    );
   }
 }
 

@@ -5,6 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/haptics/haptics_provider.dart';
 import '../../../core/theme/app_theme.dart';
 
+/// Bottom padding a scrolling list needs so its last row can scroll clear of
+/// the floating [BottomNavBar] (64 bar + 10 margin + room for the phone's
+/// gesture area + a little air). Without it the last row stays hidden behind
+/// the bar and cannot be tapped.
+const double floatingNavClearance = 110;
+
 /// Floating bottom navigation bar hosting the 5 main tabs of TFN
 /// (Home, Community Chat, Market, Courses, News).
 ///

@@ -1,3 +1,4 @@
+import 'paged_instruments_provider.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/realtime/reverb_socket_service.dart';
@@ -59,6 +60,7 @@ final priceFeedProvider =
       wasDown = false;
       ref.read(priceStoreProvider.notifier).clear();
       ref.invalidate(liveInstrumentsProvider);
+      ref.invalidate(pagedInstrumentsProvider);
       ref.read(watchlistProvider.notifier).load(silent: true);
     }
   });

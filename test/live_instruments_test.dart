@@ -144,6 +144,36 @@ void main() {
       expect(find.text('₹2874.30'), findsOneWidget);
     });
 
+    testWidgets(
+        'scrolling to the end loads the next page, and the last share '
+        'can be scrolled clear of the floating nav bar',
+        (WidgetTester tester) async {
+      // 30 shares, 10 per page: the first request must not be the only one.
+      final fake = FakeInstrumentsRepository(
+        instruments: [
+          for (var i = 1; i <= 30; i++)
+            testEquity(i, 'SH${i.toString().padLeft(2, '0')}'),
+        ],
+      )..pageSize = 10;
+      await openEquity(tester, instruments: fake);
+      expect(fake.pagesAsked, [1]);
+      expect(find.text('SH30'), findsNothing);
+
+      final list = find.byType(Scrollable).last;
+      // Keep scrolling down until the last page has been requested.
+      for (var i = 0; i < 12; i++) {
+        await tester.drag(list, const Offset(0, -600));
+        await tester.pumpAndSettle();
+      }
+      expect(fake.pagesAsked, containsAll([1, 2, 3]));
+
+      // The last share is on screen and ABOVE the floating bar.
+      final last = find.text('SH30');
+      expect(last, findsOneWidget);
+      final navTop = tester.getTopLeft(find.byType(BottomNavBar)).dy;
+      expect(tester.getBottomLeft(last).dy, lessThan(navTop));
+    });
+
     testWidgets('a share with no live price shows a dash',
         (WidgetTester tester) async {
       await openEquity(
