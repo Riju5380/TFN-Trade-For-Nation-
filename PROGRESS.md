@@ -71,7 +71,29 @@ its backend contract arrived.
 - **Tests:** `watchlist_test.dart` (14 tests) plus an updated
   `market_ui_test.dart`; all 249 pass.
 
-### Phase 2 (paper trading), realtime `order.updated` listener — 2026-11-23 — BUILT, BLOCKED LIVE
+### Phase 2 (paper trading), realtime — 2026-11-23 — WORKING LIVE (update after the correct key)
+- **Resolved:** the backend developer gave the current public Reverb key,
+  `3d0ea153c3cd2c5091bf` (the documented `6rlxnap…` is no longer valid). It is
+  now the default in `reverb_config.dart`. Verified with a standalone probe
+  (connect → private-channel auth → subscribe → the server pushes
+  `order.updated` when an order is placed) and then **in the app on the
+  emulator**: an order placed from outside appeared in the open Orders list by
+  itself, and a limit sell that filled in the background showed the message
+  "Limit order filled: sold 1 ADANIENT at ₹2,700.00." over the screen.
+- **Bug found by the probe (fixed):** the event name on the wire is plain
+  `order.updated`. The docs write `.order.updated` (leading dot) only for
+  Laravel Echo; a Pusher-protocol client must use the plain name or it matches
+  nothing. `orderUpdatedEvent` is now `'order.updated'`.
+- **Same suspect elsewhere (NOT changed, untested live):** Live Calls
+  (`.live.call.posted`) and Community Chat (`.chat.message.sent`,
+  `.chat.message.hidden`, `.chat.message.unhidden`) still bind dotted names.
+  BACKEND_API_STATUS §11.3 says "plain name in pusher client", so they probably
+  need the dot removed too. They keep working through their polling fallback in
+  the meantime. Verify with an admin-posted call / a chat message, then fix.
+
+(The text below is the earlier entry for the same feature, written while the key was still rejected.)
+
+### Phase 2 (paper trading), realtime `order.updated` listener — 2026-11-23 — BUILT, BLOCKED LIVE (superseded above)
 - **What:** the app now listens on `private-paper-trading.user.{id}` for
   `.order.updated` while the Market tab is up with an active wallet
   (`paper_trading_realtime_provider.dart`, started by the Market gate). On each

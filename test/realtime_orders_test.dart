@@ -144,7 +144,7 @@ void main() {
     /// Pushes [payload] as the server would, then lets the 400 ms merge delay
     /// and the reload finish.
     Future<void> push(WidgetTester tester, Map<String, dynamic> payload) async {
-      socket.emit('paper-trading.user.1', '.order.updated', payload);
+      socket.emit('paper-trading.user.1', orderUpdatedEvent, payload);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
@@ -153,8 +153,8 @@ void main() {
     testWidgets('subscribes to the user\'s order channel on the Market tab',
         (WidgetTester tester) async {
       await openMarket(tester);
-      expect(socket.subscriptions,
-          contains('paper-trading.user.1|.order.updated'));
+      expect(
+          socket.subscriptions, contains('paper-trading.user.1|order.updated'));
     });
 
     testWidgets('a filled limit order updates the header and shows a message',
@@ -269,7 +269,7 @@ void main() {
     testWidgets('a malformed event is ignored without crashing',
         (WidgetTester tester) async {
       await openMarket(tester);
-      socket.emit('paper-trading.user.1', '.order.updated', {'order': 'oops'});
+      socket.emit('paper-trading.user.1', orderUpdatedEvent, {'order': 'oops'});
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
 

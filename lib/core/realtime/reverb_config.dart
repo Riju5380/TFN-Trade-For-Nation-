@@ -18,7 +18,7 @@ class ReverbConfig {
   /// which is server-side-only and has no role in the app's connection.
   static const String key = String.fromEnvironment(
     'REVERB_APP_KEY',
-    defaultValue: '6rlxnap1ecklik2hsxig',
+    defaultValue: '3d0ea153c3cd2c5091bf',
   );
 
   /// The Reverb server's host (no scheme/port).

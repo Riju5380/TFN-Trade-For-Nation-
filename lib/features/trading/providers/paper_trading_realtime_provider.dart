@@ -11,13 +11,18 @@ import '../utils/money_format.dart';
 import '../utils/trade_format.dart';
 import 'paper_trading_refresh_provider.dart';
 
-/// The realtime channel and event for a user's order updates
-/// (docs/paper-trading/PHASE_2 §4). The leading dot in the event name is the
-/// same convention the Live Calls and Chat features use for custom events.
+/// The realtime channel for a user's order updates
+/// (docs/paper-trading/PHASE_2 §4).
 String orderUpdatesChannel(int userId) => 'paper-trading.user.$userId';
 
 /// The event name sent on [orderUpdatesChannel].
-const String orderUpdatedEvent = '.order.updated';
+///
+/// On the wire it is exactly `order.updated`. The docs write it with a leading
+/// dot (`.order.updated`) only for Laravel Echo (the web client); a
+/// Pusher-protocol client like ours must use the plain name, or it never
+/// matches and silently receives nothing. (Found by probing the live server:
+/// the pushed message's `event` field is `order.updated`.)
+const String orderUpdatedEvent = 'order.updated';
 
 /// Words for an order update the user did not just cause on screen, or `null`
 /// when no message is needed.
