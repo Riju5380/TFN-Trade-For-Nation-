@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/trading_colors.dart';
 import '../../../core/widgets/app_messenger.dart';
 import '../models/instrument_model.dart';
 import '../providers/price_store_provider.dart';
@@ -21,7 +22,7 @@ extension _SegmentLabel on MarketSegment {
   }
 }
 
-/// Reusable card row showing one [Instrument]'s symbol, name, segment badge,
+/// Reusable flat row showing one [Instrument]'s symbol, name, segment badge,
 /// price, and daily change — with a star toggle to add/remove it from the
 /// watchlist.
 ///
@@ -58,32 +59,36 @@ class InstrumentListItem extends ConsumerWidget {
     );
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final trading = TradingColors.of(context);
     // The star follows the server's watchlist, by instrument id. Watching only
     // this one yes/no keeps the row from rebuilding when other items change.
     final isWatchlisted = ref.watch(
       watchlistProvider.select((state) => state.contains(instrument.id)),
     );
     final isPositive = shown.isPositive;
-    final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
+    final changeColor = isPositive ? trading.gain : trading.loss;
     final changeSign = isPositive ? '+' : '';
+    const figures = [FontFeature.tabularFigures()];
 
+    // A flat row with a hairline under it (the way a broker's watchlist is
+    // drawn), not a bordered card: dozens of cards in a list are heavy.
     return Material(
-      color: theme.cardColor,
-      borderRadius: BorderRadius.circular(12),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(4, 10, 16, 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-                color: colorScheme.outlineVariant.withValues(alpha: 0.6)),
+            border: Border(
+              bottom: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+            ),
           ),
           child: Row(
             children: [
               // Only instruments that exist on the server can be starred; the
-              // mock futures/options/commodity rows have no id yet.
+              // mock options/commodity rows have no id yet.
               if (instrument.id == null)
                 const SizedBox(width: 12)
               else
@@ -92,9 +97,10 @@ class InstrumentListItem extends ConsumerWidget {
                     isWatchlisted
                         ? Icons.star_rounded
                         : Icons.star_border_rounded,
+                    size: 22,
                     color: isWatchlisted
-                        ? colorScheme.primary
-                        : colorScheme.onSurfaceVariant,
+                        ? colorScheme.secondary
+                        : colorScheme.outline,
                   ),
                   tooltip: isWatchlisted
                       ? 'Remove from watchlist'
@@ -115,38 +121,43 @@ class InstrumentListItem extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             instrument.symbol,
                             style: theme.textTheme.titleSmall?.copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures()
-                              ],
+                              fontFeatures: figures,
                               fontWeight: FontWeight.w700,
+                              letterSpacing: 0.2,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),
+                        // A quiet outlined tag: which market this is.
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                              horizontal: 5, vertical: 1),
                           decoration: BoxDecoration(
-                            color: colorScheme.primary.withValues(alpha: 0.12),
+                            border: Border.all(
+                              color: colorScheme.outlineVariant,
+                            ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             instrument.segment.label,
-                            style: theme.textTheme.labelSmall
-                                ?.copyWith(color: colorScheme.primary),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                              fontSize: 10,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       instrument.name,
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ],
@@ -164,18 +175,21 @@ class InstrumentListItem extends ConsumerWidget {
                             ? '—'
                             : '₹${shown.price.toStringAsFixed(2)}'),
                     style: theme.textTheme.titleSmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontFeatures: figures,
+                      fontWeight: FontWeight.w600,
                       color: statusLabel == null
                           ? colorScheme.onSurface
                           : colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   if (statusLabel == null && !shown.isStale)
                     Text(
                       '$changeSign${shown.changeAmount.toStringAsFixed(2)} ($changeSign${shown.changePercent.toStringAsFixed(2)}%)',
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: changeColor),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: changeColor,
+                        fontFeatures: figures,
+                      ),
                     ),
                 ],
               ),

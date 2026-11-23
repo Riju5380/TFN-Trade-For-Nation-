@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import '../models/order_rejection.dart';
 import '../models/paper_order_model.dart';
 import '../utils/money_format.dart';
@@ -25,7 +26,8 @@ class OrderTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isBuy = order.side == OrderSide.buy;
-    final sideColor = isBuy ? scheme.primary : scheme.error;
+    final trading = TradingColors.of(context);
+    final sideColor = isBuy ? trading.buy : trading.sell;
     final badge = systemSourceLabel(order.source);
     final price = order.isExecuted
         ? formatMoney(order.executedPrice)

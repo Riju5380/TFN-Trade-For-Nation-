@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 
 /// Formats a timestamp as "23 Nov, 11:46 AM" in the phone's local time (IST in
 /// practice — the server sends UTC and the device clock converts it, README
@@ -53,24 +54,25 @@ String orderStatusLabel(String status) {
   return status[0].toUpperCase() + status.substring(1);
 }
 
-/// The colour for an order status chip: green when filled, amber while
-/// waiting, red when refused, grey otherwise.
+/// The colour for an order status chip: soft green when filled, amber while
+/// waiting, soft red when refused, grey otherwise (the trading palette, see
+/// `TradingColors`).
 Color orderStatusColor(String status, ColorScheme scheme) {
   switch (status) {
     case 'executed':
-      return scheme.primary;
+      return TradingColors.forScheme(scheme).gain;
     case 'pending':
       return scheme.tertiary;
     case 'rejected':
-      return scheme.error;
+      return TradingColors.forScheme(scheme).loss;
     default:
       return scheme.onSurfaceVariant;
   }
 }
 
-/// Green for a gain, red for a loss, neutral for zero or an unknown value
-/// (`null`, shown as "—").
+/// Soft green for a gain, soft red for a loss, neutral for zero or an unknown
+/// value (`null`, shown as "—") — the trading palette, see `TradingColors`.
 Color pnlColor(double? value, ColorScheme scheme) {
-  if (value == null || value == 0) return scheme.onSurfaceVariant;
-  return value > 0 ? scheme.primary : scheme.error;
+  return TradingColors.forScheme(scheme)
+      .forChange(value, scheme.onSurfaceVariant);
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
@@ -187,7 +188,9 @@ class _LedgerTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     // `amount` is always positive; `type` gives the sign and the colour.
-    final color = row.isCredit ? scheme.primary : scheme.error;
+    final color = row.isCredit
+        ? TradingColors.forScheme(scheme).gain
+        : TradingColors.forScheme(scheme).loss;
     final signed = '${row.isCredit ? '+' : '-'}${formatMoney(row.amount)}';
 
     return Container(

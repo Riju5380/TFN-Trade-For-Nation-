@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../core/theme/trading_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/instrument_model.dart';
 import '../models/order_preview_model.dart';
@@ -182,9 +183,8 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sideColor = side == OrderSide.buy
-        ? theme.colorScheme.primary
-        : theme.colorScheme.error;
+    final trading = TradingColors.of(context);
+    final sideColor = side == OrderSide.buy ? trading.buy : trading.sell;
     return Column(
       children: [
         Center(
@@ -237,7 +237,7 @@ class _SideToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final trading = TradingColors.of(context);
     final isBuy = side == OrderSide.buy;
     Color? paint(Set<WidgetState> states, Color buy, Color sell) =>
         states.contains(WidgetState.selected) ? (isBuy ? buy : sell) : null;
@@ -254,9 +254,9 @@ class _SideToggle extends StatelessWidget {
       onSelectionChanged: (selection) => onChanged(selection.first),
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => paint(s, scheme.primary, scheme.error)),
+            (s) => paint(s, trading.buy, trading.sell)),
         foregroundColor: WidgetStateProperty.resolveWith(
-            (s) => paint(s, scheme.onPrimary, scheme.onError)),
+            (s) => paint(s, trading.onBuy, trading.onSell)),
       ),
     );
   }
@@ -497,14 +497,16 @@ class _ConfirmButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final trading = TradingColors.of(context);
     final isBuy = side == OrderSide.buy;
     return ElevatedButton(
       onPressed: enabled ? onPressed : null,
       style: ElevatedButton.styleFrom(
         padding: const EdgeInsets.symmetric(vertical: 16),
-        backgroundColor: isBuy ? scheme.primary : scheme.error,
-        foregroundColor: isBuy ? scheme.onPrimary : scheme.onError,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: isBuy ? trading.buy : trading.sell,
+        foregroundColor: isBuy ? trading.onBuy : trading.onSell,
       ),
       child: isSubmitting
           ? const SizedBox(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../../../core/widgets/tfn_empty_state.dart';
@@ -115,6 +116,7 @@ class _TradeTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isBuy = trade.side != 'sell';
+    final trading = TradingColors.of(context);
     final badge = systemSourceLabel(trade.source);
     const figures = [FontFeature.tabularFigures()];
 
@@ -138,7 +140,7 @@ class _TradeTile extends StatelessWidget {
                   '${isBuy ? 'BUY' : 'SELL'} ${trade.symbol ?? ''}',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: isBuy ? scheme.primary : scheme.error,
+                    color: isBuy ? trading.buy : trading.sell,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),

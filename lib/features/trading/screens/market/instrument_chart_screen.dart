@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/trading_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/instrument_model.dart';
@@ -74,9 +75,8 @@ class _InstrumentChartScreenState extends ConsumerState<InstrumentChartScreen> {
       ref.watch(livePriceProvider(instrument.id)),
     );
     final theme = Theme.of(context);
-    final changeColor = current.isPositive
-        ? theme.colorScheme.primary
-        : theme.colorScheme.error;
+    final trading = TradingColors.of(context);
+    final changeColor = current.isPositive ? trading.gain : trading.loss;
     final sign = current.isPositive ? '+' : '';
 
     return Scaffold(

@@ -139,18 +139,32 @@ class _MarketBodyState extends ConsumerState<_MarketBody>
         _buildInternalHeader(context, searchQuery),
         if (segments?.pricesPaused ?? false) const _PricesPausedBanner(),
         SizedBox(
-          height: 36.0,
+          height: 44.0,
           child: Material(
             color: Colors.transparent,
+            // Pill tabs: the chosen market sits in a soft tinted capsule, the
+            // others are plain text. No underline, no divider line.
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+              dividerColor: Colors.transparent,
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.symmetric(vertical: 5),
+              indicator: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              labelColor: Theme.of(context).colorScheme.onPrimaryContainer,
+              unselectedLabelColor:
+                  Theme.of(context).colorScheme.onSurfaceVariant,
               labelStyle: Theme.of(context)
                   .textTheme
-                  .bodySmall
+                  .bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
-              unselectedLabelStyle: Theme.of(context).textTheme.bodySmall,
-              indicatorWeight: 2.0,
+              unselectedLabelStyle: Theme.of(context).textTheme.bodyMedium,
               tabs: [
                 for (final tab in widget.tabs)
                   Tab(
@@ -234,14 +248,16 @@ class _MarketBodyState extends ConsumerState<_MarketBody>
                 },
               )
             : null,
+        filled: true,
+        fillColor: theme.colorScheme.surfaceContainerLowest,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+            const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
         ),
       ),
@@ -258,8 +274,10 @@ class _MarketBodyState extends ConsumerState<_MarketBody>
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Material(
-      color: colorScheme.surfaceContainerHigh,
-      shape: const CircleBorder(),
+      color: colorScheme.surfaceContainerLowest,
+      shape: CircleBorder(
+        side: BorderSide(color: colorScheme.outlineVariant),
+      ),
       child: IconButton(
         icon: Icon(icon, size: 20),
         tooltip: tooltip,
@@ -295,7 +313,7 @@ class _MarketTabLabel extends StatelessWidget {
           Text(
             'Closed',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+              color: theme.colorScheme.outline,
               fontSize: 10,
             ),
           ),

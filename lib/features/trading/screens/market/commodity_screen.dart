@@ -33,9 +33,9 @@ class CommodityScreen extends ConsumerWidget {
     }
 
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, floatingNavClearance),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, floatingNavClearance),
       itemCount: commodities.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      separatorBuilder: (context, index) => const SizedBox.shrink(),
       itemBuilder: (context, index) {
         final instrument = commodities[index];
         return InstrumentListItem(

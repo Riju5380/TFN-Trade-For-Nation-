@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/theme/trading_colors.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
 import '../../providers/price_feed_provider.dart';
@@ -115,7 +116,9 @@ class InstrumentDetailScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isPositive = current.isPositive;
-    final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
+    // Soft sage / clay instead of the brand green and red (see TradingColors).
+    final trading = TradingColors.of(context);
+    final changeColor = isPositive ? trading.gain : trading.loss;
     final changeSign = isPositive ? '+' : '';
 
     return Scaffold(
@@ -129,17 +132,32 @@ class InstrumentDetailScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Symbol & Name Header
-                    Text(
-                      instrument.symbol,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()]),
+                    // Symbol, name and a quiet market tag.
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            instrument.symbol,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures()
+                              ],
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _MarketTag(segment: instrument.segment),
+                      ],
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       instrument.name,
-                      style: theme.textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
 
                     // Price & Daily Change Row
                     Row(
@@ -152,23 +170,32 @@ class InstrumentDetailScreen extends ConsumerWidget {
                           current.isStale ? '—' : _price(current.price),
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: changeColor,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(width: 12),
+                        // The move: an arrow AND a sign, so it reads without
+                        // relying on colour alone.
                         if (!current.isStale)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: changeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '$changeSign${current.changeAmount.toStringAsFixed(2)} ($changeSign${current.changePercent.toStringAsFixed(2)}%)',
-                              style: theme.textTheme.labelMedium
-                                  ?.copyWith(color: changeColor),
-                            ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isPositive
+                                    ? Icons.arrow_drop_up_rounded
+                                    : Icons.arrow_drop_down_rounded,
+                                color: changeColor,
+                              ),
+                              Text(
+                                '$changeSign${current.changeAmount.toStringAsFixed(2)} ($changeSign${current.changePercent.toStringAsFixed(2)}%)',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  color: changeColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures()
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
@@ -191,10 +218,10 @@ class InstrumentDetailScreen extends ConsumerWidget {
 
                     // Session High / Low / Prev Close metrics
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
                       decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
+                        color: colorScheme.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: colorScheme.outlineVariant),
                       ),
                       child: Row(
@@ -263,10 +290,7 @@ class InstrumentDetailScreen extends ConsumerWidget {
                           onPressed: buyEnabled
                               ? () => _openOrderSheet(context, true)
                               : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            foregroundColor: colorScheme.onPrimary,
-                          ),
+                          style: _tradeButtonStyle(trading.buy, trading.onBuy),
                           child: const Text('BUY'),
                         ),
                       ),
@@ -276,10 +300,8 @@ class InstrumentDetailScreen extends ConsumerWidget {
                           onPressed: tradingEnabled
                               ? () => _openOrderSheet(context, false)
                               : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.error,
-                            foregroundColor: colorScheme.onError,
-                          ),
+                          style:
+                              _tradeButtonStyle(trading.sell, trading.onSell),
                           child: const Text('SELL'),
                         ),
                       ),
@@ -354,6 +376,57 @@ class _ContractInfo extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The look of the BUY and SELL buttons: a soft filled button with rounded
+/// corners and no shadow, in the muted trading colours ([TradingColors]). When
+/// the button is disabled (`onPressed` null) Flutter greys it as usual.
+ButtonStyle _tradeButtonStyle(Color background, Color foreground) {
+  return ElevatedButton.styleFrom(
+    backgroundColor: background,
+    foregroundColor: foreground,
+    elevation: 0,
+    minimumSize: const Size.fromHeight(52),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    textStyle: const TextStyle(
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+      fontSize: 15,
+    ),
+  );
+}
+
+/// A small outlined tag naming the market of an instrument (Equity, Futures…).
+class _MarketTag extends StatelessWidget {
+  final MarketSegment segment;
+
+  const _MarketTag({required this.segment});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = switch (segment) {
+      MarketSegment.equity => 'EQUITY',
+      MarketSegment.futures => 'FUTURES',
+      MarketSegment.options => 'OPTIONS',
+      MarketSegment.commodity => 'COMMODITY',
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        border: Border.all(color: scheme.outlineVariant),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontSize: 10,
+              letterSpacing: 0.6,
+            ),
       ),
     );
   }

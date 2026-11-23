@@ -60,7 +60,7 @@ class WatchlistScreen extends ConsumerWidget {
       onRefresh: notifier.load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, floatingNavClearance),
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, floatingNavClearance),
         children: [
           if (state.error != null)
             Padding(
@@ -83,14 +83,10 @@ class WatchlistScreen extends ConsumerWidget {
             )
           else
             for (final instrument in filtered)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InstrumentListItem(
-                  instrument: instrument,
-                  statusLabel: _statusFor(instrument, ref),
-                  onTap: () =>
-                      context.push('/market/detail', extra: instrument),
-                ),
+              InstrumentListItem(
+                instrument: instrument,
+                statusLabel: _statusFor(instrument, ref),
+                onTap: () => context.push('/market/detail', extra: instrument),
               ),
         ],
       ),

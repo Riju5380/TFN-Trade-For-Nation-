@@ -73,9 +73,9 @@ class FuturesScreen extends ConsumerWidget {
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, floatingNavClearance),
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, floatingNavClearance),
             itemCount: shown.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 8),
+            separatorBuilder: (context, index) => const SizedBox.shrink(),
             itemBuilder: (context, index) => _UnderlyingTile(
               underlying: shown[index],
               onTap: () => context.push('/market/futures/${shown[index].id}'),
@@ -137,14 +137,17 @@ class _UnderlyingTile extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: scheme.primaryContainer.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   underlying.isIndex ? 'INDEX' : 'STOCK',
-                  style: theme.textTheme.labelSmall,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 10,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),

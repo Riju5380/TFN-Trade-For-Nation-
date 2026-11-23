@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import '../models/paper_position_model.dart';
 import '../utils/money_format.dart';
 import '../utils/trade_format.dart';
@@ -48,7 +49,8 @@ class PositionTile extends StatelessWidget {
     final pnl = position.unrealizedPnl;
     final change = position.dayChangePercent;
     final tag = position.isShort ? 'SHORT' : 'LONG';
-    final tagColor = position.isShort ? scheme.error : scheme.primary;
+    final trading = TradingColors.of(context);
+    final tagColor = position.isShort ? trading.sell : trading.buy;
     const figures = [FontFeature.tabularFigures()];
 
     return Container(

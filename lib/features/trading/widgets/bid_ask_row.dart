@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/chart_provider.dart';
 import '../utils/money_format.dart';
@@ -26,6 +27,7 @@ class BidAskRow extends ConsumerWidget {
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final trading = TradingColors.of(context);
 
     Widget cell(String label, String value, Color color) {
       return Expanded(
@@ -53,8 +55,8 @@ class BidAskRow extends ConsumerWidget {
       padding: const EdgeInsets.only(top: 12),
       child: Row(
         children: [
-          cell('Bid', formatMoney(detail.bid), scheme.primary),
-          cell('Ask', formatMoney(detail.ask), scheme.error),
+          cell('Bid', formatMoney(detail.bid), trading.gain),
+          cell('Ask', formatMoney(detail.ask), trading.loss),
           cell('Spread', formatMoney(detail.spread), scheme.onSurface),
         ],
       ),

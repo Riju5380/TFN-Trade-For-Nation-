@@ -47,8 +47,8 @@ class EquityScreen extends ConsumerWidget {
       onLoadMore: notifier.loadMore,
       // Big bottom padding: the last share must scroll clear of the floating
       // nav bar, or it cannot be tapped.
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, floatingNavClearance),
-      rowGap: 8,
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, floatingNavClearance),
+      rowGap: 0,
       empty: Center(
         child: Padding(
           padding: const EdgeInsets.all(24.0),

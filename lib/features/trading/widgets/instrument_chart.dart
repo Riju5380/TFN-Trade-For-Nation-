@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/widgets/app_inline_message.dart';
@@ -540,8 +541,8 @@ class _InstrumentChartState extends ConsumerState<InstrumentChart> {
                     : const [],
                 overlays: overlays,
                 panels: panels,
-                upColor: scheme.primary,
-                downColor: scheme.error,
+                upColor: TradingColors.forScheme(scheme).gain,
+                downColor: TradingColors.forScheme(scheme).loss,
                 gridColor: scheme.outlineVariant.withValues(alpha: 0.5),
                 textColor: scheme.onSurfaceVariant,
               ),
@@ -588,8 +589,8 @@ class _InstrumentChartState extends ConsumerState<InstrumentChart> {
 
   /// The seven Day's Targets lines: resistances red, supports green, pivot amber.
   List<ChartLevel> _levelsFor(DayTargets t, ColorScheme scheme) {
-    final up = scheme.primary.withValues(alpha: 0.7);
-    final down = scheme.error.withValues(alpha: 0.7);
+    final up = TradingColors.forScheme(scheme).gain.withValues(alpha: 0.7);
+    final down = TradingColors.forScheme(scheme).loss.withValues(alpha: 0.7);
     return [
       ChartLevel(label: 'R3', value: t.r3, color: down),
       ChartLevel(label: 'R2', value: t.r2, color: down),
@@ -701,7 +702,8 @@ class _InstrumentChartState extends ConsumerState<InstrumentChart> {
     required bool compact,
   }) {
     final theme = Theme.of(context);
-    final color = c.isUp ? theme.colorScheme.primary : theme.colorScheme.error;
+    final trading = TradingColors.of(context);
+    final color = c.isUp ? trading.gain : trading.loss;
     String p(double v) => v.toStringAsFixed(2);
     final when = isIntraday(interval)
         ? formatDateTime(c.time)

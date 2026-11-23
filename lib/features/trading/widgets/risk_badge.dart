@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/trading_colors.dart';
 
 /// How the account's risk status (`ok`, `warning`, `critical` or unknown) looks:
 /// its label, icon and colour. One place so the position rows, the wallet
@@ -16,7 +17,7 @@ import 'package:flutter/material.dart';
       return (
         label: 'Risk OK',
         icon: Icons.check_circle_outline_rounded,
-        color: scheme.primary,
+        color: TradingColors.forScheme(scheme).gain,
       );
     case 'warning':
       // Amber is not in the colour scheme, so use the theme's tertiary tone.

@@ -42,6 +42,33 @@ its backend contract arrived.
 
 ## Log
 
+### Market tab redesign — calmer, broker-style look — 2026-11-23
+- **Softer Buy/Sell and gain/loss colours:** a new `TradingColors` palette
+  (`core/theme/trading_colors.dart`): sage green and clay red instead of the
+  brand green and error red, with a lighter text variant for dark mode. Used for
+  the BUY/SELL buttons (detail page and order ticket), price changes, P&L, bid
+  and ask, order/trade sides, the ledger and the chart candles. Meaning never
+  depends on colour alone (signs, arrows and words stay). A test checks the
+  button text keeps enough contrast.
+- **Account strip:** the balance is large plain type on a flat card with a
+  hairline border; the quarter's time left is a small outlined tag; margin used
+  appears only when some is held.
+- **Header and tabs:** flat search field and round icon buttons with hairlines;
+  market tabs are pill tabs (chosen tab in a soft tinted capsule, no underline).
+- **Lists:** share, futures-underlying and watchlist rows are flat and dense with
+  a hairline divider (no bordered cards); the market tag (EQ/FUT) is a quiet
+  outline; the star is gold-toned.
+- **Detail page:** symbol + market tag, big price in the text colour, the move
+  as an arrow plus a signed figure (no filled chip), a flat stats box, and
+  rounded, shadowless BUY/SELL buttons.
+- **Checked on the emulator:** Equity list, Futures contract page and the muted
+  chart/bid-ask colours. The enabled BUY/SELL fill could not be seen live (market
+  closed, so the buttons were greyed) — only the palette values and a contrast
+  test confirm them.
+- **Learning note (design tokens):** colours with a MEANING (gain, loss, buy,
+  sell) live in one small class rather than being picked from the theme in each
+  widget, so the whole app can be re-tinted by editing one file.
+
 ### Paper trading Phase 3 — Futures — 2026-11-23
 - **Built against** `PHASE_3_Futures.md`. Futures is switched ON on the server
   (the tab appeared on the emulator: BANKNIFTY, HDFCBANK, INFY, NIFTY, RELIANCE).

@@ -169,7 +169,7 @@ class _Contracts extends ConsumerWidget {
         onRetry: () => ref.invalidate(futuresContractsProvider),
       ),
       data: (items) => ListView(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 24),
         children: [
           for (final note in [closed, expiryNote])
             if (note != null)
@@ -187,12 +187,9 @@ class _Contracts extends ConsumerWidget {
               child: Center(child: Text('No contract for this expiry.')),
             ),
           for (final contract in items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: InstrumentListItem(
-                instrument: contract,
-                onTap: () => context.push('/market/detail', extra: contract),
-              ),
+            InstrumentListItem(
+              instrument: contract,
+              onTap: () => context.push('/market/detail', extra: contract),
             ),
         ],
       ),

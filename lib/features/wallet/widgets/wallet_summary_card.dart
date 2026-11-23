@@ -32,47 +32,68 @@ class WalletSummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
+    // A calm, flat account strip: the spendable money in large type, the
+    // quarter's remaining time as a small outlined tag, and — only when some is
+    // held — the margin in use underneath. No coloured fill: the balance is
+    // information, not an alert.
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
         decoration: BoxDecoration(
-          color: scheme.primaryContainer.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(14),
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: scheme.outlineVariant),
         ),
         child: Row(
           children: [
-            Icon(Icons.account_balance_wallet_outlined,
-                size: 20, color: scheme.primary),
-            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Available balance', style: theme.textTheme.labelSmall),
+                  Text(
+                    'Available balance',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Text(
                     formatRupees(wallet.availableBalance),
-                    style: theme.textTheme.titleMedium?.copyWith(
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                   // Money held as margin for futures and shorts (PHASE_3 §6.4).
                   if (wallet.marginUsed > 0)
-                    Text(
-                      'Margin used ${formatRupees(wallet.marginUsed)}',
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        'Margin used ${formatRupees(wallet.marginUsed)}',
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
                     ),
                 ],
               ),
             ),
             if (wallet.quarterEnd != null)
-              Text(
-                expiryLabel(wallet.daysLeft),
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: scheme.outlineVariant),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  expiryLabel(wallet.daysLeft),
+                  style: theme.textTheme.labelMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
               ),
             if (onTap != null)
               Icon(Icons.chevron_right_rounded,
