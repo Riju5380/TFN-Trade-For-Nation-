@@ -43,7 +43,7 @@ enum LiveCallStatus {
 /// One structured trading recommendation posted by an Admin.
 ///
 /// Returned in identical shape by both `GET /live-calls` (the REST backlog)
-/// and the `.live.call.posted` realtime event, so one model/parser serves
+/// and the `live.call.posted` realtime event, so one model/parser serves
 /// both delivery paths (`BACKEND_API_STATUS.md` §11.3).
 class LiveCall {
   /// Stable identifier — use as the list key/dedup key when merging the

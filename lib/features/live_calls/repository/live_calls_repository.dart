@@ -37,6 +37,16 @@ abstract class LiveCallsRepository {
   Stream<bool> get connectionStatus;
 }
 
+/// The realtime event sent when a Live Call is published, on the channel
+/// `private-live-calls.user.{userId}`.
+///
+/// It is bound under its PLAIN name. The docs write it with a leading dot
+/// (`.live.call.posted`), but that dot is only a Laravel Echo (JavaScript)
+/// convention — Echo strips it before binding. A plain Pusher-protocol client
+/// like ours binds the string exactly as given, so a dotted name matches
+/// nothing and the event is silently never received.
+const String liveCallPostedEvent = 'live.call.posted';
+
 /// Real [LiveCallsRepository] implementation, calling the backend via
 /// [ApiClient] for the backlog and [ReverbSocketService] for realtime.
 class ApiLiveCallsRepository implements LiveCallsRepository {
@@ -63,7 +73,7 @@ class ApiLiveCallsRepository implements LiveCallsRepository {
     return _socket
         .listenToPrivateChannel(
           channelName: 'live-calls.user.$userId',
-          eventName: '.live.call.posted',
+          eventName: liveCallPostedEvent,
           token: token,
         )
         .map(LiveCall.fromJson);

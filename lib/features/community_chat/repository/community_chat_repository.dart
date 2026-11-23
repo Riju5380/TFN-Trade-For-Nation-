@@ -141,6 +141,22 @@ abstract class CommunityChatRepository {
   Stream<bool> get connectionStatus;
 }
 
+/// The realtime events on the chat channel `private-community-chat.user.{userId}`:
+/// a message was posted, hidden by an admin, or un-hidden again.
+///
+/// They are bound under their PLAIN names. The docs write them with a leading
+/// dot (`.chat.message.sent`), but that dot is only a Laravel Echo
+/// (JavaScript) convention — Echo strips it before binding. A plain
+/// Pusher-protocol client like ours binds the string exactly as given, so a
+/// dotted name matches nothing and the event is silently never received.
+const String chatMessageSentEvent = 'chat.message.sent';
+
+/// An admin hid a message (payload: the message id).
+const String chatMessageHiddenEvent = 'chat.message.hidden';
+
+/// An admin reversed a hide (payload: the full message again).
+const String chatMessageUnhiddenEvent = 'chat.message.unhidden';
+
 /// Real [CommunityChatRepository] implementation, calling the backend via
 /// [ApiClient] for REST calls and [ReverbSocketService] for realtime.
 class ApiCommunityChatRepository implements CommunityChatRepository {
@@ -222,7 +238,7 @@ class ApiCommunityChatRepository implements CommunityChatRepository {
     final sentSubscription = _socket
         .listenToPrivateChannel(
           channelName: channelName,
-          eventName: '.chat.message.sent',
+          eventName: chatMessageSentEvent,
           token: token,
         )
         .listen((json) =>
@@ -230,14 +246,14 @@ class ApiCommunityChatRepository implements CommunityChatRepository {
     final hiddenSubscription = _socket
         .listenToPrivateChannel(
           channelName: channelName,
-          eventName: '.chat.message.hidden',
+          eventName: chatMessageHiddenEvent,
           token: token,
         )
         .listen((json) => controller.add(ChatMessageHidden(json['id'] as int)));
     final unhiddenSubscription = _socket
         .listenToPrivateChannel(
           channelName: channelName,
-          eventName: '.chat.message.unhidden',
+          eventName: chatMessageUnhiddenEvent,
           token: token,
         )
         .listen((json) =>

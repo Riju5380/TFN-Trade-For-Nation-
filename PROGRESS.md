@@ -42,6 +42,28 @@ its backend contract arrived.
 
 ## Log
 
+### Realtime event names: Live Calls and Community Chat — 2026-11-23 — FIXED, LIVE CHECK PENDING
+- **What:** removed the leading dot from the four event names these features
+  bound: `live.call.posted`, `chat.message.sent`, `chat.message.hidden`,
+  `chat.message.unhidden` (now named constants `liveCallPostedEvent`,
+  `chatMessageSentEvent`, …). The backend confirmed it sends every event under
+  its plain name; the dot is only a Laravel Echo (JavaScript) convention. A
+  Pusher-protocol client binds the string as given, so the dotted names matched
+  nothing — which is why both features only ever worked through their polling
+  fallback. The polling fallback is unchanged.
+- **Verified so far:** tests (`realtime_event_names_test.dart`) prove both
+  repositories subscribe under the plain names and turn a pushed payload into a
+  `LiveCall` / `ChatMessageSent` / `ChatMessageHidden` / `ChatMessageUnhidden`,
+  and that the old dotted name delivers nothing. A standalone probe confirmed
+  the test account can authenticate and subscribe to
+  `private-live-calls.user.3` and `private-community-chat.user.3` on production.
+- **Still to do (with the backend developer):** the real end-to-end check.
+  Open the Live Calls screen, they publish a call (Publish Now, audience All
+  Users) → it should appear within 1–2 s with no refresh; then open Chat, they
+  post as TFN, then hide and unhide it → appears / disappears / reappears live.
+  If one fails, note which event and roughly when.
+- **Tests:** 5 new; all 269 pass.
+
 ### Phase 2 "Done when" run on the live server — 2026-11-23
 - **What:** ran the PHASE_2 §8 checklist with real orders (app screens, plus
   the API for server-only checks) and wrote the Pass/Fail report with

@@ -60,7 +60,7 @@ class FakeLiveCallsRepository implements LiveCallsRepository {
   final _connectionController = StreamController<bool>.broadcast();
 
   /// Pushes [call] onto every active [listenForNewCalls] stream, simulating
-  /// a realtime `.live.call.posted` event.
+  /// a realtime `live.call.posted` event.
   void emitCall(LiveCall call) => _socketController.add(call);
 
   /// Simulates the realtime socket connecting/disconnecting, so a test can

@@ -105,7 +105,7 @@ sealed class ChatRealtimeEvent {
   const ChatRealtimeEvent();
 }
 
-/// A `.chat.message.sent` event — someone posted a new message. Prepend
+/// A `chat.message.sent` event — someone posted a new message. Prepend
 /// [message] to the feed (de-duping by id — the sender's own message also
 /// arrives here after already being added from the send response).
 class ChatMessageSent extends ChatRealtimeEvent {
@@ -116,7 +116,7 @@ class ChatMessageSent extends ChatRealtimeEvent {
   const ChatMessageSent(this.message);
 }
 
-/// A `.chat.message.hidden` event — an Admin hid a message. The payload is
+/// A `chat.message.hidden` event — an Admin hid a message. The payload is
 /// deliberately just the id (§4.3); remove it from the feed.
 class ChatMessageHidden extends ChatRealtimeEvent {
   /// The id of the message that was hidden.
@@ -126,7 +126,7 @@ class ChatMessageHidden extends ChatRealtimeEvent {
   const ChatMessageHidden(this.id);
 }
 
-/// A `.chat.message.unhidden` event — an Admin reversed a hide. The payload
+/// A `chat.message.unhidden` event — an Admin reversed a hide. The payload
 /// is the full message (§4.3, since the backend can't know whether the app
 /// removed it entirely or just greyed it out) — restore it into the feed.
 class ChatMessageUnhidden extends ChatRealtimeEvent {

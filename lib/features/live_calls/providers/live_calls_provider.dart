@@ -100,7 +100,7 @@ class LiveCallsNotifier extends StateNotifier<LiveCallsState> {
     }
   }
 
-  /// Listens for `.live.call.posted` events and prepends each one — a
+  /// Listens for `live.call.posted` events and prepends each one — a
   /// realtime call is always newly published, never something already in
   /// the backlog fetch above (§6.5). Also raises [LiveCallsState.hasUnseenCall]
   /// so the badge appears wherever Live Calls is reachable, even if the
