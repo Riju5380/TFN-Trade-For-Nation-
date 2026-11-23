@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tfn/core/realtime/reverb_socket_service.dart';
 import 'package:tfn/features/trading/models/segment_status_model.dart';
+import 'package:tfn/features/trading/repository/chart_repository.dart';
 import 'package:tfn/features/trading/repository/instruments_repository.dart';
 import 'package:tfn/features/trading/repository/paper_trading_repository.dart';
 import 'package:tfn/features/trading/repository/segments_repository.dart';
@@ -12,6 +13,7 @@ import 'package:tfn/features/trading/repository/watchlist_repository.dart';
 import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
 import 'package:tfn/features/wallet/repository/paper_wallet_repository.dart';
+import 'fake_chart.dart';
 import 'fake_paper_trading.dart';
 import 'fake_reverb.dart';
 import 'fake_watchlist.dart';
@@ -159,6 +161,7 @@ List<Override> paperWalletOverrides({
   PaperTradingRepository? trading,
   ReverbSocketService? socket,
   WatchlistRepository? watchlist,
+  ChartRepository? chart,
 }) {
   return [
     paperWalletRepositoryProvider
@@ -169,6 +172,7 @@ List<Override> paperWalletOverrides({
         .overrideWithValue(instruments ?? FakeInstrumentsRepository()),
     paperTradingRepositoryProvider
         .overrideWithValue(trading ?? FakePaperTradingRepository()),
+    chartRepositoryProvider.overrideWithValue(chart ?? FakeChartRepository()),
     watchlistRepositoryProvider
         .overrideWithValue(watchlist ?? FakeWatchlistRepository()),
     // The Market gate listens for order updates; never open a real socket.

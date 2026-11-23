@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
+import '../../providers/price_feed_provider.dart';
 import '../../providers/price_store_provider.dart';
 import '../../providers/segments_provider.dart';
 import '../../utils/order_block_reason.dart';
+import '../../widgets/day_targets_card.dart';
+import '../../widgets/instrument_chart.dart';
 import '../../widgets/order_sheet.dart';
 
 /// Detailed view screen for a selected instrument (Futures, Options, or
@@ -25,6 +28,35 @@ class InstrumentDetailScreen extends ConsumerWidget {
     super.key,
     required this.instrument,
   });
+
+  /// The box shown instead of a chart for an instrument that has no server
+  /// record yet (the mock futures, options and commodity rows).
+  Widget _chartPlaceholder(ThemeData theme, ColorScheme colorScheme) {
+    return Container(
+      height: 200,
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.show_chart_outlined,
+                size: 48, color: colorScheme.primary),
+            const SizedBox(height: 12),
+            Text('Chart', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 4),
+            Text(
+              '(available once this market goes live)',
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   /// "₹2718.20", or "—" for a value of 0 (a figure the server had not sent).
   static String _price(double value) =>
@@ -49,6 +81,13 @@ class InstrumentDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Make sure this share's market is streaming prices while the page is open.
+    // The Market tab already watches the same feed (Riverpod shares one
+    // subscription per segment), so this costs nothing there — but it keeps the
+    // price live if the page is ever opened from somewhere else.
+    if (instrument.id != null) {
+      ref.watch(priceFeedProvider(instrument.segment.name));
+    }
     // The live tick (if any) laid over the snapshot this page was opened with,
     // so the price, change, high and low move while the user watches. Only
     // THIS share's price is watched.
@@ -143,34 +182,15 @@ class InstrumentDetailScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 24),
 
-                    // Chart Placeholder Box (TradingView integration placeholder)
-                    Container(
-                      height: 260,
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: colorScheme.outlineVariant),
-                      ),
-                      child: Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.show_chart_outlined,
-                              size: 48,
-                              color: colorScheme.primary,
-                            ),
-                            const SizedBox(height: 12),
-                            Text('Chart', style: theme.textTheme.titleSmall),
-                            const SizedBox(height: 4),
-                            Text(
-                              '(TradingView integration — Phase 5)',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    // Instruments that exist on the server get the live chart
+                    // and the Day's Targets; the mock futures/options/commodity
+                    // rows (no server id yet) keep a placeholder.
+                    if (current.id != null) ...[
+                      InstrumentChart(instrument: current),
+                      const SizedBox(height: 16),
+                      DayTargetsCard(instrumentId: current.id!),
+                    ] else
+                      _chartPlaceholder(theme, colorScheme),
                   ],
                 ),
               ),

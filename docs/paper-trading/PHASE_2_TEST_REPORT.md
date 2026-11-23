@@ -133,3 +133,10 @@ Orders → Expired (or `GET /orders?status=expired`); the held ₹2,300 should b
 4. **Reason naming:** a 200,000-share order returns `exceeds_freeze_quantity` (`max_quantity` 100000); the doc
    table lists `exceeds_max_order_size` for the same configured limit. The app handles both identically.
 5. **Preview vs. fill price** differ by a few paise because the price moves between the two calls — expected.
+6. **Candles: a `to` date in the future silently drops today** (found while building the chart, 23 Nov, market
+   open). For ADANIENT, 5-minute candles:
+   `from=2026-11-20&to=2026-11-23` → 123 candles, last at 07:40 UTC (today's session so far);
+   `from=2026-11-20&to=2026-11-24` (or `-25`) → 75 candles, Friday only; `from=2026-11-23&to=…` → 0 candles.
+   The same happens for `15minute` and `day` (today's daily candle appears only with `to` = today). The docs
+   only say `to` must be after `from`. The app now ends the window today, so it works — but please document
+   the rule or make `to` in the future behave like `to` = today.

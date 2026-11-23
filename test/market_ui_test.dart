@@ -74,7 +74,8 @@ void main() {
       expect(find.text('Reliance Industries Futures — Dec Expiry'),
           findsOneWidget);
       expect(find.text('High'), findsOneWidget);
-      expect(find.text('(TradingView integration — Phase 5)'), findsOneWidget);
+      expect(
+          find.text('(available once this market goes live)'), findsOneWidget);
 
       // 6. Futures are mock data with no server record and the backend does
       // not accept futures orders yet, so Buy/Sell stay disabled with a note.

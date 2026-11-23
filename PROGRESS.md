@@ -42,6 +42,48 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 leftover (paper trading), chart and Day's Targets — 2026-11-23
+- **What:** the detail page's "Chart (TradingView — Phase 5)" placeholder is
+  replaced by a real candlestick chart plus a Day's Targets card, on live data.
+  Chart: candles + volume bars, price axis (right), time axis (bottom), the
+  interval chips the server allows (5m / 15m / 1D), a dashed last-price line
+  and tag, drag sideways to scroll back, **touch and hold** to inspect one
+  candle (open/high/low/close, volume, time), a divider with the date where an
+  intraday chart crosses into a new trading day, and the newest candle follows
+  the live price. The seven Day's Targets (R3…S3 and pivot) are drawn as dashed
+  guide lines (a "Levels" chip hides them; a label is skipped when it would sit
+  on the previous one) and listed in a card ("Based on 20 Nov"; "not available
+  yet" on a 404 `no_previous_day_data`). They are visual only — they never
+  place an order. Mock futures/options/commodity rows keep a small placeholder.
+- **No charting package:** drawn by a ~200-line `CustomPainter`
+  (`candle_chart_painter.dart`) instead of adding a dependency. This project
+  runs on a very new Flutter, where third-party chart packages are the most
+  likely thing to break, and a painter is short and readable. Revisit if we
+  later need pinch-zoom, drawing tools or indicators.
+- **Server quirk found:** candles requested with `to` in the future return
+  completed sessions only and silently drop today (and `from` = today returns
+  nothing). The window now ends TODAY. Reported in the backend findings of
+  `docs/paper-trading/PHASE_2_TEST_REPORT.md` (item 6).
+- **Also:** the detail page now watches its own segment's price feed (Riverpod
+  shares the Market tab's subscription), so a detail page opened from anywhere
+  stays live.
+- **Checked live on the emulator:** 5m with today's session after Friday's close
+  and the day divider, last-price tag following the live price, touch-and-hold
+  readout of today's 9:15 candle, 1D with three months of candles, and the
+  Day's Targets lines and card.
+- **Not done:** pinch-zoom; indicators; drawing tools; bid/ask; a full-screen
+  chart route (`/market/instrument/:id/chart` in the spec) — the chart lives on
+  the detail page.
+- **Learning note (CustomPainter):** a `CustomPainter` is a class with one
+  `paint(canvas, size)` method; you turn data into pixels yourself (a price →
+  a y coordinate, a candle index → an x coordinate). Keeping the DRAWING
+  (painter) separate from the INTERACTION (the widget: scrolling, touch) and
+  from the MATHS (pure functions in `chart_series.dart`) makes each easy to
+  test and read.
+- **Tests:** `chart_test.dart` (24 tests: chart maths, parsing, requests, and
+  the widget — intervals, readout, scroll, touch-and-hold, live tick, empty,
+  error+Retry, targets, Levels chip, placeholder); all 295 pass.
+
 ### Fix: a sent chat message appeared twice — 2026-11-23
 - **Symptom:** sending a message in Community Chat showed it twice.
 - **Cause:** a side effect of making chat realtime work (previous entry). The
