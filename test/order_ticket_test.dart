@@ -113,6 +113,19 @@ void main() {
     expect(find.text('—'), findsWidgets); // null figures show as a dash
   });
 
+  testWidgets('an invalid limit price explains the tick size',
+      (WidgetTester tester) async {
+    // The server's preview refusal carries only the reason, so the message is
+    // built from the share's own tick size (0.05 in the test share).
+    final trading = FakePaperTradingRepository(
+      preview: const OrderPreview(ok: false, reason: 'invalid_price'),
+    );
+    await pumpTicket(tester, trading);
+
+    expect(find.text('Limit price must be in steps of ₹0.05.'), findsOneWidget);
+    expect(confirmOnPressed(tester), isNull);
+  });
+
   testWidgets('typing a quantity previews after the debounce, once',
       (WidgetTester tester) async {
     final trading = FakePaperTradingRepository();

@@ -406,7 +406,13 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
             '${e.retryAfterSeconds ?? 60} seconds and try again.'
         : (rejection.reason.isEmpty && e.statusCode == 422
             ? (e.fieldErrors.values.firstOrNull?.firstOrNull ?? e.message)
-            : rejection.message);
+            : OrderRejection.messageForReason(
+                rejection.reason,
+                // A plain invalid_price has no details; fall back to the
+                // share's own tick size so the message is still useful.
+                {'tick_size': _instrument.tickSize, ...rejection.extras},
+                rejection.serverMessage,
+              ));
     state = forPreview
         ? state.copyWith(isPreviewLoading: false, previewError: message)
         : state.copyWith(isSubmitting: false, submitError: message);

@@ -135,7 +135,8 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    _PreviewPanel(state: state),
+                    _PreviewPanel(
+                        state: state, tickSize: widget.instrument.tickSize),
                     if (state.submitError != null) ...[
                       const SizedBox(height: 12),
                       _ErrorText(state.submitError!),
@@ -309,7 +310,11 @@ class _LimitPriceField extends StatelessWidget {
 class _PreviewPanel extends StatelessWidget {
   final OrderTicketState state;
 
-  const _PreviewPanel({required this.state});
+  /// The share's tick size, used to explain an invalid limit price (the
+  /// server's preview refusal carries no extra details).
+  final String? tickSize;
+
+  const _PreviewPanel({required this.state, this.tickSize});
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +353,8 @@ class _PreviewPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!preview.ok)
-            _ErrorText(OrderRejection.messageForReason(preview.reason)),
+            _ErrorText(OrderRejection.messageForReason(
+                preview.reason, {'tick_size': tickSize})),
           _row('Price', formatMoney(preview.priceUsed), theme),
           _row('Order value', formatMoney(preview.contractValue), theme),
           _row('Charges', formatMoney(preview.charges), theme),

@@ -61,10 +61,21 @@ its backend contract arrived.
   Intraday/Delivery choice, which the backend does not have) and
   `trading_enabled_provider.dart` (the global on/off switch is replaced by the
   per-share rule above).
-- **Checked live on the emulator:** Equity lists real NSE shares, the detail
-  screen enables Buy/Sell, and the ticket shows the server's preview
-  (price, value, charges, balance after). No order was placed yet.
-- **Not done:** placing a real order end to end; the Orders book, Portfolio
+- **Checked live on the emulator (with real orders, authorised by Srijit):**
+  Equity lists real NSE shares; the ticket shows the server's preview; a
+  market buy of 1 ADANIENT filled at ₹2,714.60 (preview said ₹2,714.30 — the
+  live price moved, the server's fill is what counts); a limit buy at ₹2,500
+  stayed pending with ₹2,500 held, and Cancel released it; a market sell
+  closed the position at ₹2,713.80 with P&L -₹0.80. The server's wallet,
+  positions, orders, trades and ledger all matched the app, and the balance
+  ended at exactly ₹10,00,000 - ₹0.80.
+- **Found:** the server enforces `tick_size` (ADANIENT = ₹10.00) on limit
+  prices, so ₹2718.20 is refused with a bare `invalid_price`. The ticket now
+  explains it ("Limit price must be in steps of ₹10.00"). The ₹10 tick itself
+  looks like wrong backend data (real tick is ₹0.10) — ask the backend
+  developer. Positions/wallet also now carry `liquidation_risk` and
+  `maintenance_status` (futures phase); the app ignores them for now.
+- **Not done:** the Orders book, Portfolio
   (positions/holdings/trades) and Ledger screens; the `order.updated`
   realtime listener; live price updates (no price channel yet, so prices are
   as of the last fetch); the real watchlist (the seeded fake one remains, and
