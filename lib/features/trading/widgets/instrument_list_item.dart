@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/widgets/app_messenger.dart';
 import '../models/instrument_model.dart';
 import '../providers/watchlist_provider.dart';
 
@@ -33,19 +34,28 @@ class InstrumentListItem extends ConsumerWidget {
   /// navigates to the instrument's detail screen.
   final VoidCallback onTap;
 
+  /// Text shown in place of the price and change, for example "Segment
+  /// closed" for a watchlist item whose market the admin has switched off.
+  /// `null` shows the normal price.
+  final String? statusLabel;
+
   /// Constructs an [InstrumentListItem] widget.
   const InstrumentListItem({
     super.key,
     required this.instrument,
     required this.onTap,
+    this.statusLabel,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isWatchlisted =
-        ref.watch(watchlistProvider).contains(instrument.symbol);
+    // The star follows the server's watchlist, by instrument id. Watching only
+    // this one yes/no keeps the row from rebuilding when other items change.
+    final isWatchlisted = ref.watch(
+      watchlistProvider.select((state) => state.contains(instrument.id)),
+    );
     final isPositive = instrument.isPositive;
     final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
     final changeSign = isPositive ? '+' : '';
@@ -65,23 +75,33 @@ class InstrumentListItem extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              IconButton(
-                icon: Icon(
-                  isWatchlisted
-                      ? Icons.star_rounded
-                      : Icons.star_border_rounded,
-                  color: isWatchlisted
-                      ? colorScheme.primary
-                      : colorScheme.onSurfaceVariant,
+              // Only instruments that exist on the server can be starred; the
+              // mock futures/options/commodity rows have no id yet.
+              if (instrument.id == null)
+                const SizedBox(width: 12)
+              else
+                IconButton(
+                  icon: Icon(
+                    isWatchlisted
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    color: isWatchlisted
+                        ? colorScheme.primary
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                  tooltip: isWatchlisted
+                      ? 'Remove from watchlist'
+                      : 'Add to watchlist',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    // The star flips at once; if the server refuses (list
+                    // full, offline) it flips back and we say why.
+                    final problem = await ref
+                        .read(watchlistProvider.notifier)
+                        .toggle(instrument);
+                    if (problem != null) showAppMessage(problem);
+                  },
                 ),
-                tooltip: isWatchlisted
-                    ? 'Remove from watchlist'
-                    : 'Add to watchlist',
-                visualDensity: VisualDensity.compact,
-                onPressed: () => ref
-                    .read(watchlistProvider.notifier)
-                    .toggle(instrument.symbol),
-              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,18 +149,22 @@ class InstrumentListItem extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  // A stale/missing live price shows "—", never a fake ₹0.00.
+                  // A status such as "Segment closed" replaces the price; a
+                  // stale/missing live price shows "—", never a fake ₹0.00.
                   Text(
-                    instrument.isStale
-                        ? '—'
-                        : '₹${instrument.price.toStringAsFixed(2)}',
+                    statusLabel ??
+                        (instrument.isStale
+                            ? '—'
+                            : '₹${instrument.price.toStringAsFixed(2)}'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: colorScheme.onSurface,
+                      color: statusLabel == null
+                          ? colorScheme.onSurface
+                          : colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  if (!instrument.isStale)
+                  if (statusLabel == null && !instrument.isStale)
                     Text(
                       '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
                       style: theme.textTheme.labelSmall

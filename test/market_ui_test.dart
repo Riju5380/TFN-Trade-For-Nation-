@@ -30,13 +30,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Open the Market screen from its bottom-nav tab — defaults to the
-      // Watchlist sub-tab, seeded with a few default symbols.
+      // 1. Open the Market screen from its bottom-nav tab — it defaults to the
+      // Watchlist sub-tab, which is empty until the user stars a share.
       await tester.tap(find.widgetWithText(TfnNavItem, 'Market'));
       await tester.pumpAndSettle();
-      expect(find.text('NIFTY24DECFUT'), findsOneWidget);
-      expect(find.text('GOLD24DECFUT'), findsOneWidget);
-      expect(find.text('NIFTY24DEC24000CE'), findsOneWidget);
+      expect(find.textContaining('Your watchlist is empty'), findsOneWidget);
 
       // 2. Switch to the Futures sub-tab.
       await tester.tap(find.text('Futures'));
@@ -54,21 +52,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('RELIANCE24DECFUT'), findsOneWidget);
 
-      // 4. Star an instrument to add it to the watchlist, then verify it
-      // shows up under the Watchlist sub-tab.
+      // 4. Futures are mock data with no server record yet, so they cannot be
+      // starred: the row has no star at all (starring real shares is covered
+      // by watchlist_test.dart).
       final relianceCard =
           find.widgetWithText(InstrumentListItem, 'RELIANCE24DECFUT');
-      final starIcon = find.descendant(
-        of: relianceCard,
-        matching: find.byIcon(Icons.star_border_rounded),
+      expect(
+        find.descendant(
+          of: relianceCard,
+          matching: find.byIcon(Icons.star_border_rounded),
+        ),
+        findsNothing,
       );
-      expect(starIcon, findsOneWidget);
-      await tester.tap(starIcon);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Watchlist'));
-      await tester.pumpAndSettle();
-      expect(find.text('RELIANCE24DECFUT'), findsOneWidget);
 
       await tester.tap(find.text('Futures'));
       await tester.pumpAndSettle();

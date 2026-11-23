@@ -42,6 +42,35 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 leftover (paper trading), the real watchlist — 2026-11-23
+- **What:** the Watchlist tab and the stars now use the server's watchlist
+  (`GET/POST/DELETE /paper-trading/watchlist`) instead of the in-memory list
+  that was seeded with made-up NIFTY/GOLD defaults. New: `WatchlistItem` model,
+  `WatchlistRepository`, and a rewritten `watchlistProvider` keyed by the
+  server's `instrument_id`. The Watchlist tab has loading / error+Retry /
+  empty states, pull-to-refresh, client-side search, and shows **"Segment
+  closed"** for an item whose market the admin switched off (it stays listed
+  with no price).
+- **Stars are optimistic:** the star flips at once and the request runs in the
+  background; if the server refuses (list full → the server's own message,
+  offline) it flips back and a message shows. A double tap on one star is
+  ignored while its request is in flight.
+- **Removed:** the fake seeded watchlist, `allInstrumentsProvider`,
+  `equityInstrumentsProvider` and `lib/mock_data/equities.dart` (dead code once
+  the Equity tab went live). The mock futures/options/commodity rows have no
+  server id, so they show **no star** until their backend phases ship.
+- **Checked live on the emulator:** the tab started empty (matching the server),
+  starring ADANIENT put it on the server (`instrument_id` 2646) and in the
+  Watchlist tab with its price, and unstarring from the Watchlist tab emptied
+  the server list again.
+- **Not done:** live price updates (rows show the price from the last fetch);
+  a star on the instrument detail screen; the price channels.
+- **Learning note (optimistic updates):** update the screen first, tell the
+  server second, and undo if it says no. The app feels instant, and the undo
+  path (plus a message) is what keeps it honest.
+- **Tests:** `watchlist_test.dart` (14 tests) plus an updated
+  `market_ui_test.dart`; all 249 pass.
+
 ### Phase 2 (paper trading), realtime `order.updated` listener — 2026-11-23 — BUILT, BLOCKED LIVE
 - **What:** the app now listens on `private-paper-trading.user.{id}` for
   `.order.updated` while the Market tab is up with an active wallet

@@ -8,11 +8,13 @@ import 'package:tfn/features/trading/models/segment_status_model.dart';
 import 'package:tfn/features/trading/repository/instruments_repository.dart';
 import 'package:tfn/features/trading/repository/paper_trading_repository.dart';
 import 'package:tfn/features/trading/repository/segments_repository.dart';
+import 'package:tfn/features/trading/repository/watchlist_repository.dart';
 import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
 import 'package:tfn/features/wallet/repository/paper_wallet_repository.dart';
 import 'fake_paper_trading.dart';
 import 'fake_reverb.dart';
+import 'fake_watchlist.dart';
 
 /// A wallet that is active for the next 60 days.
 PaperWallet activeTestWallet() => PaperWallet(
@@ -156,6 +158,7 @@ List<Override> paperWalletOverrides({
   InstrumentsRepository? instruments,
   PaperTradingRepository? trading,
   ReverbSocketService? socket,
+  WatchlistRepository? watchlist,
 }) {
   return [
     paperWalletRepositoryProvider
@@ -166,6 +169,8 @@ List<Override> paperWalletOverrides({
         .overrideWithValue(instruments ?? FakeInstrumentsRepository()),
     paperTradingRepositoryProvider
         .overrideWithValue(trading ?? FakePaperTradingRepository()),
+    watchlistRepositoryProvider
+        .overrideWithValue(watchlist ?? FakeWatchlistRepository()),
     // The Market gate listens for order updates; never open a real socket.
     reverbSocketServiceProvider
         .overrideWithValue(socket ?? FakeReverbSocketService()),
