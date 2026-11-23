@@ -147,6 +147,48 @@ void main() {
     });
 
     test(
+        'a sent message is shown once when the realtime push arrives BEFORE '
+        'the send response', () async {
+      // The live server publishes the event while handling the request, so
+      // the push usually beats the HTTP response. This used to show every
+      // message the user sent twice.
+      final repository = FakeCommunityChatRepository()
+        ..echoBeforeResponse = true;
+      final container = await buildLoggedInContainer(repository);
+
+      final result = await container
+          .read(communityChatProvider.notifier)
+          .sendMessage('Hello everyone!');
+
+      expect(result, isTrue);
+      final copies = container
+          .read(communityChatProvider)
+          .messages
+          .where((m) => m.message == 'Hello everyone!');
+      expect(copies.length, 1);
+    });
+
+    test(
+        'a sent message is shown once when the realtime push arrives AFTER '
+        'the send response', () async {
+      final repository = FakeCommunityChatRepository();
+      final container = await buildLoggedInContainer(repository);
+
+      await container
+          .read(communityChatProvider.notifier)
+          .sendMessage('Hello everyone!');
+      final sent = container.read(communityChatProvider).messages.first;
+      repository.emitEvent(ChatMessageSent(sent));
+      await Future<void>.delayed(Duration.zero);
+
+      final copies = container
+          .read(communityChatProvider)
+          .messages
+          .where((m) => m.message == 'Hello everyone!');
+      expect(copies.length, 1);
+    });
+
+    test(
         'sendMessage restricted (muted/banned) sets isRestricted and '
         'returns false', () async {
       final repository = FakeCommunityChatRepository()

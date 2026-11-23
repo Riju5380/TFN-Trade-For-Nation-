@@ -231,8 +231,8 @@ class CommunityChatNotifier extends StateNotifier<CommunityChatState> {
   }
 
   /// Listens for chat events and reacts per §11: prepend a sent message
-  /// (de-duped by id, since the sender's own message also echoes back here
-  /// after already being added by [sendMessage]'s response), remove a
+  /// (de-duped by id, since the sender's own message also echoes back here —
+  /// either before or after [sendMessage]'s response, which also de-dupes), remove a
   /// hidden message by id, restore an unhidden one at the correct sorted
   /// position. Also listens to [CommunityChatRepository.connectionStatus] to
   /// drive the polling fallback and to re-check eligibility on reconnect.
@@ -317,7 +317,13 @@ class CommunityChatNotifier extends StateNotifier<CommunityChatState> {
     state = state.copyWith(isSending: true, clearSendError: true);
     try {
       final sent = await _repository.sendMessage(text, token: token);
-      state = state.copyWith(messages: [sent, ...state.messages]);
+      // Add it only if the realtime event has not already: the server
+      // publishes the push while handling this very request, so it usually
+      // reaches the app BEFORE this response does. Adding unconditionally
+      // showed every message the user sent twice.
+      if (!state.messages.any((m) => m.id == sent.id)) {
+        state = state.copyWith(messages: [sent, ...state.messages]);
+      }
       return true;
     } on ChatAccessDeniedException catch (e) {
       state = state.copyWith(

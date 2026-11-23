@@ -42,6 +42,24 @@ its backend contract arrived.
 
 ## Log
 
+### Fix: a sent chat message appeared twice — 2026-11-23
+- **Symptom:** sending a message in Community Chat showed it twice.
+- **Cause:** a side effect of making chat realtime work (previous entry). The
+  server publishes `chat.message.sent` while it is still handling the send
+  request, so the push reaches the app BEFORE the HTTP response. The realtime
+  handler added the message (de-duped by id), then `sendMessage` added the same
+  message again unconditionally. The old code assumed the response always came
+  first — true only while realtime never worked.
+- **Fix:** `sendMessage` now adds the sent message only if a message with that
+  id is not already in the list (both orders are now safe).
+- **Tests:** two regression tests (push before the response, push after it);
+  the "before" one fails on the old code (2 copies, expected 1). The fake chat
+  repository gained `echoBeforeResponse` to reproduce the server's order. All
+  271 pass.
+- **Learning note:** when a second path (realtime) starts delivering something
+  an existing path (the HTTP response) also delivers, make BOTH idempotent —
+  de-duplicate by id wherever the data enters — instead of assuming an order.
+
 ### Realtime event names: Live Calls and Community Chat — 2026-11-23 — FIXED, LIVE CHECK PENDING
 - **What:** removed the leading dot from the four event names these features
   bound: `live.call.posted`, `chat.message.sent`, `chat.message.hidden`,

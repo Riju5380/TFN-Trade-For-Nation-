@@ -60,6 +60,10 @@ class FakeCommunityChatRepository implements CommunityChatRepository {
   /// Set to make [sendMessage] throw instead of succeeding.
   Exception? sendMessageError;
 
+  /// When true, [sendMessage] pushes the new message as a realtime event
+  /// BEFORE returning its response (what the live server does).
+  bool echoBeforeResponse = false;
+
   /// Set to make [reportMessage] throw instead of succeeding.
   Exception? reportMessageError;
 
@@ -114,6 +118,12 @@ class FakeCommunityChatRepository implements CommunityChatRepository {
       createdAt: DateTime(2026, 8, 18, 9, 30),
     );
     messages = [sent, ...messages];
+    if (echoBeforeResponse) {
+      // The real server publishes the realtime event while handling the
+      // request, so the push can reach the app BEFORE the HTTP response does.
+      _eventController.add(ChatMessageSent(sent));
+      await Future<void>.delayed(Duration.zero);
+    }
     return sent;
   }
 
