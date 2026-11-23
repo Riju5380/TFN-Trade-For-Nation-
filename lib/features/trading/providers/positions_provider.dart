@@ -8,9 +8,8 @@ import '../models/paper_position_model.dart';
 import '../models/wallet_balances_model.dart';
 import '../repository/paper_trading_repository.dart';
 import '../utils/client_order_id.dart';
-import 'orders_provider.dart';
+import 'paper_trading_refresh_provider.dart';
 import 'trade_action_result.dart';
-import 'trades_provider.dart';
 
 /// What the Positions tab draws.
 class PositionsState {
@@ -63,6 +62,10 @@ class PositionsNotifier extends StateNotifier<PositionsState> {
   /// Constructs the notifier and loads straight away.
   PositionsNotifier(this._ref) : super(const PositionsState()) {
     load();
+    // Reload quietly after a trade or a realtime order update.
+    _ref.listen<int>(paperTradingRefreshProvider, (_, __) {
+      if (mounted) load(silent: true);
+    });
   }
 
   /// Fetches `GET /positions`.
@@ -211,10 +214,9 @@ class PositionsNotifier extends StateNotifier<PositionsState> {
     // Cash is updated instantly above; the P&L and account value need the
     // full wallet, so re-read it quietly too.
     _ref.read(paperWalletProvider.notifier).load(silent: true);
-    load(silent: true);
-    _ref.invalidate(ordersProvider);
-    _ref.invalidate(tradesProvider);
-    _ref.invalidate(holdingsProvider);
+    // Tell every open list (positions, orders, trades, holdings, ledger) to
+    // reload in place.
+    requestPaperTradingRefresh(_ref);
   }
 }
 
@@ -231,6 +233,9 @@ final positionsProvider =
 /// by invalidating it.
 final holdingsProvider =
     FutureProvider.autoDispose<List<PaperPosition>>((ref) async {
+  // Watching the refresh tick re-runs this after a trade or a realtime
+  // update; a re-run keeps the old list on screen while loading.
+  ref.watch(paperTradingRefreshProvider);
   final token = ref.read(authProvider).token;
   if (token == null) return const [];
   try {

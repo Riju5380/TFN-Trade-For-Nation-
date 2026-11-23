@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
+import 'core/widgets/app_messenger.dart';
 
 /// Main application widget for TFN (Trade For Nation).
 ///
@@ -17,6 +18,9 @@ class TfnApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       title: 'TFN - Trade For Nation',
+      // Lets providers show a message over any screen (for example "your limit
+      // order was filled" arriving while the user is on another tab).
+      scaffoldMessengerKey: appMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

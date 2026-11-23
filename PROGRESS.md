@@ -42,6 +42,49 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 2 (paper trading), realtime `order.updated` listener — 2026-11-23 — BUILT, BLOCKED LIVE
+- **What:** the app now listens on `private-paper-trading.user.{id}` for
+  `.order.updated` while the Market tab is up with an active wallet
+  (`paper_trading_realtime_provider.dart`, started by the Market gate). On each
+  event it (1) updates the header money from the event's wallet block, (2)
+  shows a message for background outcomes — limit order filled / expired /
+  rejected, or a system trade (quarter end, auto square-off…) — through a new
+  app-wide `showAppMessage` (root messenger key in `app.dart`), and (3) asks
+  every open list to reload. A reconnect after a drop also reloads (missed
+  events are not replayed). Repeated deliveries are announced once, malformed
+  events are ignored.
+- **Refresh tick:** lists no longer get invalidated (that flashed a spinner).
+  `paperTradingRefreshProvider` is a counter; orders, trades, ledger,
+  positions and holdings listen to it and reload in place. The ticket,
+  square-off, cancel and the realtime handler all bump it.
+- **Resume:** returning to the app now reloads open lists as well as the
+  wallet, so fills that happened in the background show up without a socket.
+  Verified live (external buy placed while the app was backgrounded appeared
+  on return).
+- **BLOCKER (backend):** the production Reverb server answers
+  `{"code":4001,"message":"Application does not exist"}` for the documented
+  app key `6rlxnap1ecklik2hsxig` — and for any other key, so the documented key
+  is no longer the one production uses (rotated or never set; see the
+  18 Aug 2026 incident note in FLUTTER_APP_API_GUIDE.md). Until the backend
+  developer gives the current public `REVERB_APP_KEY`, no realtime feature can
+  connect — the realtime listener here, Live Calls and Community Chat (those
+  two fall back to polling). Confirmed with a standalone WebSocket probe, not
+  just the app. Once the key is known, pass it with
+  `--dart-define=REVERB_APP_KEY=<key>` (or change the default in
+  `reverb_config.dart`) and re-run the live check: place an order from outside
+  the app while Orders is open.
+- **Config change:** `reverb_config.dart` defaults now match PRODUCTION
+  (host `tradefornation.tech`, `wss`, port 443) like `ApiConfig.baseUrl` does.
+  They used to be `localhost:8080`, so a normal build could never connect.
+- **Tests:** `realtime_orders_test.dart` (11 tests, with a `FakeReverbSocketService`
+  that is now part of the shared test overrides so no test opens a real
+  socket); all 236 pass. The event → header/message/list path is covered
+  with the fake; the live socket path is what is still unproven.
+- **Learning note (refresh tick):** when many screens must reload because
+  "something changed", a shared counter they listen to is simpler and smoother
+  than invalidating each provider: the screens refresh in place and nothing
+  needs to know which screens are open.
+
 ### Phase 2 (paper trading), Orders, Portfolio, Trades and Wallet screens — 2026-11-23
 - **What:** the four list screens behind the Market header, all on the live
   API. (1) **Orders** (`/orders`): Pending · Executed · Cancelled · Rejected ·

@@ -4,6 +4,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/payments/razorpay_checkout_service.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../trading/models/wallet_balances_model.dart';
+import '../../trading/providers/paper_trading_refresh_provider.dart';
 import '../models/paper_wallet_model.dart';
 import '../models/subscription_order_model.dart';
 import '../repository/paper_wallet_repository.dart';
@@ -98,6 +99,9 @@ class PaperWalletNotifier extends StateNotifier<PaperWalletState>
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed) {
       load(silent: true);
+      // Orders may have filled while the app was in the background: any open
+      // list (orders, positions, trades, ledger) reloads in place too.
+      requestPaperTradingRefresh(_ref);
     }
   }
 

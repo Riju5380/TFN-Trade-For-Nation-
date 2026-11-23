@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../wallet/providers/paper_wallet_provider.dart';
+import 'paper_trading_refresh_provider.dart';
 import '../models/paged_result_model.dart';
 
 /// Everything a paginated list screen draws: the rows so far, where the paging
@@ -85,6 +86,11 @@ class PagedListNotifier<T> extends StateNotifier<PagedState<T>> {
   /// Constructs the notifier and starts loading page 1 straight away.
   PagedListNotifier(this._ref, this._fetch) : super(PagedState<T>()) {
     refresh();
+    // Reload in place (rows stay on screen) whenever the trading data may have
+    // changed — after a trade or a realtime order update.
+    _ref.listen<int>(paperTradingRefreshProvider, (_, __) {
+      if (mounted && state.hasLoaded) refresh();
+    });
   }
 
   /// Reloads page 1, replacing the rows. The old rows stay visible meanwhile.

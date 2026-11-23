@@ -234,19 +234,23 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     cancelCalls++;
     if (cancelError != null) throw cancelError!;
     final pending = pendingResult().order;
+    final cancelled = PaperOrder(
+      id: orderId,
+      instrumentId: pending.instrumentId,
+      symbol: pending.symbol,
+      segment: pending.segment,
+      side: pending.side,
+      orderType: pending.orderType,
+      quantity: pending.quantity,
+      status: 'cancelled',
+      source: 'user',
+      limitPrice: pending.limitPrice,
+    );
+    // Like the real server, the order is now cancelled in its list too, so a
+    // reload after the cancel does not bring the row back.
+    orders = [for (final o in orders) o.id == orderId ? cancelled : o];
     return OrderResult(
-      order: PaperOrder(
-        id: orderId,
-        instrumentId: pending.instrumentId,
-        symbol: pending.symbol,
-        segment: pending.segment,
-        side: pending.side,
-        orderType: pending.orderType,
-        quantity: pending.quantity,
-        status: 'cancelled',
-        source: 'user',
-        limitPrice: pending.limitPrice,
-      ),
+      order: cancelled,
       wallet: const WalletBalances(
         balance: 1000000,
         blockedBalance: 0,

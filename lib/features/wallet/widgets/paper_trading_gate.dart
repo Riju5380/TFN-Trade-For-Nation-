@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/widgets/app_inline_message.dart';
 import '../../../core/widgets/tfn_empty_state.dart';
+import '../../trading/providers/paper_trading_realtime_provider.dart';
 import '../providers/paper_wallet_provider.dart';
 import 'wallet_summary_card.dart';
 
@@ -40,6 +41,9 @@ class PaperTradingGate extends ConsumerWidget {
     }
 
     if (wallet.isActive) {
+      // Listen for the server's order updates (limit fills, expiries…) for as
+      // long as the Market tab is up with an active wallet.
+      ref.watch(paperTradingRealtimeProvider);
       // The balance card sits above the Market screen; the screen keeps the
       // rest of the height.
       return Column(

@@ -6,11 +6,11 @@ import '../network/api_config.dart';
 
 /// Central place for Reverb/Pusher-protocol connection settings.
 ///
-/// Defaults match the guide's documented **local dev** values. Per the
-/// guide's own warning, these are not safe to ship in a release build — ask
-/// the backend team for the real production values and pass them via
-/// `--dart-define`, the same override pattern [ApiConfig.baseUrl] uses:
-/// `flutter run --dart-define=REVERB_HOST=<host> --dart-define=REVERB_ENCRYPTED=true`
+/// Defaults match PRODUCTION (docs/backend/BACKEND_API_STATUS.md §1), just like
+/// [ApiConfig.baseUrl] defaults to the production API — a build that talked to
+/// the production API but a localhost socket would silently get no realtime at
+/// all. To point at a local backend instead, override them, for example:
+/// `flutter run --dart-define=REVERB_HOST=<ip> --dart-define=REVERB_WS_PORT=8080 --dart-define=REVERB_ENCRYPTED=false`
 class ReverbConfig {
   ReverbConfig._();
 
@@ -24,7 +24,7 @@ class ReverbConfig {
   /// The Reverb server's host (no scheme/port).
   static const String host = String.fromEnvironment(
     'REVERB_HOST',
-    defaultValue: 'localhost',
+    defaultValue: 'tradefornation.tech',
   );
 
   /// The unencrypted WebSocket port, used when [encrypted] is false.
@@ -33,17 +33,18 @@ class ReverbConfig {
     defaultValue: 8080,
   );
 
-  /// The encrypted WebSocket port, used when [encrypted] is true.
+  /// The encrypted WebSocket port, used when [encrypted] is true (nginx proxies
+  /// `/app/` on 443 to Reverb in production).
   static const int wssPort = int.fromEnvironment(
     'REVERB_WSS_PORT',
     defaultValue: 443,
   );
 
   /// Whether to connect over `wss://` (production) instead of `ws://` (the
-  /// guide's local dev default).
+  /// local dev default). On by default because production serves `wss://`.
   static const bool encrypted = bool.fromEnvironment(
     'REVERB_ENCRYPTED',
-    defaultValue: false,
+    defaultValue: true,
   );
 
   /// Where private-channel subscriptions are authenticated

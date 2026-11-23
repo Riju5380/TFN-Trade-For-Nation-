@@ -11,10 +11,8 @@ import '../models/paper_order_model.dart';
 import '../repository/paper_trading_repository.dart';
 import '../utils/client_order_id.dart';
 import 'order_availability_provider.dart';
-import 'orders_provider.dart';
-import 'positions_provider.dart';
+import 'paper_trading_refresh_provider.dart';
 import 'segments_provider.dart';
-import 'trades_provider.dart';
 
 /// How long to wait after the last change before asking the server for a
 /// preview (PHASE_2 §6.3: "debounced ~400 ms").
@@ -320,17 +318,15 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
     }
   }
 
-  /// Marks the order, position, trade and holdings lists as out of date after
-  /// a trade or cancel, so the next time one is shown it loads fresh data.
+  /// Re-reads the wallet quietly and asks every open list (orders, positions,
+  /// trades, holdings, ledger) to reload in place after a trade or cancel.
   ///
-  /// (Invalidating a provider nobody is watching is harmless — it simply
-  /// reloads on first use.)
+  /// A list that is not open does nothing and loads fresh data the next time
+  /// it is shown.
   void _refreshLists() {
     _ref.read(paperWalletProvider.notifier).load(silent: true);
-    _ref.invalidate(ordersProvider);
-    _ref.invalidate(positionsProvider);
-    _ref.invalidate(tradesProvider);
-    _ref.invalidate(holdingsProvider);
+    // Every open list reloads in place (no spinner flash).
+    requestPaperTradingRefresh(_ref);
   }
 
   /// Cancels the pending limit order shown in the result view

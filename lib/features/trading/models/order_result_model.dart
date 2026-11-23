@@ -122,18 +122,21 @@ class OrderUpdate {
 
   /// Builds an event from the decoded JSON payload.
   factory OrderUpdate.fromJson(Map<String, dynamic> json) {
-    final trade = json['trade'];
-    final wallet = json['wallet'];
-    final position = json['position'];
-    final hasPosition = position is Map<String, dynamic> &&
+    // Realtime payloads may arrive with loosely typed nested maps, so copy
+    // each one into a Map<String, dynamic> before reading it.
+    Map<String, dynamic>? asMap(Object? value) =>
+        value is Map ? Map<String, dynamic>.from(value) : null;
+
+    final trade = asMap(json['trade']);
+    final wallet = asMap(json['wallet']);
+    final position = asMap(json['position']);
+    final hasPosition = position != null &&
         ((position['net_quantity'] as num?)?.toInt() ?? 0) != 0;
     return OrderUpdate(
-      order: PaperOrder.fromJson(json['order'] as Map<String, dynamic>),
-      trade: trade is Map<String, dynamic> ? PaperTrade.fromJson(trade) : null,
+      order: PaperOrder.fromJson(asMap(json['order'])!),
+      trade: trade == null ? null : PaperTrade.fromJson(trade),
       position: hasPosition ? position : null,
-      wallet: wallet is Map<String, dynamic>
-          ? WalletBalances.fromJson(wallet)
-          : null,
+      wallet: wallet == null ? null : WalletBalances.fromJson(wallet),
     );
   }
 }

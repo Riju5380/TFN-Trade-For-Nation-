@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:tfn/core/realtime/reverb_socket_service.dart';
 import 'package:tfn/features/trading/models/segment_status_model.dart';
 import 'package:tfn/features/trading/repository/instruments_repository.dart';
 import 'package:tfn/features/trading/repository/paper_trading_repository.dart';
@@ -11,6 +12,7 @@ import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
 import 'package:tfn/features/wallet/repository/paper_wallet_repository.dart';
 import 'fake_paper_trading.dart';
+import 'fake_reverb.dart';
 
 /// A wallet that is active for the next 60 days.
 PaperWallet activeTestWallet() => PaperWallet(
@@ -153,6 +155,7 @@ List<Override> paperWalletOverrides({
   FakeSegmentsRepository? segments,
   InstrumentsRepository? instruments,
   PaperTradingRepository? trading,
+  ReverbSocketService? socket,
 }) {
   return [
     paperWalletRepositoryProvider
@@ -163,5 +166,8 @@ List<Override> paperWalletOverrides({
         .overrideWithValue(instruments ?? FakeInstrumentsRepository()),
     paperTradingRepositoryProvider
         .overrideWithValue(trading ?? FakePaperTradingRepository()),
+    // The Market gate listens for order updates; never open a real socket.
+    reverbSocketServiceProvider
+        .overrideWithValue(socket ?? FakeReverbSocketService()),
   ];
 }

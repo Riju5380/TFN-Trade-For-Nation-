@@ -7,6 +7,7 @@ import '../models/order_result_model.dart';
 import '../models/paper_order_model.dart';
 import '../repository/paper_trading_repository.dart';
 import 'paged_list_notifier.dart';
+import 'paper_trading_refresh_provider.dart';
 import 'trade_action_result.dart';
 
 /// The order book tabs, in display order. The strings are exactly what
@@ -57,7 +58,8 @@ class OrdersNotifier extends PagedListNotifier<PaperOrder> {
       _ref.read(paperWalletProvider.notifier).applyBalances(result.wallet);
       mutate((items) => items.where((o) => o.id != order.id).toList());
       // The order now belongs on the Cancelled tab.
-      _ref.invalidate(ordersProvider('cancelled'));
+      // The cancelled order now belongs on the Cancelled tab: refresh lists.
+      requestPaperTradingRefresh(_ref);
       return TradeActionResult.success(result);
     } on ApiException catch (e) {
       if (e.statusCode == 401) {
