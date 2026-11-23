@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
+import '../../providers/price_store_provider.dart';
 import '../../providers/segments_provider.dart';
 import '../../utils/order_block_reason.dart';
 import '../../widgets/order_sheet.dart';
@@ -25,6 +26,10 @@ class InstrumentDetailScreen extends ConsumerWidget {
     required this.instrument,
   });
 
+  /// "₹2718.20", or "—" for a value of 0 (a figure the server had not sent).
+  static String _price(double value) =>
+      value > 0 ? '₹${value.toStringAsFixed(2)}' : '—';
+
   /// Opens the [OrderSheet] bottom sheet for placing Buy or Sell orders.
   void _openOrderSheet(BuildContext context, bool isBuy) {
     showModalBottomSheet<void>(
@@ -44,14 +49,21 @@ class InstrumentDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The live tick (if any) laid over the snapshot this page was opened with,
+    // so the price, change, high and low move while the user watches. Only
+    // THIS share's price is watched.
+    final current = instrument.withLive(
+      ref.watch(livePriceProvider(instrument.id)),
+    );
     // Why Buy/Sell are blocked (null = allowed). Watching the segments means
-    // the buttons react when the market opens/closes or prices pause.
+    // the buttons react when the market opens/closes or prices pause; a live
+    // tick also clears a "Prices paused" caused by a stale snapshot.
     final blockReason =
-        orderBlockReason(instrument, ref.watch(segmentsProvider).info);
+        orderBlockReason(current, ref.watch(segmentsProvider).info);
     final tradingEnabled = blockReason == null;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isPositive = instrument.isPositive;
+    final isPositive = current.isPositive;
     final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
     final changeSign = isPositive ? '+' : '';
 
@@ -84,26 +96,29 @@ class InstrumentDetailScreen extends ConsumerWidget {
                       textBaseline: TextBaseline.alphabetic,
                       children: [
                         Text(
-                          '₹${instrument.price.toStringAsFixed(2)}',
+                          // A stale or missing price shows "—", never a fake
+                          // ₹0.00 or an old number presented as live.
+                          current.isStale ? '—' : _price(current.price),
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                             color: changeColor,
                           ),
                         ),
                         const SizedBox(width: 12),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: changeColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(4),
+                        if (!current.isStale)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: changeColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '$changeSign${current.changeAmount.toStringAsFixed(2)} ($changeSign${current.changePercent.toStringAsFixed(2)}%)',
+                              style: theme.textTheme.labelMedium
+                                  ?.copyWith(color: changeColor),
+                            ),
                           ),
-                          child: Text(
-                            '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
-                            style: theme.textTheme.labelMedium
-                                ?.copyWith(color: changeColor),
-                          ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 20),
@@ -119,14 +134,10 @@ class InstrumentDetailScreen extends ConsumerWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _buildStatColumn('High',
-                              '₹${instrument.high.toStringAsFixed(2)}', theme),
-                          _buildStatColumn('Low',
-                              '₹${instrument.low.toStringAsFixed(2)}', theme),
+                          _buildStatColumn('High', _price(current.high), theme),
+                          _buildStatColumn('Low', _price(current.low), theme),
                           _buildStatColumn(
-                              'Prev Close',
-                              '₹${instrument.prevClose.toStringAsFixed(2)}',
-                              theme),
+                              'Prev Close', _price(current.prevClose), theme),
                         ],
                       ),
                     ),

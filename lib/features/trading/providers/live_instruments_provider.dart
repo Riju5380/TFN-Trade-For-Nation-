@@ -3,6 +3,7 @@ import '../../../core/network/api_exception.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../models/instrument_model.dart';
 import '../repository/instruments_repository.dart';
+import 'price_store_provider.dart';
 
 /// What to load: one segment, optionally narrowed by a search text.
 ///
@@ -31,6 +32,11 @@ final liveInstrumentsProvider = FutureProvider.autoDispose
           segment: key.segment,
           query: key.query,
         );
+    // The freshly loaded REST prices become the base again; the next ticks
+    // lay over them (an old tick must not hide a newer REST price).
+    ref
+        .read(priceStoreProvider.notifier)
+        .forget(page.items.map((instrument) => instrument.id));
     return page.items;
   } on ApiException catch (e) {
     if (e.statusCode == 401) {

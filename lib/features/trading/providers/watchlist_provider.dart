@@ -4,6 +4,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../models/instrument_model.dart';
 import '../models/watchlist_item_model.dart';
 import '../repository/watchlist_repository.dart';
+import 'price_store_provider.dart';
 
 /// What the Watchlist tab and every star button need to draw.
 class WatchlistState {
@@ -77,6 +78,11 @@ class WatchlistNotifier extends StateNotifier<WatchlistState> {
     try {
       final result = await _repository.fetchWatchlist(token: token);
       if (!mounted) return;
+      // Freshly loaded REST prices become the base; the next ticks lay over
+      // them (an old tick must not hide a newer REST price).
+      _ref
+          .read(priceStoreProvider.notifier)
+          .forget(result.items.map((item) => item.instrumentId));
       state = WatchlistState(
         items: result.items,
         maxSize: result.maxSize,

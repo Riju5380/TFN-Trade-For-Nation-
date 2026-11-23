@@ -7,6 +7,7 @@ import '../models/order_rejection.dart';
 import '../models/paper_order_model.dart';
 import '../providers/order_availability_provider.dart';
 import '../providers/order_ticket_provider.dart';
+import '../providers/price_store_provider.dart';
 import '../utils/money_format.dart';
 import 'order_result_view.dart';
 
@@ -72,6 +73,10 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(orderTicketProvider(_args));
+    // The price shown at the top follows the live feed.
+    final shown = widget.instrument.withLive(
+      ref.watch(livePriceProvider(widget.instrument.id)),
+    );
     final notifier = ref.read(orderTicketProvider(_args).notifier);
     final limitEnabled = ref.watch(orderAvailabilityProvider).limitEnabled;
 
@@ -102,7 +107,7 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Header(instrument: widget.instrument, side: state.side),
+                    _Header(instrument: shown, side: state.side),
                     const Divider(height: 24),
                     _SideToggle(
                       side: state.side,

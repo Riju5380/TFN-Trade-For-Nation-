@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/app_messenger.dart';
 import '../models/instrument_model.dart';
+import '../providers/price_store_provider.dart';
 import '../providers/watchlist_provider.dart';
 
 /// Short badge label shown on each [InstrumentListItem] card per segment.
@@ -49,6 +50,12 @@ class InstrumentListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The live tick (if any) laid over the price this row was loaded with, so
+    // the number moves as the market does. Only THIS instrument's price is
+    // watched, so other shares ticking do not rebuild this row.
+    final shown = instrument.withLive(
+      ref.watch(livePriceProvider(instrument.id)),
+    );
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     // The star follows the server's watchlist, by instrument id. Watching only
@@ -56,7 +63,7 @@ class InstrumentListItem extends ConsumerWidget {
     final isWatchlisted = ref.watch(
       watchlistProvider.select((state) => state.contains(instrument.id)),
     );
-    final isPositive = instrument.isPositive;
+    final isPositive = shown.isPositive;
     final changeColor = isPositive ? colorScheme.primary : colorScheme.error;
     final changeSign = isPositive ? '+' : '';
 
@@ -153,9 +160,9 @@ class InstrumentListItem extends ConsumerWidget {
                   // stale/missing live price shows "—", never a fake ₹0.00.
                   Text(
                     statusLabel ??
-                        (instrument.isStale
+                        (shown.isStale
                             ? '—'
-                            : '₹${instrument.price.toStringAsFixed(2)}'),
+                            : '₹${shown.price.toStringAsFixed(2)}'),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: statusLabel == null
@@ -164,9 +171,9 @@ class InstrumentListItem extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  if (statusLabel == null && !instrument.isStale)
+                  if (statusLabel == null && !shown.isStale)
                     Text(
-                      '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
+                      '$changeSign${shown.changeAmount.toStringAsFixed(2)} ($changeSign${shown.changePercent.toStringAsFixed(2)}%)',
                       style: theme.textTheme.labelSmall
                           ?.copyWith(color: changeColor),
                     ),

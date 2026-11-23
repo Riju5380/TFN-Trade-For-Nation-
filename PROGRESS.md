@@ -42,6 +42,45 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 leftover (paper trading), live prices — 2026-11-23
+- **Why prices were not moving:** nothing subscribed to the price channels.
+  Every screen showed the price from the moment it loaded. The socket was
+  blocked on the Reverb key; with the correct key (see the realtime entry) it
+  could be built.
+- **What:** a shared price store (`priceStoreProvider`) fed by
+  `private-paper-trading.prices.{segment}` (event `prices.updated`, plain
+  name). The server pushes about one message every 2 s with a few dozen
+  CHANGED prices (`id, ltp, ch, chp`); they are merged by instrument id. The
+  Market gate subscribes for every enabled segment while the Market area is
+  up and unsubscribes when it is not. The Equity list rows, the Watchlist
+  rows, the instrument detail page (price, change, high, low) and the order
+  ticket header all read from the store, and a row rebuilds only when ITS
+  price changes (`select`). A tick overlays the REST snapshot through
+  `Instrument.withLive`: it widens the day's high/low when the price goes
+  beyond them and clears `isStale`, so a share that loaded with a stale price
+  becomes tradable once ticks arrive.
+- **Rules kept:** a stale or missing price shows "—" (never ₹0.00 or an old
+  number as live); when a list reloads from REST its stored ticks are dropped
+  so an OLD tick cannot hide a NEWER REST price; after a socket reconnect the
+  store is emptied and the lists reload (ticks may have been missed).
+- **Checked live on the emulator:** watching ADANIENT's detail page for ~16 s
+  with no interaction, the price went ₹2710.00 (+1.00, +0.04%) →
+  ₹2710.80 (+1.80, +0.07%).
+- **Not done / by design:** positions and holdings still show the server's
+  last price and P&L (the doc says the P&L must come from the server; mixing
+  a live price with a stale P&L would confuse); no own "feed silent for N
+  seconds → stale" timer (the socket has no `is_stale`; today we rely on the
+  REST flag and `prices_status`); index prices (`prices.index`) are not shown
+  anywhere yet; futures/options/commodity have only mock rows so their feeds
+  carry nothing we show.
+- **Learning note (a shared store):** when several screens show the same
+  number, give it ONE home and let every screen read from it. A tick then
+  updates everywhere at once, and `select` keeps each widget from rebuilding
+  for other items' ticks.
+- **Tests:** `live_prices_test.dart` (14 tests); all 263 pass. (Lesson from
+  writing them: a pushed message needs two frames in a widget test — one to
+  deliver it, one to rebuild.)
+
 ### Phase 1 leftover (paper trading), the real watchlist — 2026-11-23
 - **What:** the Watchlist tab and the stars now use the server's watchlist
   (`GET/POST/DELETE /paper-trading/watchlist`) instead of the in-memory list

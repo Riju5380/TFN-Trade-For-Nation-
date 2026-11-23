@@ -1,3 +1,7 @@
+import 'dart:math' as math;
+
+import 'live_price_model.dart';
+
 /// Enumeration of all supported trading market segments in TFN.
 ///
 /// Equity and Forex were removed from scope by the client (see
@@ -128,4 +132,33 @@ class Instrument {
 
   /// Returns true if the daily price change is positive or zero.
   bool get isPositive => changeAmount >= 0;
+
+  /// This instrument with the live tick [live] laid over its price, or `this`
+  /// when there is no tick.
+  ///
+  /// The socket only carries last price and change, so the day's high and low
+  /// are widened when the new price goes beyond them (a new price outside the
+  /// range IS a new extreme), and everything else stays as loaded. A tick also
+  /// proves the price is current, so [isStale] becomes false.
+  Instrument withLive(LivePrice? live) {
+    if (live == null) return this;
+    return Instrument(
+      id: id,
+      symbol: symbol,
+      name: name,
+      price: live.ltp,
+      changeAmount: live.change ?? changeAmount,
+      changePercent: live.changePercent ?? changePercent,
+      // A share loaded with no price has high/low of 0: start both at the tick.
+      high: high > 0 ? math.max(high, live.ltp) : live.ltp,
+      low: low > 0 ? math.min(low, live.ltp) : live.ltp,
+      prevClose: prevClose,
+      segment: segment,
+      tickSize: tickSize,
+      lotSize: lotSize,
+      isTradable: isTradable,
+      isStale: false,
+      isIndex: isIndex,
+    );
+  }
 }
