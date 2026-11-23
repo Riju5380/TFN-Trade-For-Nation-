@@ -255,6 +255,55 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     );
   }
 
+  /// Every order the "server" has; [fetchOrders] filters it by status.
+  List<PaperOrder> orders = [];
+
+  /// Rows per page the fake serves, so tests can force several pages.
+  int pageSize = 25;
+
+  /// Set to make the list fetches ([fetchOrders], [fetchTrades],
+  /// [fetchLedger], [fetchPositions], [fetchHoldings]) throw.
+  Object? listError;
+
+  /// The positions the server returns.
+  PositionsResult positionsResult =
+      const PositionsResult(positions: [], totals: PositionTotals());
+
+  /// The holdings the server returns.
+  List<PaperPosition> holdings = [];
+
+  /// The trades and ledger rows the server returns.
+  List<PaperTrade> trades = [];
+  List<WalletTransaction> ledger = [];
+
+  /// What [squareOff] / [squareOffAll] return, or throw when the matching
+  /// `*Error` is set.
+  OrderResult? squareOffResult;
+  Object? squareOffError;
+  SquareOffAllResult? squareOffAllResult;
+  Object? squareOffAllError;
+
+  /// The client ids the square-off calls saw, in order.
+  final List<String> squareOffClientIds = [];
+  final List<String> squareOffAllClientIds = [];
+
+  /// The last `status` / date range the list fetches were asked for.
+  final List<String?> orderStatusesAsked = [];
+  DateTime? lastTradesFrom;
+  DateTime? lastTradesTo;
+
+  /// Cuts [all] into the page the caller asked for.
+  PagedResult<T> _page<T>(List<T> all, int page) {
+    final lastPage = all.isEmpty ? 1 : (all.length / pageSize).ceil();
+    final start = (page - 1) * pageSize;
+    final end = (start + pageSize).clamp(0, all.length);
+    return PagedResult(
+      items: start >= all.length ? <T>[] : all.sublist(start, end),
+      currentPage: page,
+      lastPage: lastPage,
+    );
+  }
+
   @override
   Future<PagedResult<PaperOrder>> fetchOrders({
     required String token,
@@ -262,42 +311,59 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     String? segment,
     int page = 1,
     int perPage = 25,
-  }) async =>
-      const PagedResult(items: [], currentPage: 1, lastPage: 1);
+  }) async {
+    orderStatusesAsked.add(status);
+    if (listError != null) throw listError!;
+    return _page(
+      orders.where((o) => status == null || o.status == status).toList(),
+      page,
+    );
+  }
 
   @override
   Future<PositionsResult> fetchPositions({
     required String token,
     String? segment,
-  }) async =>
-      const PositionsResult(positions: [], totals: PositionTotals());
+  }) async {
+    if (listError != null) throw listError!;
+    return positionsResult;
+  }
 
   @override
   Future<OrderResult> squareOff({
     required String token,
     required int positionId,
     required String clientOrderId,
-  }) async =>
-      executedResult();
+  }) async {
+    squareOffClientIds.add(clientOrderId);
+    if (squareOffError != null) throw squareOffError!;
+    return squareOffResult ?? executedResult();
+  }
 
   @override
   Future<SquareOffAllResult> squareOffAll({
     required String token,
     required String segment,
     required String clientOrderId,
-  }) async =>
-      const SquareOffAllResult(
-        results: [],
-        wallet: WalletBalances(
-          balance: 0,
-          blockedBalance: 0,
-          availableBalance: 0,
-        ),
-      );
+  }) async {
+    squareOffAllClientIds.add(clientOrderId);
+    if (squareOffAllError != null) throw squareOffAllError!;
+    return squareOffAllResult ??
+        const SquareOffAllResult(
+          results: [],
+          wallet: WalletBalances(
+            balance: 0,
+            blockedBalance: 0,
+            availableBalance: 0,
+          ),
+        );
+  }
 
   @override
-  Future<List<PaperPosition>> fetchHoldings({required String token}) async =>
-      const [];
+  Future<List<PaperPosition>> fetchHoldings({required String token}) async {
+    if (listError != null) throw listError!;
+    return holdings;
+  }
 
   @override
   Future<PagedResult<PaperTrade>> fetchTrades({
@@ -308,14 +374,20 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     String? source,
     int page = 1,
     int perPage = 25,
-  }) async =>
-      const PagedResult(items: [], currentPage: 1, lastPage: 1);
+  }) async {
+    lastTradesFrom = from;
+    lastTradesTo = to;
+    if (listError != null) throw listError!;
+    return _page(trades, page);
+  }
 
   @override
   Future<PagedResult<WalletTransaction>> fetchLedger({
     required String token,
     int page = 1,
     int perPage = 25,
-  }) async =>
-      const PagedResult(items: [], currentPage: 1, lastPage: 1);
+  }) async {
+    if (listError != null) throw listError!;
+    return _page(ledger, page);
+  }
 }

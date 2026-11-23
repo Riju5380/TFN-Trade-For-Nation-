@@ -11,7 +11,10 @@ import '../models/paper_order_model.dart';
 import '../repository/paper_trading_repository.dart';
 import '../utils/client_order_id.dart';
 import 'order_availability_provider.dart';
+import 'orders_provider.dart';
+import 'positions_provider.dart';
 import 'segments_provider.dart';
+import 'trades_provider.dart';
 
 /// How long to wait after the last change before asking the server for a
 /// preview (PHASE_2 §6.3: "debounced ~400 ms").
@@ -300,6 +303,7 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
       if (!mounted) return;
       // The header shows the new spendable money straight away.
       _ref.read(paperWalletProvider.notifier).applyBalances(result.wallet);
+      _refreshLists();
       state = state.copyWith(isSubmitting: false, result: result);
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -314,6 +318,19 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
             'tap Confirm again — you will not be charged twice.',
       );
     }
+  }
+
+  /// Marks the order, position, trade and holdings lists as out of date after
+  /// a trade or cancel, so the next time one is shown it loads fresh data.
+  ///
+  /// (Invalidating a provider nobody is watching is harmless — it simply
+  /// reloads on first use.)
+  void _refreshLists() {
+    _ref.read(paperWalletProvider.notifier).load(silent: true);
+    _ref.invalidate(ordersProvider);
+    _ref.invalidate(positionsProvider);
+    _ref.invalidate(tradesProvider);
+    _ref.invalidate(holdingsProvider);
   }
 
   /// Cancels the pending limit order shown in the result view
@@ -331,6 +348,7 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
           .cancelOrder(token: token, orderId: current.order.id);
       if (!mounted) return;
       _ref.read(paperWalletProvider.notifier).applyBalances(cancelled.wallet);
+      _refreshLists();
       state = state.copyWith(isCancelling: false, result: cancelled);
     } on ApiException catch (e) {
       if (!mounted) return;

@@ -139,18 +139,19 @@ void main() {
       expect(find.text('GOLD24DECFUT'), findsOneWidget);
       expect(find.text('CRUDEOIL24DECFUT'), findsOneWidget);
 
-      // 12. The pinned Orders/Portfolio buttons open their placeholders —
-      // whether "Orders" merges Order Book + Position Book is still an open
-      // question (REQUIREMENTS.md §2b), so both are placeholders for now.
+      // 12. The pinned Orders/Portfolio buttons open the real screens (their
+      // details are covered by portfolio_screens_test.dart).
       await tester.tap(find.byTooltip('Orders'));
       await tester.pumpAndSettle();
-      expect(find.text('Orders'), findsNWidgets(2));
+      expect(find.text('Pending'), findsOneWidget);
+      expect(find.text('Expired'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Portfolio'));
       await tester.pumpAndSettle();
-      expect(find.text('Portfolio'), findsNWidgets(2));
+      expect(find.text('Positions'), findsOneWidget);
+      expect(find.text('Holdings'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
     },

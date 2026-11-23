@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+import '../models/paper_position_model.dart';
+import '../utils/money_format.dart';
+import '../utils/trade_format.dart';
+
+/// One open position or holding (docs/paper-trading/PHASE_2 §6.6 and §6.7).
+///
+/// Shows symbol, a Long/Short tag, the absolute quantity, average price, last
+/// price and profit/loss. Every figure is the server's; when the price feed is
+/// stale the server sends `null` and the row shows "—" instead of a guess.
+/// An Exit button appears when [onExit] is given (positions yes, holdings no).
+class PositionTile extends StatelessWidget {
+  /// The position to show.
+  final PaperPosition position;
+
+  /// Called when Exit is tapped. `null` hides the button.
+  final VoidCallback? onExit;
+
+  /// Constructs a [PositionTile].
+  const PositionTile({super.key, required this.position, this.onExit});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pnl = position.unrealizedPnl;
+    final change = position.dayChangePercent;
+    final tag = position.isShort ? 'SHORT' : 'LONG';
+    final tagColor = position.isShort ? scheme.error : scheme.primary;
+    const figures = [FontFeature.tabularFigures()];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  position.symbol,
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: tagColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  tag,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: tagColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _figure('Qty', '${position.quantity}', theme),
+              _figure('Avg', formatMoney(position.averagePrice), theme),
+              _figure(
+                'LTP',
+                position.isStale ? '—' : formatMoney(position.ltp),
+                theme,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  pnl == null
+                      ? 'P&L —'
+                      : 'P&L ${formatMoney(pnl, signed: true)}',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: pnlColor(pnl, scheme),
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: figures,
+                  ),
+                ),
+              ),
+              if (change != null)
+                Text(
+                  '${change >= 0 ? '+' : ''}${change.toStringAsFixed(2)}% today',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: pnlColor(change, scheme)),
+                ),
+            ],
+          ),
+          if (position.isShort && position.marginBlocked > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'Margin blocked ${formatMoney(position.marginBlocked)}',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+          if (onExit != null) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: onExit,
+                child: const Text('Exit'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// A small label above a value, sharing the row equally.
+  Widget _figure(String label, String value, ThemeData theme) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          Text(
+            value,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

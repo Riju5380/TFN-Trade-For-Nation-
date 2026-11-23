@@ -44,7 +44,10 @@ class PaperTradingGate extends ConsumerWidget {
       // rest of the height.
       return Column(
         children: [
-          WalletSummaryCard(wallet: wallet),
+          WalletSummaryCard(
+            wallet: wallet,
+            onTap: () => context.push('/paper-trading/wallet'),
+          ),
           Expanded(child: child),
         ],
       );

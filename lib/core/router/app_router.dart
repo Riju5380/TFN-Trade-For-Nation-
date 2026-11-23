@@ -57,6 +57,10 @@ import '../../features/legal/legal_content.dart';
 import '../../features/notes/screens/my_notes_screen.dart';
 import '../../features/legal/screens/legal_document_screen.dart';
 import '../../features/trading/screens/market/market_screen.dart';
+import '../../features/trading/screens/orders_screen.dart';
+import '../../features/trading/screens/portfolio_screen.dart';
+import '../../features/trading/screens/trades_screen.dart';
+import '../../features/wallet/screens/paper_wallet_screen.dart';
 import '../../features/wallet/screens/paper_trading_subscribe_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
 import '../../features/wallet/widgets/paper_trading_gate.dart';
@@ -415,23 +419,44 @@ final List<RouteBase> _routes = <RouteBase>[
   // NOTE: IPOs no longer has a standalone route here — it's now the Market
   // tab's IPOs sub-tab (REQUIREMENTS.md §2a/§2b), reached via
   // marketTabRequestProvider (see Home's IPOs quick action).
-  // Market tab's pinned "Orders" button (REQUIREMENTS.md §2b). Whether
-  // this should combine Order Book + Position Book into one screen, or
-  // stay as two separate destinations, is an open question pending client
-  // confirmation — placeholder until that's resolved.
+  // Market tab's pinned "Orders" button (REQUIREMENTS.md §2b): the order book,
+  // split into Pending · Executed · Cancelled · Rejected · Expired tabs
+  // (paper-trading Phase 2). `?status=` picks the first tab.
   GoRoute(
     path: '/orders',
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'Orders');
+      return OrdersScreen(
+        initialStatus: state.uri.queryParameters['status'] ?? 'pending',
+      );
     },
   ),
-  // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b).
+  // Market tab's pinned "Portfolio" button (REQUIREMENTS.md §2b): Positions and
+  // Holdings. `?tab=holdings` opens the second tab.
   GoRoute(
     path: '/portfolio',
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
-      return const ComingSoonScreen(title: 'Portfolio');
+      return PortfolioScreen(
+        initialTab: state.uri.queryParameters['tab'] == 'holdings' ? 1 : 0,
+      );
+    },
+  ),
+  // Trade history, opened from the Portfolio's history button.
+  GoRoute(
+    path: '/portfolio/trades',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const TradesScreen();
+    },
+  ),
+  // The Paper Trading wallet breakdown and cash ledger, opened by tapping the
+  // balance card at the top of the Market tab.
+  GoRoute(
+    path: '/paper-trading/wallet',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      return const PaperWalletScreen();
     },
   ),
   // My Notes — search plus notes grouped by course and lesson; reached from

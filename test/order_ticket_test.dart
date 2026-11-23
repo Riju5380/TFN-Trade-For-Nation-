@@ -9,6 +9,7 @@ import 'package:tfn/features/trading/providers/order_availability_provider.dart'
 import 'package:tfn/features/trading/providers/order_ticket_provider.dart';
 import 'package:tfn/features/trading/utils/client_order_id.dart';
 import 'package:tfn/features/trading/widgets/order_sheet.dart';
+import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/providers/paper_wallet_provider.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_paper_trading.dart';
@@ -31,13 +32,14 @@ void main() {
   /// Pumps the ticket for [instrument] and lets the first preview arrive.
   Future<ProviderContainer> pumpTicket(
     WidgetTester tester,
-    FakePaperTradingRepository trading,
-  ) async {
+    FakePaperTradingRepository trading, {
+    FakePaperWalletRepository? wallet,
+  }) async {
     // The login token only exists after the session is restored (the real app
     // does this at start-up), so do it first and then open the ticket.
     final container = ProviderContainer(overrides: [
       ...loggedInAuthOverrides(),
-      ...paperWalletOverrides(trading: trading),
+      ...paperWalletOverrides(trading: trading, repository: wallet),
     ]);
     addTearDown(container.dispose);
     await container.read(authProvider.notifier).restoreSession();
@@ -85,7 +87,17 @@ void main() {
   testWidgets('a market buy: Confirm places one order and shows the result',
       (WidgetTester tester) async {
     final trading = FakePaperTradingRepository();
-    final container = await pumpTicket(tester, trading);
+    // The "server" reports the post-trade wallet when it is re-read, as the
+    // real one does.
+    final wallet = FakePaperWalletRepository(
+      wallet: PaperWallet(
+        balance: 999750,
+        isActive: true,
+        availableBalance: 999750,
+        quarterEnd: DateTime.now().add(const Duration(days: 60)),
+      ),
+    );
+    final container = await pumpTicket(tester, trading, wallet: wallet);
     // The wallet header state is loaded so applyBalances has something to
     // update.
     await container.read(paperWalletProvider.notifier).load();
@@ -96,7 +108,8 @@ void main() {
     expect(find.text('Buy order executed'), findsOneWidget);
     expect(find.text('Executed price'), findsOneWidget);
     expect(find.text('₹250.00'), findsOneWidget);
-    // The header money was updated from the response's wallet block.
+    // The header money matches the server after the trade (applied from the
+    // response, then confirmed by the quiet re-read).
     expect(
         container.read(paperWalletProvider).wallet!.availableBalance, 999750);
   });

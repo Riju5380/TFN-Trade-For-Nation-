@@ -42,6 +42,45 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 2 (paper trading), Orders, Portfolio, Trades and Wallet screens — 2026-11-23
+- **What:** the four list screens behind the Market header, all on the live
+  API. (1) **Orders** (`/orders`): Pending · Executed · Cancelled · Rejected ·
+  Expired tabs, pull-to-refresh, infinite scroll, Cancel with a confirmation
+  (`cancel_not_allowed` → "Already filled or closed" + refresh), rejection
+  reasons in words, a badge on system orders. (2) **Portfolio**
+  (`/portfolio`): Positions (segment chips, the server's totals, Exit,
+  Square off all with per-position failure messages, "—" for stale prices) and
+  Holdings (no Exit). (3) **Trades** (`/portfolio/trades`): fills with cash
+  effect, realised P&L and a date-range filter. (4) **Paper wallet**
+  (`/paper-trading/wallet`, opened by tapping the Market balance card): the
+  full breakdown plus the cash ledger.
+- **How:** `PagedListNotifier` is one shared loader (paging, refresh, errors,
+  401 logout) reused by orders, trades and the ledger; `PagedListView` is the
+  matching widget. `PositionsNotifier` closes positions and reuses the same
+  `client_order_id` when a request times out, so a retry cannot close twice.
+  After any trade the lists are refreshed and the wallet is re-read quietly,
+  because trades only return the cash figures (P&L and account value need the
+  full wallet).
+- **Checked live on the emulator:** Orders (empty Pending, Executed rows),
+  Positions (a freshly opened share with the server's figures), **Exit** (closed
+  at a -₹0.20 P&L, snackbar shown, list emptied), Trades (4 fills) and the
+  wallet + ledger (5 rows, signs and balances right).
+- **Found:** the wallet screen showed a stale Account value after trades —
+  fixed by the quiet re-read above and a refresh when the screen opens.
+  `realized_pnl` in the positions totals can include an earlier closed trade's
+  result on the same instrument (server semantics, shown as-is).
+- **Not done:** the `order.updated` realtime listener (lists refresh on pull,
+  on resume of a screen and after the user's own trades, but not live when a
+  limit order fills in the background); live prices; the real watchlist; an
+  "Orders" link from a share's detail screen; paging past the first 100
+  shares. Also untested live: Square off all (only in widget tests), because
+  the account has one share at most.
+- **Learning note (shared paged list):** when three screens need the same
+  behaviour (load page 1, load more on scroll, retry, log out on 401), one
+  generic notifier plus one generic list widget beats three copies — each
+  screen then only says how a row looks.
+- **Tests:** `portfolio_screens_test.dart` (18 tests); all 225 pass.
+
 ### Phase 2 (paper trading), live Equity list + order ticket — 2026-11-23
 - **What:** equity is switched on in the backend, so the Equity tab and the
   order ticket now run on the live API. (1) `Instrument` gained the server
