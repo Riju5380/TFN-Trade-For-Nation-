@@ -153,3 +153,63 @@ String chartTimeLabel(DateTime time, {required bool intraday}) {
   ];
   return '${time.day} ${months[time.month - 1]}';
 }
+
+/// The widest one candle may be drawn, in pixels. A handful of candles (zoomed
+/// right in, or early in the morning) would otherwise become a few giant
+/// blocks.
+const double maxCandleSlotWidth = 36;
+
+/// The fewest candles that can be shown at once: zooming in stops here.
+const double minVisibleCandles = 10;
+
+/// The width of one candle slot when [count] candles share [plotWidth] pixels.
+double candleSlotWidth(double plotWidth, double count) =>
+    math.min(plotWidth / count, maxCandleSlotWidth);
+
+/// The view after a pinch/zoom: how many candles are shown and how far the view
+/// is scrolled back from the newest.
+///
+/// [factor] above 1 zooms in (fewer, wider candles), below 1 zooms out.
+/// [focalX] is where the fingers are (pixels from the left of the plot): the
+/// candle under them stays under them, so the chart seems to stretch around
+/// the pinch rather than around its centre. The results are clamped so the view
+/// can neither show fewer than [minVisibleCandles] nor more than [total], nor
+/// scroll past either end.
+({double count, double offset}) zoomViewport({
+  required double count,
+  required double offset,
+  required double factor,
+  required double plotWidth,
+  required double focalX,
+  required int total,
+}) {
+  final newCount = (count / factor)
+      .clamp(
+        minVisibleCandles,
+        math.max(minVisibleCandles, total.toDouble()),
+      )
+      .toDouble();
+  // How many candles from the right edge the focal point is, before and after.
+  final fromRightBefore =
+      (plotWidth - focalX) / candleSlotWidth(plotWidth, count);
+  final fromRightAfter =
+      (plotWidth - focalX) / candleSlotWidth(plotWidth, newCount);
+  final newOffset = (offset + fromRightBefore - fromRightAfter)
+      .clamp(0.0, math.max(0.0, total - newCount))
+      .toDouble();
+  return (count: newCount, offset: newOffset);
+}
+
+/// The scroll offset after dragging the chart by [dx] pixels: dragging right
+/// reveals older candles. Clamped to the data.
+double panOffset({
+  required double offset,
+  required double dx,
+  required double slotWidth,
+  required double count,
+  required int total,
+}) {
+  return (offset + dx / slotWidth)
+      .clamp(0.0, math.max(0.0, total - count))
+      .toDouble();
+}

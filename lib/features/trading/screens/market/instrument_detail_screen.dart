@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
 import '../../providers/price_feed_provider.dart';
 import '../../providers/price_store_provider.dart';
 import '../../providers/segments_provider.dart';
 import '../../utils/order_block_reason.dart';
+import 'instrument_chart_screen.dart';
+import '../../widgets/bid_ask_row.dart';
 import '../../widgets/day_targets_card.dart';
 import '../../widgets/instrument_chart.dart';
 import '../../widgets/order_sheet.dart';
@@ -160,6 +163,10 @@ class InstrumentDetailScreen extends ConsumerWidget {
                           ),
                       ],
                     ),
+                    // Best bid and ask (re-read every few seconds); only for
+                    // instruments that exist on the server.
+                    if (current.id != null)
+                      BidAskRow(instrumentId: current.id!),
                     const SizedBox(height: 20),
 
                     // Session High / Low / Prev Close metrics
@@ -186,7 +193,18 @@ class InstrumentDetailScreen extends ConsumerWidget {
                     // and the Day's Targets; the mock futures/options/commodity
                     // rows (no server id yet) keep a placeholder.
                     if (current.id != null) ...[
-                      InstrumentChart(instrument: current),
+                      InstrumentChart(
+                        instrument: current,
+                        // The expand button opens the full-screen chart on the
+                        // interval the user is looking at.
+                        onOpenFullScreen: (interval) => context.push(
+                          '/market/chart',
+                          extra: ChartScreenArgs(
+                            instrument: instrument,
+                            interval: interval,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       DayTargetsCard(instrumentId: current.id!),
                     ] else

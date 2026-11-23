@@ -327,7 +327,8 @@ void main() {
         find.byKey(const ValueKey('candle-chart')),
         const Offset(300, 0),
       );
-      await tester.pump();
+      // Let the double-tap recognizer's short timer run out before the test ends.
+      await tester.pump(const Duration(seconds: 1));
 
       // The readout now shows an older candle, not the newest one.
       expect(find.textContaining('C 130.00'), findsNothing);

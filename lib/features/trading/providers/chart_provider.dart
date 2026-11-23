@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -24,24 +26,45 @@ Future<T> _guard<T>(Ref ref, Future<T> Function(String token) call) async {
   }
 }
 
-/// The chart settings (which intervals exist) of one instrument. If the
-/// settings cannot be loaded the standard three intervals are used, so the
-/// chart still works.
-final chartConfigProvider =
-    FutureProvider.autoDispose.family<ChartConfig, int>((ref, id) async {
+/// How often the detail page re-reads the best bid and ask while it is open.
+///
+/// WHY a timer: bid and ask have no realtime channel (only the last price is
+/// pushed), and the docs say not to poll — but this one value has no other way
+/// to stay current. Every 10 s is 6 requests a minute, well inside the shared
+/// 60-a-minute budget, and it only runs while the page is open.
+const Duration instrumentDetailRefresh = Duration(seconds: 10);
+
+/// The detail of one instrument: best bid and ask, chart settings, order limits.
+///
+/// It re-reads itself every [instrumentDetailRefresh] while something watches
+/// it; the previous value stays on screen while the new one loads, so the
+/// numbers change in place without flicker. If the detail cannot be loaded
+/// (other than a dead login or a switched-off market) the standard chart
+/// settings and no bid/ask are used, so the chart still works.
+final instrumentDetailProvider =
+    FutureProvider.autoDispose.family<InstrumentDetail, int>((ref, id) async {
+  final timer = Timer(instrumentDetailRefresh, ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
   try {
     return await _guard(
       ref,
       (token) => ref
           .read(chartRepositoryProvider)
-          .fetchChartConfig(token: token, instrumentId: id),
+          .fetchInstrumentDetail(token: token, instrumentId: id),
     );
   } on ApiException catch (e) {
     if (e.statusCode == 401 || e.body['reason'] == 'segment_disabled') {
       rethrow;
     }
-    return ChartConfig.standard;
+    return InstrumentDetail.fallback;
   }
+});
+
+/// The chart settings (which intervals exist) of one instrument, taken from
+/// [instrumentDetailProvider] so there is one request, not two.
+final chartConfigProvider =
+    Provider.autoDispose.family<AsyncValue<ChartConfig>, int>((ref, id) {
+  return ref.watch(instrumentDetailProvider(id)).whenData((d) => d.chart);
 });
 
 /// The candles for one instrument at one interval, oldest first. An empty list

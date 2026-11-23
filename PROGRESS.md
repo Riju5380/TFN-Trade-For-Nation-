@@ -42,6 +42,36 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 1 leftover (paper trading), chart upgrades — 2026-11-23
+- **What:** four additions to the chart, all still on the detail page.
+  1. **Zoom:** pinch with two fingers, mouse wheel, or the zoom +/- buttons;
+     zoom is anchored on the point you pinch, and "Fit chart" resets it.
+  2. **Indicators** (Indicators button → sheet): SMA 20, EMA 20, Bollinger
+     (20, 2) drawn over the candles; RSI 14 and MACD 12/26/9 in panels under
+     the volume (RSI has 30/70 guides; MACD has line, signal and histogram).
+     The touch-and-hold readout also shows each indicator's value. Choices are
+     shared with the full-screen page.
+  3. **Bid / Ask / Spread** row under the price. The backend has no realtime
+     channel for them, so the detail is re-read every 10 s while open.
+  4. **Full-screen chart** (`/market/chart`): expand button opens it on the same
+     interval; live price in the app bar; a rotate button locks landscape
+     (restored on leaving). In landscape the layout compacts (one-row controls,
+     one-line readout) and the RSI/MACD panels are dropped if they do not fit,
+     with an on-chart hint saying so.
+- **Maths** lives in `utils/indicators.dart` (pure functions, unit-tested:
+  Wilder RSI, EMA seeded with an SMA, population std-dev for Bollinger).
+- **Pinch** uses raw pointer tracking (`Listener`) rather than a scale gesture,
+  so a one-finger vertical drag still scrolls the page.
+- **Checked on the emulator:** bid/ask refresh, indicators sheet with SMA + RSI
+  + MACD, full-screen page, landscape toggle and back to portrait. Pinch itself
+  is covered by widget tests only (the emulator cannot do two-finger gestures).
+- **Test lessons:** use `tester.view.physicalSize` (not `setSurfaceSize`) for
+  anything that reads MediaQuery; pushed stream events need two pumps; the
+  double-tap recognizer leaves a short timer, so pump 1 s at the end of drag tests.
+- **Learning note (state read at tap time):** in the indicators sheet each tap
+  reads the CURRENT provider state, not the value captured when the sheet was
+  built; otherwise two quick taps overwrite each other.
+
 ### Phase 1 leftover (paper trading), chart and Day's Targets — 2026-11-23
 - **What:** the detail page's "Chart (TradingView — Phase 5)" placeholder is
   replaced by a real candlestick chart plus a Day's Targets card, on live data.
@@ -71,9 +101,8 @@ its backend contract arrived.
   and the day divider, last-price tag following the live price, touch-and-hold
   readout of today's 9:15 candle, 1D with three months of candles, and the
   Day's Targets lines and card.
-- **Not done:** pinch-zoom; indicators; drawing tools; bid/ask; a full-screen
-  chart route (`/market/instrument/:id/chart` in the spec) — the chart lives on
-  the detail page.
+- **Not done:** drawing tools (pinch-zoom, indicators, bid/ask and the
+  full-screen chart were added in the next entry).
 - **Learning note (CustomPainter):** a `CustomPainter` is a class with one
   `paint(canvas, size)` method; you turn data into pixels yourself (a price →
   a y coordinate, a candle index → an x coordinate). Keeping the DRAWING

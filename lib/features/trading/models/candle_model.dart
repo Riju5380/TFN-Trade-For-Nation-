@@ -142,3 +142,53 @@ class DayTargets {
     );
   }
 }
+
+/// The parts of `GET /instruments/{id}` the detail page uses beyond what the
+/// list already had: the best bid and ask, the chart settings and a couple of
+/// order limits (docs/paper-trading/PHASE_1 §9).
+class InstrumentDetail {
+  /// Which candle intervals this instrument supports.
+  final ChartConfig chart;
+
+  /// The best price a buyer is offering right now. `null` for instruments with
+  /// no order book (indices).
+  final double? bid;
+
+  /// The best price a seller is asking right now. `null` as for [bid].
+  final double? ask;
+
+  /// The largest quantity one order may have (exchange freeze limit).
+  final int? freezeQuantity;
+
+  /// The instrument's ISIN code.
+  final String? isin;
+
+  /// Constructs an [InstrumentDetail].
+  const InstrumentDetail({
+    required this.chart,
+    this.bid,
+    this.ask,
+    this.freezeQuantity,
+    this.isin,
+  });
+
+  /// Used when the detail cannot be loaded: the standard chart settings and no
+  /// bid/ask, so the chart still works.
+  static const InstrumentDetail fallback =
+      InstrumentDetail(chart: ChartConfig.standard);
+
+  /// Reads the `data` object of the API answer.
+  factory InstrumentDetail.fromJson(Map<String, dynamic> data) {
+    return InstrumentDetail(
+      chart: ChartConfig.fromInstrumentJson(data),
+      bid: parseMoney(data['bid']),
+      ask: parseMoney(data['ask']),
+      freezeQuantity: (data['freeze_quantity'] as num?)?.toInt(),
+      isin: data['isin'] as String?,
+    );
+  }
+
+  /// The gap between the best ask and the best bid, or `null` when either is
+  /// missing. Shown for information only.
+  double? get spread => (bid != null && ask != null) ? ask! - bid! : null;
+}

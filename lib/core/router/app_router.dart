@@ -52,6 +52,7 @@ import '../../features/support/screens/contact_support_form_screen.dart';
 import '../../features/support/screens/ticket_detail_screen.dart';
 import '../../features/support/screens/ticket_list_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
+import '../../features/trading/screens/market/instrument_chart_screen.dart';
 import '../../features/trading/screens/market/instrument_detail_screen.dart';
 import '../../features/legal/legal_content.dart';
 import '../../features/notes/screens/my_notes_screen.dart';
@@ -240,6 +241,20 @@ final List<RouteBase> _routes = <RouteBase>[
     parentNavigatorKey: _rootNavigatorKey,
     builder: (BuildContext context, GoRouterState state) {
       return const PaperTradingSubscribeScreen();
+    },
+  ),
+  // Full-screen candlestick chart, opened from the detail page's expand button.
+  GoRoute(
+    path: '/market/chart',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final args = state.extra as ChartScreenArgs?;
+      if (args == null) {
+        return const Scaffold(
+          body: Center(child: Text('Chart not found')),
+        );
+      }
+      return InstrumentChartScreen(args: args);
     },
   ),
   GoRoute(

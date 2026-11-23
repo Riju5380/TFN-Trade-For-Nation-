@@ -3,16 +3,18 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../models/candle_model.dart';
 
-/// Data access for an instrument's chart: its settings, candles and Day's
+/// Data access for an instrument's detail page: bid/ask and chart settings, candles and Day's
 /// Targets (docs/paper-trading/PHASE_1_Foundation.md §3 and §9).
 ///
 /// An interface so widget tests can swap in a fake instead of the network.
 /// These calls share the 60-per-minute budget with the instrument list, so a
 /// screen should ask once and cache (the providers do).
 abstract class ChartRepository {
-  /// `GET /instruments/{id}` → the `chart` block: which intervals this
-  /// instrument supports.
-  Future<ChartConfig> fetchChartConfig({
+  /// `GET /instruments/{id}` — the instrument's best bid and ask, its chart
+  /// settings (which intervals it supports) and order limits. Bid and ask have
+  /// no realtime channel, so the app re-reads this every few seconds while the
+  /// detail page is open.
+  Future<InstrumentDetail> fetchInstrumentDetail({
     required String token,
     required int instrumentId,
   });
@@ -51,7 +53,7 @@ class ApiChartRepository implements ChartRepository {
       '${d.day.toString().padLeft(2, '0')}';
 
   @override
-  Future<ChartConfig> fetchChartConfig({
+  Future<InstrumentDetail> fetchInstrumentDetail({
     required String token,
     required int instrumentId,
   }) async {
@@ -61,8 +63,8 @@ class ApiChartRepository implements ChartRepository {
     );
     final data = json['data'];
     return data is Map
-        ? ChartConfig.fromInstrumentJson(Map<String, dynamic>.from(data))
-        : ChartConfig.standard;
+        ? InstrumentDetail.fromJson(Map<String, dynamic>.from(data))
+        : InstrumentDetail.fallback;
   }
 
   @override

@@ -44,7 +44,7 @@ const DayTargets testDayTargets = DayTargets(
 /// [runningCandles]; set [candles] to fix the answer, `*Error` to make a call
 /// throw, and read [intervalsAsked] / [lastWindow] to see what was requested.
 class FakeChartRepository implements ChartRepository {
-  /// What [fetchChartConfig] answers.
+  /// The chart settings [fetchInstrumentDetail] answers with.
   ChartConfig config;
 
   /// When set, returned for every interval; otherwise [runningCandles] is
@@ -65,19 +65,35 @@ class FakeChartRepository implements ChartRepository {
   DateTime? lastFrom;
   DateTime? lastTo;
 
-  /// Constructs the fake.
+  /// What [fetchInstrumentDetail] answers for bid and ask (`null` = none, like
+  /// an index with no order book).
+  double? bid;
+  double? ask;
+
+  /// Set to make [fetchInstrumentDetail] throw.
+  Object? detailError;
+
+  /// How many times the detail was requested (the page re-reads it).
+  int detailCalls = 0;
+
+  /// Constructs the fake. Bid and ask default to 129.90 / 130.10.
   FakeChartRepository({
     this.config = ChartConfig.standard,
     this.candles,
     this.targets = testDayTargets,
+    this.bid = 129.90,
+    this.ask = 130.10,
   });
 
   @override
-  Future<ChartConfig> fetchChartConfig({
+  Future<InstrumentDetail> fetchInstrumentDetail({
     required String token,
     required int instrumentId,
-  }) async =>
-      config;
+  }) async {
+    detailCalls++;
+    if (detailError != null) throw detailError!;
+    return InstrumentDetail(chart: config, bid: bid, ask: ask);
+  }
 
   @override
   Future<List<Candle>> fetchCandles({
