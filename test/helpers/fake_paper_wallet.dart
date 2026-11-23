@@ -4,10 +4,13 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tfn/features/trading/models/segment_status_model.dart';
+import 'package:tfn/features/trading/repository/instruments_repository.dart';
+import 'package:tfn/features/trading/repository/paper_trading_repository.dart';
 import 'package:tfn/features/trading/repository/segments_repository.dart';
 import 'package:tfn/features/wallet/models/paper_wallet_model.dart';
 import 'package:tfn/features/wallet/models/subscription_order_model.dart';
 import 'package:tfn/features/wallet/repository/paper_wallet_repository.dart';
+import 'fake_paper_trading.dart';
 
 /// A wallet that is active for the next 60 days.
 PaperWallet activeTestWallet() => PaperWallet(
@@ -148,11 +151,17 @@ class FakeSegmentsRepository implements SegmentsRepository {
 List<Override> paperWalletOverrides({
   FakePaperWalletRepository? repository,
   FakeSegmentsRepository? segments,
+  InstrumentsRepository? instruments,
+  PaperTradingRepository? trading,
 }) {
   return [
     paperWalletRepositoryProvider
         .overrideWithValue(repository ?? FakePaperWalletRepository()),
     segmentsRepositoryProvider
         .overrideWithValue(segments ?? FakeSegmentsRepository()),
+    instrumentsRepositoryProvider
+        .overrideWithValue(instruments ?? FakeInstrumentsRepository()),
+    paperTradingRepositoryProvider
+        .overrideWithValue(trading ?? FakePaperTradingRepository()),
   ];
 }

@@ -42,6 +42,45 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 2 (paper trading), live Equity list + order ticket — 2026-11-23
+- **What:** equity is switched on in the backend, so the Equity tab and the
+  order ticket now run on the live API. (1) `Instrument` gained the server
+  `id`, tick/lot size, `isTradable`, `isStale`, `isIndex` and a `fromApi`
+  parser; the mock futures/options/commodity data is unchanged (it has no id,
+  so it can never be traded). (2) The Equity tab loads
+  `GET /instruments?segment=equity` with loading / error+Retry / empty /
+  `segment_disabled` states; a stale price shows "—". (3) Searching asks the
+  server, once, after a 400 ms typing pause (`debouncedMarketSearchProvider`).
+  (4) The old mock order sheet is replaced by a real ticket: Buy/Sell,
+  Market/Limit, quantity, limit price with a tick stepper, a live server
+  preview, a result view (executed / pending / cancelled) and Cancel for
+  pending limit orders. (5) Buy/Sell on the detail screen follow
+  `orderBlockReason` (not tradable, index, segment off, market closed, prices
+  paused) and show the reason.
+- **Removed:** `order_entry_provider.dart` (mock ticket state, incl. the
+  Intraday/Delivery choice, which the backend does not have) and
+  `trading_enabled_provider.dart` (the global on/off switch is replaced by the
+  per-share rule above).
+- **Checked live on the emulator:** Equity lists real NSE shares, the detail
+  screen enables Buy/Sell, and the ticket shows the server's preview
+  (price, value, charges, balance after). No order was placed yet.
+- **Not done:** placing a real order end to end; the Orders book, Portfolio
+  (positions/holdings/trades) and Ledger screens; the `order.updated`
+  realtime listener; live price updates (no price channel yet, so prices are
+  as of the last fetch); the real watchlist (the seeded fake one remains, and
+  starring a live share does not show it in Watchlist yet); paging past the
+  first 100 shares (search narrows instead).
+- **Learning note (debounce):** waiting for a pause in typing before calling
+  the server protects the 60-requests-a-minute limit. It is done on the search
+  text itself, not by relying on provider disposal timing.
+- **Learning note (a record as a family key):** `({segment, query})` compares
+  by value, so the same search reuses its result.
+- **Backend data note:** `tick_size` for equities comes back as `"10.00"`
+  (e.g. ADANIENT) although prices have paise, so the limit stepper moves ₹10 a
+  click. The app follows the server; worth asking the backend developer.
+- **Tests:** new `order_ticket_test.dart`, `order_block_reason_test.dart`,
+  `live_instruments_test.dart`; all 206 pass.
+
 ### Phase 2 (paper trading), data layer — 2026-11-23
 - **What:** the groundwork for the equity order engine, built against the
   live API (no screens yet). (1) The wallet model has the five new Phase 2

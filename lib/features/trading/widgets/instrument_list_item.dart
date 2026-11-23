@@ -129,19 +129,23 @@ class InstrumentListItem extends ConsumerWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  // A stale/missing live price shows "—", never a fake ₹0.00.
                   Text(
-                    '₹${instrument.price.toStringAsFixed(2)}',
+                    instrument.isStale
+                        ? '—'
+                        : '₹${instrument.price.toStringAsFixed(2)}',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: colorScheme.onSurface,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
-                    style: theme.textTheme.labelSmall
-                        ?.copyWith(color: changeColor),
-                  ),
+                  if (!instrument.isStale)
+                    Text(
+                      '$changeSign${instrument.changeAmount.toStringAsFixed(2)} ($changeSign${instrument.changePercent.toStringAsFixed(2)}%)',
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: changeColor),
+                    ),
                 ],
               ),
             ],

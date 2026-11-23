@@ -48,7 +48,31 @@ class Instrument {
   /// Market segment classification for this instrument.
   final MarketSegment segment;
 
-  /// Constructs an [Instrument] instance.
+  /// The server's instrument id, needed to place an order. `null` for the
+  /// mock futures/options/commodity data, which has no server record yet —
+  /// such an instrument can never be traded.
+  final int? id;
+
+  /// Smallest price step, as the server sent it (a string such as `"0.05"`).
+  /// `null` for mock data.
+  final String? tickSize;
+
+  /// Shares (or units) per lot; 1 for equity.
+  final int lotSize;
+
+  /// False when the server says this instrument cannot be traded (indices
+  /// are listed for display only).
+  final bool isTradable;
+
+  /// True when the live price is stale (feed paused) or missing, so the
+  /// screen shows "—" and Buy/Sell must stay disabled.
+  final bool isStale;
+
+  /// True for an index such as NIFTY 50: shown, never traded.
+  final bool isIndex;
+
+  /// Constructs an [Instrument] instance. The live-only fields default to the
+  /// values mock data needs, so the existing `const` mock lists still compile.
   const Instrument({
     required this.symbol,
     required this.name,
@@ -59,7 +83,48 @@ class Instrument {
     required this.low,
     required this.prevClose,
     required this.segment,
+    this.id,
+    this.tickSize,
+    this.lotSize = 1,
+    this.isTradable = true,
+    this.isStale = false,
+    this.isIndex = false,
   });
+
+  /// Builds an instrument from one row of `GET /paper-trading/instruments`
+  /// (docs/paper-trading/PHASE_1 §9).
+  ///
+  /// The server sends prices as strings and the whole `price` block as `null`
+  /// when no tick has arrived; in that case the prices become 0 and
+  /// [isStale] is set so the UI shows "—" instead of a fake price.
+  factory Instrument.fromApi(Map<String, dynamic> json) {
+    double number(Object? value) =>
+        value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
+
+    final price = json['price'];
+    final hasPrice = price is Map<String, dynamic> && price['ltp'] != null;
+    final p = hasPrice ? price : const <String, dynamic>{};
+    return Instrument(
+      id: json['id'] as int?,
+      symbol: json['symbol'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      price: number(p['ltp']),
+      changeAmount: number(p['change']),
+      changePercent: number(p['change_percent']),
+      high: number(p['high']),
+      low: number(p['low']),
+      prevClose: number(p['prev_close']),
+      segment: MarketSegment.values.firstWhere(
+        (s) => s.name == json['segment'],
+        orElse: () => MarketSegment.equity,
+      ),
+      tickSize: json['tick_size'] as String?,
+      lotSize: (json['lot_size'] as num?)?.toInt() ?? 1,
+      isTradable: json['is_tradable'] as bool? ?? true,
+      isStale: !hasPrice || (p['is_stale'] as bool? ?? false),
+      isIndex: json['instrument_type'] == 'INDEX',
+    );
+  }
 
   /// Returns true if the daily price change is positive or zero.
   bool get isPositive => changeAmount >= 0;

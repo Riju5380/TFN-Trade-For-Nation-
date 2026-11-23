@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/tfn_app_bar.dart';
 import '../../models/instrument_model.dart';
-import '../../providers/trading_enabled_provider.dart';
+import '../../providers/segments_provider.dart';
+import '../../utils/order_block_reason.dart';
 import '../../widgets/order_sheet.dart';
 
 /// Detailed view screen for a selected instrument (Futures, Options, or
@@ -11,8 +12,9 @@ import '../../widgets/order_sheet.dart';
 /// Displays market metrics, a TradingView chart placeholder container, and
 /// action buttons to launch the [OrderSheet] for Buy or Sell orders.
 ///
-/// The Buy/Sell buttons are disabled with a \"Trading opens soon\" note until
-/// [tradingEnabledProvider] turns on (backend Phase 2).
+/// The Buy/Sell buttons open the order ticket only when [orderBlockReason]
+/// says the share can be traded; otherwise they are disabled and the reason
+/// (closed market, paused prices, not tradable…) is shown above them.
 class InstrumentDetailScreen extends ConsumerWidget {
   /// The instrument being detailed.
   final Instrument instrument;
@@ -42,7 +44,11 @@ class InstrumentDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tradingEnabled = ref.watch(tradingEnabledProvider);
+    // Why Buy/Sell are blocked (null = allowed). Watching the segments means
+    // the buttons react when the market opens/closes or prices pause.
+    final blockReason =
+        orderBlockReason(instrument, ref.watch(segmentsProvider).info);
+    final tradingEnabled = blockReason == null;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isPositive = instrument.isPositive;
@@ -173,7 +179,7 @@ class InstrumentDetailScreen extends ConsumerWidget {
                   // A null onPressed is how Flutter disables a button.
                   if (!tradingEnabled) ...[
                     Text(
-                      'Trading opens soon',
+                      blockReason ?? '',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),

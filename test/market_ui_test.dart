@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
-import 'package:tfn/features/trading/providers/trading_enabled_provider.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
@@ -25,8 +24,6 @@ void main() {
             ...liveCallsOverrides(),
             ...communityChatOverrides(),
             ...paperWalletOverrides(),
-            // Phase 2 behaviour: Buy/Sell enabled so the order sheet is testable.
-            tradingEnabledProvider.overrideWith((ref) => true),
           ],
           child: const TfnApp(),
         ),
@@ -84,36 +81,16 @@ void main() {
       expect(find.text('High'), findsOneWidget);
       expect(find.text('(TradingView integration — Phase 5)'), findsOneWidget);
 
-      // 6. Tap BUY to open the order sheet.
-      await tester.tap(find.widgetWithText(ElevatedButton, 'BUY'));
-      await tester.pumpAndSettle();
-      expect(find.text('Intraday (MIS)'), findsOneWidget);
-      expect(find.text('Order Type'), findsOneWidget);
-
-      // 7. Open the Order Type list: only Market and Limit are offered —
-      // CO/BO/AMO are gone for good, and SL/SL-M/GTT stay hidden until the
-      // backend's Phase 6b is live. Then pick Limit.
-      await tester.tap(find.text('Market (Instant LTP)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Limit (Specified Price)'), findsOneWidget);
-      expect(find.text('SL (Stop-Limit)'), findsNothing);
-      expect(find.text('SL-M (Stop-Market)'), findsNothing);
-      expect(find.text('Cover Order (CO)'), findsNothing);
-      expect(find.text('Bracket Order (BO / Robo)'), findsNothing);
-      expect(find.textContaining('AMO'), findsNothing);
-      expect(find.textContaining('GTT'), findsNothing);
-      await tester.tap(find.text('Limit (Specified Price)').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Limit Price (₹)'), findsOneWidget);
-
-      // 8. Place the order and dismiss the summary dialog.
-      final placeOrderFinder = find.text('PLACE BUY ORDER');
-      await tester.ensureVisible(placeOrderFinder);
-      await tester.tap(placeOrderFinder);
-      await tester.pumpAndSettle();
-      expect(find.text('BUY Order Placed (Demo)'), findsOneWidget);
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
+      // 6. Futures are mock data with no server record and the backend does
+      // not accept futures orders yet, so Buy/Sell stay disabled with a note.
+      // (The live Equity order ticket is covered by order_ticket_test.dart.)
+      expect(find.text('Trading opens soon'), findsOneWidget);
+      expect(
+        tester
+            .widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'BUY'))
+            .onPressed,
+        isNull,
+      );
 
       // Pop the detail screen, back to the Futures sub-tab.
       await tester.tap(find.byType(BackButton));
