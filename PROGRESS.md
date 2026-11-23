@@ -42,6 +42,31 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 2 "Done when" run on the live server — 2026-11-23
+- **What:** ran the PHASE_2 §8 checklist with real orders (app screens, plus
+  the API for server-only checks) and wrote the Pass/Fail report with
+  screenshots for the backend developer:
+  `docs/paper-trading/PHASE_2_TEST_REPORT.md` (+ `phase2-screenshots/`).
+- **Result:** 6 PASS, 3 PARTIAL, 1 NOT TESTED, 1 IN PROGRESS. New this run, all
+  live: short sell (margin in the preview and blocked after, SHORT row with the
+  right loss sign), Square off all with a long + a short ("Closed 2 positions",
+  margin released), same-`client_order_id`-twice returns the same order,
+  refusal payloads (`insufficient_funds`, `exceeds_freeze_quantity`,
+  `invalid_price` range), cancel of a filled order, and the ledger chaining to
+  the wallet to the paisa.
+- **Open:** (a) item 11 — pending limit **order 21** (buy 1 ADANIENT @ ₹2,300)
+  must be checked after 15:30 IST for `expired` and its ₹2,300 released;
+  (b) item 10 and the short-selling-off half of item 4 need the admin to flip
+  settings; (c) item 7 asks the backend whether the Positions tab should
+  refresh on a timer (today it refreshes on the user's trades, `order.updated`,
+  pull and resume — never continuously); (d) the rejection reasons not
+  triggerable now (`market_closed` etc.) are covered by unit tests only.
+- **Backend findings in the report:** equity `tick_size` `10.00` looks wrong;
+  docs still show the old Reverb key and dotted event names; extra fields
+  (`maintenance_status`, `liquidation_risk`) are present.
+- **Tests:** one new (positions of a switched-off segment stay visible and
+  closable); all 264 pass.
+
 ### Phase 1 leftover (paper trading), live prices — 2026-11-23
 - **Why prices were not moving:** nothing subscribed to the price channels.
   Every screen showed the price from the moment it loaded. The socket was

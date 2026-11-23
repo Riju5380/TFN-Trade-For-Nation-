@@ -9,6 +9,7 @@ import 'package:tfn/features/trading/models/order_result_model.dart';
 import 'package:tfn/features/trading/models/paper_order_model.dart';
 import 'package:tfn/features/trading/models/paper_position_model.dart';
 import 'package:tfn/features/trading/models/paper_trade_model.dart';
+import 'package:tfn/features/trading/models/segment_status_model.dart';
 import 'package:tfn/features/trading/models/wallet_balances_model.dart';
 import 'package:tfn/features/trading/models/wallet_transaction_model.dart';
 import 'package:tfn/features/trading/providers/trades_provider.dart';
@@ -394,6 +395,46 @@ void main() {
 
       expect(find.text('OWNED'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Exit'), findsNothing);
+    });
+  });
+
+  group('when the admin switches equity off', () {
+    testWidgets('open positions stay visible and can still be closed',
+        (WidgetTester tester) async {
+      final fake = FakePaperTradingRepository()
+        ..positionsResult = PositionsResult(
+          positions: [position(1, 'LONGCO')],
+          totals: const PositionTotals(),
+        );
+      // The server lists equity as disabled and closed ("disabled").
+      final segments = FakeSegmentsRepository(
+        info: SegmentsInfo(segments: [
+          testSegment('equity', enabled: false, isOpen: false),
+        ]),
+      );
+      final container = ProviderContainer(overrides: [
+        ...loggedInAuthOverrides(),
+        ...paperWalletOverrides(trading: fake, segments: segments),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(authProvider.notifier).restoreSession();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: PortfolioScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Still listed, with an Exit button (closing is always allowed).
+      expect(find.text('LONGCO'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Exit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Exit position'));
+      await tester.pumpAndSettle();
+
+      expect(fake.squareOffClientIds.length, 1);
+      expect(tester.takeException(), isNull);
     });
   });
 
