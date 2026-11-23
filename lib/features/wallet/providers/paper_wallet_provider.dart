@@ -1,7 +1,9 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/payments/razorpay_checkout_service.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../trading/models/wallet_balances_model.dart';
 import '../models/paper_wallet_model.dart';
 import '../models/subscription_order_model.dart';
 import '../repository/paper_wallet_repository.dart';
@@ -70,7 +72,14 @@ class PaperWalletState {
 ///
 /// Mirrors the course-purchase flow (`CourseDetailNotifier.purchase`): create
 /// a Razorpay order on the backend, open Checkout, then verify the payment.
-class PaperWalletNotifier extends StateNotifier<PaperWalletState> {
+///
+/// It also listens to the app lifecycle ([WidgetsBindingObserver]): whenever
+/// the app returns to the foreground it re-reads the wallet. WHY: an admin can
+/// grant Paper Trading access with no payment in the app, and access must be
+/// decided from `is_active` alone — so a user who was granted access while the
+/// app sat in the background gets in as soon as they reopen it.
+class PaperWalletNotifier extends StateNotifier<PaperWalletState>
+    with WidgetsBindingObserver {
   final PaperWalletRepository _repository;
   final Ref _ref;
 
@@ -79,18 +88,53 @@ class PaperWalletNotifier extends StateNotifier<PaperWalletState> {
 
   /// Constructs the notifier. The provider below calls [load] right after.
   PaperWalletNotifier(this._repository, this._ref)
-      : super(const PaperWalletState());
+      : super(const PaperWalletState()) {
+    // ensureInitialized is a no-op in the running app and keeps plain unit
+    // tests (no widget binding yet) from crashing.
+    WidgetsFlutterBinding.ensureInitialized().addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed) {
+      load(silent: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Replaces the cash figures of the loaded wallet with the `wallet` block
+  /// from an order, cancel or square-off response (or an `order.updated`
+  /// event), so the Market header updates instantly. Does nothing before the
+  /// first load.
+  void applyBalances(WalletBalances balances) {
+    final current = state.wallet;
+    if (current == null) return;
+    state = state.copyWith(wallet: current.withBalances(balances));
+  }
 
   /// Fetches `GET /paper-trading/wallet` and stores the result.
   ///
-  /// Called when the Market tab opens and after a successful payment. A 401
-  /// logs the user out (their token is dead); any other failure becomes
-  /// [PaperWalletState.loadError] so the gate can show a Retry button.
-  Future<void> load() async {
+  /// Called when the Market tab opens, after a successful payment, and when
+  /// the app is resumed. A 401 logs the user out (their token is dead); any
+  /// other failure becomes [PaperWalletState.loadError] so the gate can show
+  /// a Retry button.
+  ///
+  /// With [silent] true (the resume refresh) an already-loaded wallet stays on
+  /// screen: no spinner, and a failed refresh is ignored rather than replacing
+  /// a working screen with an error.
+  Future<void> load({bool silent = false}) async {
     final token = _ref.read(authProvider).token;
     if (token == null) return;
 
-    state = state.copyWith(isLoading: true, clearLoadError: true);
+    final quiet = silent && state.wallet != null;
+    if (!quiet) {
+      state = state.copyWith(isLoading: true, clearLoadError: true);
+    }
     try {
       final wallet = await _repository.fetchWallet(token: token);
       if (!mounted) return;
@@ -101,8 +145,10 @@ class PaperWalletNotifier extends StateNotifier<PaperWalletState> {
         await _ref.read(authProvider.notifier).logout();
         return;
       }
+      if (quiet) return;
       state = state.copyWith(isLoading: false, loadError: e.message);
     } catch (_) {
+      if (quiet) return;
       // Not an API error — the request never reached the server (offline,
       // timeout, bad response). Same Retry UI, friendlier wording.
       if (!mounted) return;

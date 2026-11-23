@@ -6,8 +6,8 @@ import '../models/paper_wallet_model.dart';
 /// paid quarter lasts (docs/paper-trading/PHASE_1_Foundation.md §6.3).
 ///
 /// Display only — it formats what the server sent and never computes money.
-/// From backend Phase 2 this card shows `available_balance` instead of
-/// `balance`; that is a one-line change here once the model gains the field.
+/// Shows `available_balance` (the spendable figure, after money held for
+/// pending orders and margin), not the raw `balance` (PHASE_2 §6.9).
 class WalletSummaryCard extends StatelessWidget {
   /// The active wallet to summarise.
   final PaperWallet wallet;
@@ -44,9 +44,9 @@ class WalletSummaryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Virtual balance', style: theme.textTheme.labelSmall),
+                Text('Available balance', style: theme.textTheme.labelSmall),
                 Text(
-                  formatRupees(wallet.balance.toDouble()),
+                  formatRupees(wallet.availableBalance),
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),

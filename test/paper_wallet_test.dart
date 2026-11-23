@@ -107,7 +107,7 @@ void main() {
 
     // The wallet card above the tabs shows the balance (Indian grouping) and
     // the quarter's expiry.
-    expect(find.text('Virtual balance'), findsOneWidget);
+    expect(find.text('Available balance'), findsOneWidget);
     expect(find.text('₹1,00,000'), findsOneWidget);
     expect(find.textContaining('Expires in'), findsOneWidget);
   });

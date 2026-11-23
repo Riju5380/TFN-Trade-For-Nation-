@@ -1,9 +1,15 @@
+import '../../trading/models/money_parsing.dart';
+import '../../trading/models/wallet_balances_model.dart';
+
 /// The user's Paper Trading wallet, as returned by
-/// `GET /paper-trading/wallet` (docs/paper-trading/PHASE_1_Foundation.md §9).
+/// `GET /paper-trading/wallet` (docs/paper-trading/PHASE_1_Foundation.md §9
+/// and PHASE_2 §9).
 ///
-/// Phase 1 only has four keys. Phase 2 adds `blocked_balance`,
-/// `available_balance` etc.; unknown keys are ignored on purpose (the API is
-/// additive — README rule 10), so this model keeps working when they arrive.
+/// Phase 1 had four keys. Phase 2 adds five more (`blocked_balance`,
+/// `available_balance`, `unrealized_pnl`, `account_value`, `margin_used`).
+/// Unknown keys are ignored on purpose (the API is additive — README rule
+/// 10), and the five new ones fall back to sensible values when an older
+/// server omits them, so this model works against either.
 class PaperWallet {
   /// Virtual balance in rupees.
   ///
@@ -22,13 +28,76 @@ class PaperWallet {
   /// End of the paid quarter, or `null` if there is no wallet row yet.
   final DateTime? quarterEnd;
 
-  /// Constructs a [PaperWallet].
+  /// Money held for pending limit orders and short-sale margin, or `null`
+  /// when the server did not send it (read through [blockedBalance]).
+  final double? _blockedBalance;
+
+  /// Spendable money, or `null` when not sent (read via [availableBalance]).
+  final double? _availableBalance;
+
+  /// Open-position profit/loss, or `null` when not sent.
+  final double? _unrealizedPnl;
+
+  /// Cash plus open positions' value, or `null` when not sent.
+  final double? _accountValue;
+
+  /// Margin currently used by short positions, or `null` when not sent.
+  final double? _marginUsed;
+
+  /// Constructs a [PaperWallet]. The Phase 2 money fields are optional so
+  /// Phase 1 style wallets (and old tests) still build.
   const PaperWallet({
     required this.balance,
     required this.isActive,
     this.quarterStart,
     this.quarterEnd,
-  });
+    double? blockedBalance,
+    double? availableBalance,
+    double? unrealizedPnl,
+    double? accountValue,
+    double? marginUsed,
+  })  : _blockedBalance = blockedBalance,
+        _availableBalance = availableBalance,
+        _unrealizedPnl = unrealizedPnl,
+        _accountValue = accountValue,
+        _marginUsed = marginUsed;
+
+  /// Money held for pending orders and margin (0 when unknown).
+  double get blockedBalance => _blockedBalance ?? 0;
+
+  /// **The** spendable figure shown in the Market header and used for "can I
+  /// afford it". Falls back to [balance] only for an older server that does
+  /// not send `available_balance`.
+  double get availableBalance => _availableBalance ?? balance.toDouble();
+
+  /// Profit/loss on open positions (0 when unknown).
+  double get unrealizedPnl => _unrealizedPnl ?? 0;
+
+  /// Total account value (falls back to [balance]).
+  double get accountValue => _accountValue ?? balance.toDouble();
+
+  /// Margin used by short positions (0 when unknown).
+  double get marginUsed => _marginUsed ?? 0;
+
+  /// Returns this wallet with its three cash figures replaced by [balances],
+  /// the `wallet` block from an order response or `order.updated` event.
+  ///
+  /// WHY: lets the header update the instant a trade happens, without an
+  /// extra `GET /wallet`. P&L and account value are left as they were — they
+  /// refresh on the next full load.
+  PaperWallet withBalances(WalletBalances balances) {
+    return PaperWallet(
+      balance: balances.balance,
+      isActive: isActive,
+      quarterStart: quarterStart,
+      quarterEnd: quarterEnd,
+      blockedBalance: balances.blockedBalance,
+      availableBalance: balances.availableBalance,
+      unrealizedPnl: _unrealizedPnl,
+      accountValue: _accountValue,
+      marginUsed: _marginUsed,
+    );
+  }
 
   /// A user who has never subscribed (the backend answers this shape when
   /// there is no wallet row: balance 0, inactive, null dates).
@@ -41,6 +110,11 @@ class PaperWallet {
       isActive: json['is_active'] as bool? ?? false,
       quarterStart: _parseDate(json['quarter_start_date']),
       quarterEnd: _parseDate(json['quarter_end_date']),
+      blockedBalance: parseMoney(json['blocked_balance']),
+      availableBalance: parseMoney(json['available_balance']),
+      unrealizedPnl: parseMoney(json['unrealized_pnl']),
+      accountValue: parseMoney(json['account_value']),
+      marginUsed: parseMoney(json['margin_used']),
     );
   }
 

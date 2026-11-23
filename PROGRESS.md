@@ -42,6 +42,37 @@ its backend contract arrived.
 
 ## Log
 
+### Phase 2 (paper trading), data layer — 2026-11-23
+- **What:** the groundwork for the equity order engine, built against the
+  live API (no screens yet). (1) The wallet model has the five new Phase 2
+  fields and the Market header card now shows `available_balance`. (2) The
+  wallet is re-read whenever the app returns to the foreground, so a user an
+  admin granted access to gets in on reopen (access is decided from
+  `is_active` only). (3) New models for orders, trades, positions, previews,
+  the cash ledger and paged lists, plus `OrderRejection`, which turns each
+  backend `reason` into friendly text. (4) `PaperTradingRepository` covers all
+  11 Phase 2 endpoints; `ApiClient` gained `delete`.
+- **Checked live (23 Nov):** wallet, positions, holdings, orders, trades,
+  ledger and preview all answer in the documented shapes. Equity is still
+  disabled on the server, so placing an order is untested — that waits for
+  the backend developer to switch it on.
+- **Not done:** the realtime 401 on `/broadcasting/auth` (handled inside the
+  pusher plugin, so any non-200 already counts as "refused"); all screens;
+  the `order.updated` listener; the fake watchlist is still seeded in memory.
+- **Learning note (money as strings):** the backend sends most money as strings
+  (`"2874.30"`) so no precision is lost; `parseMoney` turns them into numbers
+  for display only. The app never computes fills, charges or P&L — the server
+  does, and the app only formats the answer.
+- **Learning note (idempotency):** every order carries a `client_order_id`
+  UUID made once per user action. Retrying a timeout with the SAME id cannot
+  create a second order.
+- **Learning note (WidgetsBindingObserver):** `PaperWalletNotifier` listens to
+  app lifecycle changes; on `resumed` it silently refreshes the wallet (no
+  spinner, and a failed refresh never replaces a working screen).
+- **Tests:** `test/paper_trading_engine_test.dart` (25 tests); all 176 pass.
+- **Next:** order ticket (preview + place), then Orders, Portfolio, Ledger and
+  the `order.updated` listener.
+
 ### Phase 1 (paper trading): segment-driven Market tabs + Equity — 2026-11-21
 - **What:** the Market sub-tabs now come from `GET /paper-trading/segments`.
   Watchlist is always shown; Equity / Futures / Options / Commodity / IPOs

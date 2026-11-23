@@ -57,6 +57,19 @@ class ApiClient {
     return _decode(response);
   }
 
+  /// Sends a `DELETE` request to `${ApiConfig.baseUrl}$path`, decoding the
+  /// JSON response on success. Used to cancel a pending paper-trading order
+  /// (`DELETE /paper-trading/orders/{id}`), which answers with the updated
+  /// order and wallet rather than an empty body.
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    String? token,
+  }) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}$path');
+    final response = await _client.delete(uri, headers: _headers(token: token));
+    return _decode(response);
+  }
+
   /// Decodes a JSON response body, throwing [ApiException] for any non-2xx
   /// status using the error shape documented in the API doc's §6.
   Map<String, dynamic> _decode(http.Response response) {
