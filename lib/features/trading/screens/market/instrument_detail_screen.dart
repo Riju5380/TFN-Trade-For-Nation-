@@ -6,6 +6,8 @@ import '../../models/instrument_model.dart';
 import '../../providers/price_feed_provider.dart';
 import '../../providers/price_store_provider.dart';
 import '../../providers/segments_provider.dart';
+import '../../../wallet/providers/paper_wallet_provider.dart';
+import '../../utils/futures_expiry.dart';
 import '../../utils/order_block_reason.dart';
 import 'instrument_chart_screen.dart';
 import '../../widgets/bid_ask_row.dart';
@@ -103,6 +105,13 @@ class InstrumentDetailScreen extends ConsumerWidget {
     final blockReason =
         orderBlockReason(current, ref.watch(segmentsProvider).info);
     final tradingEnabled = blockReason == null;
+    // Gap losses after an automatic square-off can leave the cash balance below
+    // zero: the account may then only CLOSE positions, so BUY (which would open
+    // one) is blocked here and the server enforces the rest (PHASE_3 §6.6).
+    final cashLocked =
+        ref.watch(paperWalletProvider.select((s) => s.wallet?.isCashLocked)) ??
+            false;
+    final buyEnabled = tradingEnabled && !cashLocked;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isPositive = current.isPositive;
@@ -167,6 +176,17 @@ class InstrumentDetailScreen extends ConsumerWidget {
                     // instruments that exist on the server.
                     if (current.id != null)
                       BidAskRow(instrumentId: current.id!),
+                    // A futures contract: expiry, lot size and the expiry-day
+                    // note (new positions stop shortly before the close).
+                    if (current.segment == MarketSegment.futures)
+                      _ContractInfo(
+                        instrument: current,
+                        closeTime: ref
+                            .watch(segmentsProvider)
+                            .info
+                            ?.byKey('futures')
+                            ?.closeTime,
+                      ),
                     const SizedBox(height: 20),
 
                     // Session High / Low / Prev Close metrics
@@ -226,9 +246,11 @@ class InstrumentDetailScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // A null onPressed is how Flutter disables a button.
-                  if (!tradingEnabled) ...[
+                  if (!tradingEnabled || cashLocked) ...[
                     Text(
-                      blockReason ?? '',
+                      blockReason ??
+                          'Your account can only close positions until the '
+                              'balance is positive.',
                       style: theme.textTheme.bodySmall
                           ?.copyWith(color: colorScheme.onSurfaceVariant),
                     ),
@@ -238,7 +260,7 @@ class InstrumentDetailScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: ElevatedButton(
-                          onPressed: tradingEnabled
+                          onPressed: buyEnabled
                               ? () => _openOrderSheet(context, true)
                               : null,
                           style: ElevatedButton.styleFrom(
@@ -284,6 +306,55 @@ class InstrumentDetailScreen extends ConsumerWidget {
               ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
         ),
       ],
+    );
+  }
+}
+
+/// A futures contract's facts under the price: expiry date, lot size, open
+/// interest, and the expiry-day note once only closing orders are accepted.
+///
+/// Every figure is the server's (`expiry_date`, `lot_size`, `oi`); the note is a
+/// heads-up built from the segment's close time (see [expiryDayNote]).
+class _ContractInfo extends StatelessWidget {
+  final Instrument instrument;
+
+  /// The futures segment's close time (`HH:mm`), or `null` if unknown.
+  final String? closeTime;
+
+  const _ContractInfo({required this.instrument, this.closeTime});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final oi = instrument.openInterest;
+    final note = expiryDayNote(
+      expiry: instrument.expiryDate,
+      now: DateTime.now(),
+      closeTime: closeTime,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Expiry ${expiryLabel(instrument.expiryDate)}  ·  '
+            '1 lot = ${instrument.lotSize} units'
+            '${oi == null ? '' : '  ·  OI $oi'}',
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                note,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.error),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

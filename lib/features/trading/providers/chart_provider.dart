@@ -95,3 +95,25 @@ final dayTargetsProvider =
         .fetchDayTargets(token: token, instrumentId: id),
   );
 });
+
+/// The lot size of one instrument (units per lot), read once and remembered.
+///
+/// WHY: a position row carries contracts only — never `lot_size` — so a futures
+/// row asks the instrument detail for it, to show "2 lots (150)" instead of a
+/// bare "150". Unlike [instrumentDetailProvider] it does not refresh itself: a
+/// lot size does not change. Any failure answers 1, so the row falls back to
+/// showing the plain contract count.
+final instrumentLotSizeProvider =
+    FutureProvider.family<int, int>((ref, id) async {
+  try {
+    final detail = await _guard(
+      ref,
+      (token) => ref
+          .read(chartRepositoryProvider)
+          .fetchInstrumentDetail(token: token, instrumentId: id),
+    );
+    return detail.lotSize < 1 ? 1 : detail.lotSize;
+  } catch (_) {
+    return 1;
+  }
+});

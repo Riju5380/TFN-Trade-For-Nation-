@@ -58,6 +58,13 @@ class WalletSummaryCard extends StatelessWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
+                  // Money held as margin for futures and shorts (PHASE_3 §6.4).
+                  if (wallet.marginUsed > 0)
+                    Text(
+                      'Margin used ${formatRupees(wallet.marginUsed)}',
+                      style: theme.textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
                 ],
               ),
             ),

@@ -163,6 +163,10 @@ class InstrumentDetail {
   /// The instrument's ISIN code.
   final String? isin;
 
+  /// Units per lot (1 for a share). Positions carry contracts only, so this is
+  /// what turns "75 contracts" back into "1 lot" for display.
+  final int lotSize;
+
   /// Constructs an [InstrumentDetail].
   const InstrumentDetail({
     required this.chart,
@@ -170,6 +174,7 @@ class InstrumentDetail {
     this.ask,
     this.freezeQuantity,
     this.isin,
+    this.lotSize = 1,
   });
 
   /// Used when the detail cannot be loaded: the standard chart settings and no
@@ -185,6 +190,7 @@ class InstrumentDetail {
       ask: parseMoney(data['ask']),
       freezeQuantity: (data['freeze_quantity'] as num?)?.toInt(),
       isin: data['isin'] as String?,
+      lotSize: (data['lot_size'] as num?)?.toInt() ?? 1,
     );
   }
 

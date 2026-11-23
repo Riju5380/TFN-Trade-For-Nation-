@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tfn/app.dart';
 import 'package:tfn/features/shell/widgets/bottom_nav_bar.dart';
+import 'package:tfn/features/trading/models/underlying_model.dart';
 import 'package:tfn/features/trading/widgets/instrument_list_item.dart';
 import 'helpers/fake_auth.dart';
 import 'helpers/fake_community_chat.dart';
 import 'helpers/fake_live_calls.dart';
+import 'helpers/fake_paper_trading.dart';
 import 'helpers/fake_paper_wallet.dart';
 
 /// Automated widget test for the Phase 1 Market tab: the Watchlist/Futures/
@@ -23,7 +25,20 @@ void main() {
             ...loggedInAuthOverrides(),
             ...liveCallsOverrides(),
             ...communityChatOverrides(),
-            ...paperWalletOverrides(),
+            ...paperWalletOverrides(
+                instruments: FakeInstrumentsRepository()
+                  ..underlyings = [
+                    const Underlying(
+                        id: 1,
+                        name: 'NIFTY',
+                        kind: 'index',
+                        futuresExpiries: ['2026-11-26']),
+                    const Underlying(
+                        id: 2,
+                        name: 'RELIANCE',
+                        kind: 'stock',
+                        futuresExpiries: ['2026-11-26']),
+                  ]),
           ],
           child: const TfnApp(),
         ),
@@ -36,49 +51,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Your watchlist is empty'), findsOneWidget);
 
-      // 2. Switch to the Futures sub-tab.
+      // 2. Switch to the Futures sub-tab: the first level is the list of
+      // underlyings the server has contracts for.
       await tester.tap(find.text('Futures'));
       await tester.pumpAndSettle();
-      expect(find.text('RELIANCE24DECFUT'), findsOneWidget);
-      expect(find.text('SBIN24DECFUT'), findsOneWidget);
+      expect(find.text('NIFTY'), findsOneWidget);
+      expect(find.text('RELIANCE'), findsOneWidget);
 
       // 3. The shared search bar filters whichever sub-tab is active.
-      await tester.enterText(find.byType(TextField), 'SBIN');
+      await tester.enterText(find.byType(TextField), 'REL');
       await tester.pumpAndSettle();
-      expect(find.text('SBIN24DECFUT'), findsOneWidget);
-      expect(find.text('RELIANCE24DECFUT'), findsNothing);
+      expect(find.text('RELIANCE'), findsOneWidget);
+      expect(find.text('NIFTY'), findsNothing);
 
       await tester.tap(find.byIcon(Icons.clear));
       await tester.pumpAndSettle();
-      expect(find.text('RELIANCE24DECFUT'), findsOneWidget);
+      expect(find.text('NIFTY'), findsOneWidget);
 
-      // 4. Futures are mock data with no server record yet, so they cannot be
-      // starred: the row has no star at all (starring real shares is covered
-      // by watchlist_test.dart).
-      final relianceCard =
-          find.widgetWithText(InstrumentListItem, 'RELIANCE24DECFUT');
+      // 4. Options are still mock data with no server record yet, so they
+      // cannot be starred: the row has no star at all (starring real shares
+      // is covered by watchlist_test.dart).
+      await tester.ensureVisible(find.text('Options'));
+      await tester.tap(find.text('Options'));
+      await tester.pumpAndSettle();
+      final optionCard =
+          find.widgetWithText(InstrumentListItem, 'NIFTY24DEC24000CE');
       expect(
         find.descendant(
-          of: relianceCard,
+          of: optionCard,
           matching: find.byIcon(Icons.star_border_rounded),
         ),
         findsNothing,
       );
 
-      await tester.tap(find.text('Futures'));
-      await tester.pumpAndSettle();
-
       // 5. Tap the instrument (not the star) to open its detail screen.
-      await tester.tap(find.text('RELIANCE24DECFUT'));
+      await tester.tap(find.text('NIFTY24DEC24000CE'));
       await tester.pumpAndSettle();
-      expect(find.text('Reliance Industries Futures — Dec Expiry'),
-          findsOneWidget);
       expect(find.text('High'), findsOneWidget);
       expect(
           find.text('(available once this market goes live)'), findsOneWidget);
 
-      // 6. Futures are mock data with no server record and the backend does
-      // not accept futures orders yet, so Buy/Sell stay disabled with a note.
+      // 6. Options are mock data with no server record and the backend does
+      // not accept options orders yet, so Buy/Sell stay disabled with a note.
       // (The live Equity order ticket is covered by order_ticket_test.dart.)
       expect(find.text('Trading opens soon'), findsOneWidget);
       expect(
@@ -88,7 +102,7 @@ void main() {
         isNull,
       );
 
-      // Pop the detail screen, back to the Futures sub-tab.
+      // Pop the detail screen, back to the Options sub-tab.
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 

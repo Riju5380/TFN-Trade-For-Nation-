@@ -47,6 +47,13 @@ class PaperPosition {
   /// True while live prices are paused for this row.
   final bool isStale;
 
+  /// How close the ACCOUNT is to automatic square-off: `ok`, `warning` or
+  /// `critical`. `null` on a row with no margin (a long share), and on every
+  /// margin row while any margin position has no fresh price — so for a margin
+  /// row `null` means "unknown", never "fine" (PHASE_3 §5). The same value on
+  /// every margin row: it describes the whole account.
+  final String? liquidationRisk;
+
   /// Constructs a [PaperPosition].
   const PaperPosition({
     required this.id,
@@ -62,6 +69,7 @@ class PaperPosition {
     this.realizedPnl = 0,
     this.dayChangePercent,
     this.isStale = false,
+    this.liquidationRisk,
   });
 
   /// Builds a position from the API's row object.
@@ -80,11 +88,16 @@ class PaperPosition {
       realizedPnl: parseMoney(json['realized_pnl']) ?? 0,
       dayChangePercent: parseMoney(json['day_change_percent']),
       isStale: json['is_stale'] as bool? ?? false,
+      liquidationRisk: json['liquidation_risk'] as String?,
     );
   }
 
   /// Absolute share count for display ("10", never "-10").
   int get quantity => netQuantity.abs();
+
+  /// True when margin is held for this row (a future, or a short), so the
+  /// risk badge applies to it.
+  bool get isMargin => marginBlocked > 0;
 
   /// True for a short position.
   bool get isShort => side == 'short' || netQuantity < 0;

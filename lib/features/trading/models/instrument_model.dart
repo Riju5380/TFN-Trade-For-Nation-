@@ -75,6 +75,15 @@ class Instrument {
   /// True for an index such as NIFTY 50: shown, never traded.
   final bool isIndex;
 
+  /// Expiry date (`YYYY-MM-DD`) of a futures/options contract, else `null`.
+  final String? expiryDate;
+
+  /// The underlying's ticker for a contract (e.g. `NIFTY`), else `null`.
+  final String? underlying;
+
+  /// Open interest (contracts outstanding) for a contract, else `null`.
+  final int? openInterest;
+
   /// Constructs an [Instrument] instance. The live-only fields default to the
   /// values mock data needs, so the existing `const` mock lists still compile.
   const Instrument({
@@ -93,6 +102,9 @@ class Instrument {
     this.isTradable = true,
     this.isStale = false,
     this.isIndex = false,
+    this.expiryDate,
+    this.underlying,
+    this.openInterest,
   });
 
   /// Builds an instrument from one row of `GET /paper-trading/instruments`
@@ -127,6 +139,9 @@ class Instrument {
       isTradable: json['is_tradable'] as bool? ?? true,
       isStale: !hasPrice || (p['is_stale'] as bool? ?? false),
       isIndex: json['instrument_type'] == 'INDEX',
+      expiryDate: json['expiry_date'] as String?,
+      underlying: json['underlying'] as String?,
+      openInterest: (p['oi'] as num?)?.toInt(),
     );
   }
 
@@ -159,6 +174,9 @@ class Instrument {
       isTradable: isTradable,
       isStale: false,
       isIndex: isIndex,
+      expiryDate: expiryDate,
+      underlying: underlying,
+      openInterest: openInterest,
     );
   }
 }

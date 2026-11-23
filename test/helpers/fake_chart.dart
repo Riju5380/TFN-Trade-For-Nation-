@@ -73,6 +73,9 @@ class FakeChartRepository implements ChartRepository {
   /// Set to make [fetchInstrumentDetail] throw.
   Object? detailError;
 
+  /// The lot size [fetchInstrumentDetail] answers with (1 = a share).
+  int lotSize = 1;
+
   /// How many times the detail was requested (the page re-reads it).
   int detailCalls = 0;
 
@@ -92,7 +95,12 @@ class FakeChartRepository implements ChartRepository {
   }) async {
     detailCalls++;
     if (detailError != null) throw detailError!;
-    return InstrumentDetail(chart: config, bid: bid, ask: ask);
+    return InstrumentDetail(
+      chart: config,
+      bid: bid,
+      ask: ask,
+      lotSize: lotSize,
+    );
   }
 
   @override

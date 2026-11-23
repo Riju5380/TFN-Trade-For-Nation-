@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tfn/core/realtime/reverb_socket_service.dart';
+import 'package:tfn/core/storage/seen_trade_storage.dart';
 import 'package:tfn/features/trading/models/segment_status_model.dart';
 import 'package:tfn/features/trading/repository/chart_repository.dart';
 import 'package:tfn/features/trading/repository/instruments_repository.dart';
@@ -162,6 +163,7 @@ List<Override> paperWalletOverrides({
   ReverbSocketService? socket,
   WatchlistRepository? watchlist,
   ChartRepository? chart,
+  SeenTradeStorage? seenTrades,
 }) {
   return [
     paperWalletRepositoryProvider
@@ -175,8 +177,31 @@ List<Override> paperWalletOverrides({
     chartRepositoryProvider.overrideWithValue(chart ?? FakeChartRepository()),
     watchlistRepositoryProvider
         .overrideWithValue(watchlist ?? FakeWatchlistRepository()),
+    // The system-close notice remembers the last trade it showed.
+    seenTradeStorageProvider
+        .overrideWithValue(seenTrades ?? FakeSeenTradeStorage()),
     // The Market gate listens for order updates; never open a real socket.
     reverbSocketServiceProvider
         .overrideWithValue(socket ?? FakeReverbSocketService()),
   ];
+}
+
+/// In-memory [SeenTradeStorage]: starts empty (so the first system-close check
+/// only sets a baseline) and records what was saved.
+class FakeSeenTradeStorage implements SeenTradeStorage {
+  /// The remembered highest trade id per user id.
+  final Map<int, int> saved = {};
+
+  /// Constructs the fake, optionally pre-filled to simulate an earlier run.
+  FakeSeenTradeStorage({Map<int, int>? initial}) {
+    if (initial != null) saved.addAll(initial);
+  }
+
+  @override
+  Future<int?> readLastSeen(int userId) async => saved[userId];
+
+  @override
+  Future<void> saveLastSeen(int userId, int tradeId) async {
+    saved[userId] = tradeId;
+  }
 }

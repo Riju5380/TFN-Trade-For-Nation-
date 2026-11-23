@@ -44,6 +44,11 @@ class PaperWallet {
   /// Margin currently used by short positions, or `null` when not sent.
   final double? _marginUsed;
 
+  /// Account risk: `ok`, `warning` or `critical`; `null` when a margin
+  /// position has no fresh price, and also when an older server omits the key
+  /// (PHASE_3 §6.4: treat a missing key as `null`). Never read `null` as fine.
+  final String? maintenanceStatus;
+
   /// Constructs a [PaperWallet]. The Phase 2 money fields are optional so
   /// Phase 1 style wallets (and old tests) still build.
   const PaperWallet({
@@ -56,6 +61,7 @@ class PaperWallet {
     double? unrealizedPnl,
     double? accountValue,
     double? marginUsed,
+    this.maintenanceStatus,
   })  : _blockedBalance = blockedBalance,
         _availableBalance = availableBalance,
         _unrealizedPnl = unrealizedPnl,
@@ -76,8 +82,16 @@ class PaperWallet {
   /// Total account value (falls back to [balance]).
   double get accountValue => _accountValue ?? balance.toDouble();
 
-  /// Margin used by short positions (0 when unknown).
+  /// Margin used by futures and short positions (0 when unknown).
   double get marginUsed => _marginUsed ?? 0;
+
+  /// True when the cash balance is below zero (gap losses after an automatic
+  /// square-off). The account may then only CLOSE positions (PHASE_3 §6.6).
+  bool get isCashLocked => balance < 0;
+
+  /// True when the account risk banner should show (`warning` or `critical`).
+  bool get hasRiskWarning =>
+      maintenanceStatus == 'warning' || maintenanceStatus == 'critical';
 
   /// Returns this wallet with its three cash figures replaced by [balances],
   /// the `wallet` block from an order response or `order.updated` event.
@@ -96,6 +110,7 @@ class PaperWallet {
       unrealizedPnl: _unrealizedPnl,
       accountValue: _accountValue,
       marginUsed: _marginUsed,
+      maintenanceStatus: maintenanceStatus,
     );
   }
 
@@ -115,6 +130,7 @@ class PaperWallet {
       unrealizedPnl: parseMoney(json['unrealized_pnl']),
       accountValue: parseMoney(json['account_value']),
       marginUsed: parseMoney(json['margin_used']),
+      maintenanceStatus: json['maintenance_status'] as String?,
     );
   }
 

@@ -9,6 +9,7 @@ import 'package:tfn/features/trading/models/paged_result_model.dart';
 import 'package:tfn/features/trading/models/paper_order_model.dart';
 import 'package:tfn/features/trading/models/paper_position_model.dart';
 import 'package:tfn/features/trading/models/paper_trade_model.dart';
+import 'package:tfn/features/trading/models/underlying_model.dart';
 import 'package:tfn/features/trading/models/wallet_balances_model.dart';
 import 'package:tfn/features/trading/models/wallet_transaction_model.dart';
 import 'package:tfn/features/trading/repository/instruments_repository.dart';
@@ -40,6 +41,36 @@ Instrument testEquity(
   );
 }
 
+/// Builds a live-style futures contract (lot size 75 by default).
+Instrument testFuture(
+  int id,
+  String symbol, {
+  double price = 24510,
+  int lotSize = 75,
+  String underlying = 'NIFTY',
+  String expiry = '2026-11-26',
+  bool isStale = false,
+}) {
+  return Instrument(
+    id: id,
+    symbol: symbol,
+    name: '$symbol FUT',
+    price: price,
+    changeAmount: 60,
+    changePercent: 0.25,
+    high: price + 20,
+    low: price - 110,
+    prevClose: price - 60,
+    segment: MarketSegment.futures,
+    tickSize: '0.05',
+    lotSize: lotSize,
+    isStale: isStale,
+    expiryDate: expiry,
+    underlying: underlying,
+    openInterest: 987654,
+  );
+}
+
 /// In-memory [InstrumentsRepository]. Defaults to RELIANCE and TCS; set
 /// [error] to make the fetch fail. [queries] records every search text asked,
 /// so tests can check debouncing.
@@ -49,6 +80,14 @@ class FakeInstrumentsRepository implements InstrumentsRepository {
 
   /// Set to make [fetchInstruments] throw.
   Object? error;
+
+  /// The underlyings [fetchUnderlyings] returns (futures browsing).
+  List<Underlying> underlyings = [];
+
+  /// The `underlying` / `expiry` / `type` of the last contracts request.
+  String? lastUnderlying;
+  String? lastExpiry;
+  String? lastType;
 
   /// Rows per page; `null` returns everything on page 1.
   int? pageSize;
@@ -74,15 +113,23 @@ class FakeInstrumentsRepository implements InstrumentsRepository {
     String? query,
     int page = 1,
     int perPage = 100,
+    String? underlying,
+    String? expiry,
+    String? type,
   }) async {
     queries.add(query);
+    lastUnderlying = underlying;
+    lastExpiry = expiry;
+    lastType = type;
     if (error != null) throw error!;
     final q = (query ?? '').trim().toLowerCase();
     final matches = instruments
         .where((i) =>
-            q.isEmpty ||
-            i.symbol.toLowerCase().contains(q) ||
-            i.name.toLowerCase().contains(q))
+            (underlying == null || i.underlying == underlying) &&
+            (expiry == null || i.expiryDate == expiry) &&
+            (q.isEmpty ||
+                i.symbol.toLowerCase().contains(q) ||
+                i.name.toLowerCase().contains(q)))
         .toList();
     // Page the matches like the server does (pageSize null = everything).
     final size = pageSize;
@@ -97,6 +144,15 @@ class FakeInstrumentsRepository implements InstrumentsRepository {
       currentPage: page,
       lastPage: last,
     );
+  }
+
+  @override
+  Future<List<Underlying>> fetchUnderlyings({
+    required String token,
+    required String segment,
+  }) async {
+    if (error != null) throw error!;
+    return underlyings;
   }
 }
 
@@ -125,6 +181,10 @@ class FakePaperTradingRepository implements PaperTradingRepository {
 
   /// The client ids [placeOrder] saw, in order.
   final List<String> placedClientIds = [];
+
+  /// Whether the last preview/place call sent LOTS, and the number it sent.
+  bool lastInLots = false;
+  int? lastQuantity;
 
   /// The last order type and limit price [placeOrder] received.
   OrderType? lastOrderType;
@@ -220,8 +280,11 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     required int quantity,
     required OrderType orderType,
     String? limitPrice,
+    bool inLots = false,
   }) async {
     previewCalls++;
+    lastInLots = inLots;
+    lastQuantity = quantity;
     if (previewError != null) throw previewError!;
     return preview;
   }
@@ -235,8 +298,11 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     required OrderType orderType,
     required String clientOrderId,
     String? limitPrice,
+    bool inLots = false,
   }) async {
     placeCalls++;
+    lastInLots = inLots;
+    lastQuantity = quantity;
     placedClientIds.add(clientOrderId);
     lastOrderType = orderType;
     lastLimitPrice = limitPrice;
@@ -293,6 +359,9 @@ class FakePaperTradingRepository implements PaperTradingRepository {
 
   /// The holdings the server returns.
   List<PaperPosition> holdings = [];
+
+  /// Every `source=` filter the trades list was asked for, in order.
+  final List<String> sourcesAsked = [];
 
   /// The trades and ledger rows the server returns.
   List<PaperTrade> trades = [];
@@ -397,6 +466,13 @@ class FakePaperTradingRepository implements PaperTradingRepository {
     int page = 1,
     int perPage = 25,
   }) async {
+    // The app's system-close check asks by source: keep it out of the date
+    // filter bookkeeping and answer with only the matching trades.
+    if (source != null) {
+      sourcesAsked.add(source);
+      if (listError != null) throw listError!;
+      return _page(trades.where((t) => t.source == source).toList(), page);
+    }
     lastTradesFrom = from;
     lastTradesTo = to;
     if (listError != null) throw listError!;

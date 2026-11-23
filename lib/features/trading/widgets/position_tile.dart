@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/paper_position_model.dart';
 import '../utils/money_format.dart';
 import '../utils/trade_format.dart';
+import 'risk_badge.dart';
 
 /// One open position or holding (docs/paper-trading/PHASE_2 §6.6 and §6.7).
 ///
@@ -16,8 +17,29 @@ class PositionTile extends StatelessWidget {
   /// Called when Exit is tapped. `null` hides the button.
   final VoidCallback? onExit;
 
+  /// Units per lot, for a futures row (1 for a share). A position carries
+  /// contracts only, so the lot size comes from the instrument; with more than
+  /// 1 the quantity reads "2 lots (150)" instead of a bare "150".
+  final int lotSize;
+
   /// Constructs a [PositionTile].
-  const PositionTile({super.key, required this.position, this.onExit});
+  const PositionTile({
+    super.key,
+    required this.position,
+    this.onExit,
+    this.lotSize = 1,
+  });
+
+  /// The quantity text: shares as they are, a future as lots plus contracts.
+  String get _quantityText {
+    if (lotSize <= 1 || position.quantity % lotSize != 0) {
+      return position.segment == 'futures'
+          ? '${position.quantity} contracts'
+          : '${position.quantity}';
+    }
+    final lots = position.quantity ~/ lotSize;
+    return '$lots ${lots == 1 ? 'lot' : 'lots'} (${position.quantity})';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +93,7 @@ class PositionTile extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              _figure('Qty', '${position.quantity}', theme),
+              _figure('Qty', _quantityText, theme),
               _figure('Avg', formatMoney(position.averagePrice), theme),
               _figure(
                 'LTP',
@@ -103,13 +125,22 @@ class PositionTile extends StatelessWidget {
                 ),
             ],
           ),
-          if (position.isShort && position.marginBlocked > 0)
+          // Any margin row (a future, or a short share) shows what is blocked and
+          // how close the ACCOUNT is to automatic square-off.
+          if (position.isMargin)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Margin blocked ${formatMoney(position.marginBlocked)}',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Margin blocked ${formatMoney(position.marginBlocked)}',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                  RiskBadge(risk: position.liquidationRisk),
+                ],
               ),
             ),
           if (onExit != null) ...[

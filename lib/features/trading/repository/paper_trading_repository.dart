@@ -34,6 +34,7 @@ abstract class PaperTradingRepository {
     required int quantity,
     required OrderType orderType,
     String? limitPrice,
+    bool inLots = false,
   });
 
   /// `POST /orders` — places the order. [clientOrderId] is a UUID created
@@ -48,6 +49,7 @@ abstract class PaperTradingRepository {
     required OrderType orderType,
     required String clientOrderId,
     String? limitPrice,
+    bool inLots = false,
   });
 
   /// `GET /orders` — order history, newest first (includes rejected and
@@ -127,11 +129,13 @@ class ApiPaperTradingRepository implements PaperTradingRepository {
     required int quantity,
     required OrderType orderType,
     String? limitPrice,
+    bool inLots = false,
   }) {
     return {
       'instrument_id': instrumentId,
       'side': side.apiValue,
-      'quantity': quantity,
+      // Futures are ordered in LOTS; the server multiplies by the lot size.
+      (inLots ? 'lots' : 'quantity'): quantity,
       'order_type': orderType.apiValue,
       if (orderType == OrderType.limit && limitPrice != null)
         'limit_price': limitPrice,
@@ -151,6 +155,7 @@ class ApiPaperTradingRepository implements PaperTradingRepository {
     required int quantity,
     required OrderType orderType,
     String? limitPrice,
+    bool inLots = false,
   }) async {
     final json = await _client.post(
       '/paper-trading/orders/preview',
@@ -160,6 +165,7 @@ class ApiPaperTradingRepository implements PaperTradingRepository {
         quantity: quantity,
         orderType: orderType,
         limitPrice: limitPrice,
+        inLots: inLots,
       ),
       token: token,
     );
@@ -175,6 +181,7 @@ class ApiPaperTradingRepository implements PaperTradingRepository {
     required OrderType orderType,
     required String clientOrderId,
     String? limitPrice,
+    bool inLots = false,
   }) async {
     final json = await _client.post(
       '/paper-trading/orders',
@@ -185,6 +192,7 @@ class ApiPaperTradingRepository implements PaperTradingRepository {
           quantity: quantity,
           orderType: orderType,
           limitPrice: limitPrice,
+          inLots: inLots,
         ),
         'client_order_id': clientOrderId,
       },

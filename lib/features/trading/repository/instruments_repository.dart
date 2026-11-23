@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../models/instrument_model.dart';
 import '../models/paged_result_model.dart';
+import '../models/underlying_model.dart';
 
 /// Data access for the Market's instrument lists
 /// (docs/paper-trading/PHASE_1_Foundation.md §3, `GET /instruments`).
@@ -20,6 +21,16 @@ abstract class InstrumentsRepository {
     String? query,
     int page = 1,
     int perPage = 100,
+    String? underlying,
+    String? expiry,
+    String? type,
+  });
+
+  /// `GET /underlyings?segment=` — what contracts can be browsed in a
+  /// segment, with the expiry dates available (futures: PHASE_3 §3).
+  Future<List<Underlying>> fetchUnderlyings({
+    required String token,
+    required String segment,
   });
 }
 
@@ -37,11 +48,17 @@ class ApiInstrumentsRepository implements InstrumentsRepository {
     String? query,
     int page = 1,
     int perPage = 100,
+    String? underlying,
+    String? expiry,
+    String? type,
   }) async {
     final json = await _client.get(
       '/paper-trading/instruments',
       query: {
         'segment': segment,
+        if (underlying != null) 'underlying': underlying,
+        if (expiry != null) 'expiry': expiry,
+        if (type != null) 'type': type,
         if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
         'page': '$page',
         'per_page': '$perPage',
@@ -49,6 +66,22 @@ class ApiInstrumentsRepository implements InstrumentsRepository {
       token: token,
     );
     return PagedResult.fromJson(json, Instrument.fromApi);
+  }
+
+  @override
+  Future<List<Underlying>> fetchUnderlyings({
+    required String token,
+    required String segment,
+  }) async {
+    final json = await _client.get(
+      '/paper-trading/underlyings',
+      query: {'segment': segment},
+      token: token,
+    );
+    return [
+      for (final row in (json['underlyings'] as List? ?? const []))
+        Underlying.fromJson(row as Map<String, dynamic>),
+    ];
   }
 }
 

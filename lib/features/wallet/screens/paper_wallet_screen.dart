@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/widgets/tfn_app_bar.dart';
 import '../../../core/widgets/tfn_empty_state.dart';
 import '../../trading/models/wallet_transaction_model.dart';
@@ -9,6 +10,7 @@ import '../../trading/utils/trade_format.dart';
 import '../../trading/widgets/paged_list_view.dart';
 import '../models/paper_wallet_model.dart';
 import '../providers/paper_wallet_provider.dart';
+import '../widgets/account_status_banners.dart';
 
 /// The Paper Trading wallet: the money breakdown on top and the cash ledger
 /// below (docs/paper-trading/PHASE_2 §6.9).
@@ -52,7 +54,20 @@ class _PaperWalletScreenState extends ConsumerState<PaperWalletScreen> {
           await notifier.refresh();
         },
         onLoadMore: notifier.loadMore,
-        header: wallet == null ? null : _Summary(wallet: wallet),
+        header: wallet == null
+            ? null
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AccountStatusBanners(
+                    wallet: wallet,
+                    sideMargin: 0,
+                    onOpenPositions: () => context.push('/portfolio'),
+                  ),
+                  const SizedBox(height: 10),
+                  _Summary(wallet: wallet),
+                ],
+              ),
         empty: const TfnEmptyState(
           icon: Icons.account_balance_wallet_outlined,
           title: 'No transactions yet',

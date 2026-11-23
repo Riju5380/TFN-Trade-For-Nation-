@@ -7,6 +7,8 @@ import '../../trading/providers/paper_trading_realtime_provider.dart';
 import '../../trading/providers/price_feed_provider.dart';
 import '../../trading/providers/segments_provider.dart';
 import '../providers/paper_wallet_provider.dart';
+import 'account_status_banners.dart';
+import 'position_closed_banner.dart';
 import 'wallet_summary_card.dart';
 
 /// Guards the Market tab: shows [child] only when the user has an active Paper
@@ -62,6 +64,13 @@ class PaperTradingGate extends ConsumerWidget {
             wallet: wallet,
             onTap: () => context.push('/paper-trading/wallet'),
           ),
+          // Risk warning / cash-locked notices from the server's wallet.
+          AccountStatusBanners(
+            wallet: wallet,
+            onOpenPositions: () => context.push('/portfolio'),
+          ),
+          // A position the system closed (auto square-off or expiry).
+          const PositionClosedBanner(),
           Expanded(child: child),
         ],
       );

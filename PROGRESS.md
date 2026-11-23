@@ -42,6 +42,55 @@ its backend contract arrived.
 
 ## Log
 
+### Paper trading Phase 3 — Futures — 2026-11-23
+- **Built against** `PHASE_3_Futures.md`. Futures is switched ON on the server
+  (the tab appeared on the emulator: BANKNIFTY, HDFCBANK, INFY, NIFTY, RELIANCE).
+  The old mock futures list is gone (`mock_data/futures_contracts.dart` deleted).
+- **Browse (6.1):** Futures tab = list of underlyings (`GET /underlyings`) →
+  `/market/futures/:id?expiry=` with expiry chips and the contract for that
+  expiry (`GET /instruments?segment=futures&underlying=&expiry=&type=FUT`) →
+  the normal detail page (chart, bid/ask) which now also shows expiry, lot size
+  and open interest. Market-closed text and the expiry-day note ("Only closing
+  orders until 15:30", from 30 min before the close, expiry day only).
+- **Order ticket (6.2):** a futures ticket counts **lots** (− / + stepper,
+  "1 lot = 75 units", "2 lots = 150 units"), sends `lots` (shares still send
+  `quantity`), shows contract value, **margin required** as the main cost and
+  charges separately, and "This opens a short position" when the server says
+  so. A freeze/max-size refusal is explained in lots ("50 lots (3750
+  contracts)"). New refusal wording for expiry cut-off.
+- **Positions (6.3):** futures rows read "2 lots (150)" (lot size is fetched
+  once per contract, since positions carry contracts only), "Margin blocked",
+  and a **risk badge** (OK / warning / critical, icon + words; `null` on a margin
+  row is grey "Risk unknown (prices paused)" — never shown as fine).
+- **Account (6.4, 6.6):** the Market header card shows "Margin used"; amber/red
+  banner for `maintenance_status` warning/critical with a "View positions" link
+  (also on the wallet screen); a negative balance shows "only close positions"
+  and disables BUY on a share's detail (SELL stays on; the server enforces).
+- **System-closed notice (6.5):** `position.closed` (plain event name, no dot)
+  on the user channel → a persistent red banner above the Market tabs plus a
+  snackbar, with "View trades" / "Dismiss". On app open (and after a socket
+  re-connect) the trades list is read with `source=auto_square_off` and
+  `source=expiry`; only trades newer than the last one shown are announced (the
+  last id is kept on the device per user). The very first check only sets a
+  baseline, so an old account is not greeted with old notices.
+- **Tests:** 380 pass (37 new in `test/futures_test.dart`).
+- **Checked live on the emulator:** underlyings list, expiry chip, contract row,
+  detail page (expiry, lot size 30 for BANKNIFTY, OI, bid/ask, chart).
+- **Not checked live yet** (market was closed, ~16:20 IST): placing a futures
+  order, preview margin = `margin_blocked` after fill, closing, risk badges moving,
+  a forced auto square-off notice, expiry-day cut-off, and the negative-balance
+  state. These are the Done-when items for a market-hours session with the
+  reviewer moving the mock price.
+- **Not built:** the spot (index) price from `spot_instrument_id` on the
+  `prices.index` channel; Buy is only blocked when the cash is negative — whether
+  a SELL opens or closes is left to the server.
+- **Limit:** the system-closed notice listens while the Market tab (its gate) has
+  been opened this session, not from the very first screen after login.
+- **Learning note (a screen that depends on another's data):** the contracts
+  page gets only an id in its route, and finds the underlying in the cached
+  `underlyingsProvider` list, so a route stays a plain string and a restart on
+  that page still works.
+
 ### Equity list: all shares + last row clear of the nav bar — 2026-11-23
 - **Fixed:** the Equity tab asked the server once and showed only the first 100
   shares. It now loads page by page (`pagedInstrumentsProvider`, built on the

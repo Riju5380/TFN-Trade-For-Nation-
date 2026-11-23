@@ -70,6 +70,14 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
     _limitController.text = ref.read(orderTicketProvider(_args)).limitPriceText;
   }
 
+  /// Moves the lots by one and mirrors it into the text box (futures only).
+  void _stepLots(int direction) {
+    final notifier = ref.read(orderTicketProvider(_args).notifier);
+    notifier.stepQuantity(direction);
+    _quantityController.text =
+        ref.read(orderTicketProvider(_args)).quantityText;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(orderTicketProvider(_args));
@@ -121,15 +129,15 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                       ),
                       const SizedBox(height: 16),
                     ],
-                    TextField(
+                    _QuantityField(
                       controller: _quantityController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      decoration: const InputDecoration(
-                        labelText: 'Quantity (shares)',
-                        border: OutlineInputBorder(),
-                      ),
                       onChanged: notifier.setQuantity,
+                      // A future is ordered in lots, with a stepper and a note
+                      // saying how many units a lot is.
+                      lotSize:
+                          notifier.inLots ? widget.instrument.lotSize : null,
+                      lots: state.quantity,
+                      onStep: _stepLots,
                     ),
                     if (state.orderType == OrderType.limit) ...[
                       const SizedBox(height: 12),
@@ -141,7 +149,10 @@ class _OrderSheetState extends ConsumerState<OrderSheet> {
                     ],
                     const SizedBox(height: 16),
                     _PreviewPanel(
-                        state: state, tickSize: widget.instrument.tickSize),
+                      state: state,
+                      tickSize: widget.instrument.tickSize,
+                      isFutures: notifier.inLots,
+                    ),
                     if (state.submitError != null) ...[
                       const SizedBox(height: 12),
                       _ErrorText(state.submitError!),
@@ -319,7 +330,14 @@ class _PreviewPanel extends StatelessWidget {
   /// server's preview refusal carries no extra details).
   final String? tickSize;
 
-  const _PreviewPanel({required this.state, this.tickSize});
+  /// True for a futures contract: the cost is MARGIN, and cash is only charges.
+  final bool isFutures;
+
+  const _PreviewPanel({
+    required this.state,
+    this.tickSize,
+    this.isFutures = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -361,9 +379,14 @@ class _PreviewPanel extends StatelessWidget {
             _ErrorText(OrderRejection.messageForReason(
                 preview.reason, {'tick_size': tickSize})),
           _row('Price', formatMoney(preview.priceUsed), theme),
-          _row('Order value', formatMoney(preview.contractValue), theme),
+          _row(isFutures ? 'Contract value' : 'Order value',
+              formatMoney(preview.contractValue), theme),
+          // A future costs MARGIN (blocked, not spent): it is the main figure.
+          // Cash needed is only the charges (PHASE_3 §6.2).
+          if (isFutures)
+            _row('Margin required', formatMoney(preview.marginRequired), theme),
           _row('Charges', formatMoney(preview.charges), theme),
-          if (preview.willOpenShort)
+          if (!isFutures && preview.willOpenShort)
             _row('Margin blocked', formatMoney(preview.marginRequired), theme),
           _row('Available now', formatMoney(preview.availableBalance), theme),
           _row('Available after', formatMoney(preview.availableAfter), theme),
@@ -383,7 +406,19 @@ class _PreviewPanel extends StatelessWidget {
     final style = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     return [
-      if (preview.ok && preview.willOpenShort)
+      if (preview.ok && isFutures)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            preview.willOpenShort
+                ? 'This opens a short position. Margin '
+                    '${formatMoney(preview.marginRequired)} will be blocked.'
+                : 'Margin is blocked, not spent: it is released when you close '
+                    'the position.',
+            style: style,
+          ),
+        )
+      else if (preview.ok && preview.willOpenShort)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
@@ -478,6 +513,67 @@ class _ConfirmButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2),
             )
           : Text('CONFIRM ${isBuy ? 'BUY' : 'SELL'}'),
+    );
+  }
+}
+
+/// The quantity box. For a share it is a plain number box ("Quantity
+/// (shares)"). For a future it counts LOTS: a − / + stepper and a line saying
+/// what the lots add up to ("2 lots = 150 units").
+class _QuantityField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  /// Units per lot for a future; `null` for a share.
+  final int? lotSize;
+
+  /// The lots currently typed (`null` when the box is empty or invalid).
+  final int? lots;
+
+  /// Called with -1 / +1 by the stepper buttons.
+  final ValueChanged<int> onStep;
+
+  const _QuantityField({
+    required this.controller,
+    required this.onChanged,
+    required this.onStep,
+    this.lotSize,
+    this.lots,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final inLots = lotSize != null;
+    final units = (inLots && lots != null) ? lots! * lotSize! : null;
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      decoration: InputDecoration(
+        labelText: inLots ? 'Lots' : 'Quantity (shares)',
+        // Display only: the server multiplies lots by the lot size itself.
+        helperText: inLots
+            ? (units == null || lots == 1
+                ? '1 lot = $lotSize units'
+                : '$lots lots = $units units  ·  1 lot = $lotSize')
+            : null,
+        border: const OutlineInputBorder(),
+        prefixIcon: inLots
+            ? IconButton(
+                icon: const Icon(Icons.remove),
+                tooltip: 'Fewer lots',
+                onPressed: () => onStep(-1),
+              )
+            : null,
+        suffixIcon: inLots
+            ? IconButton(
+                icon: const Icon(Icons.add),
+                tooltip: 'More lots',
+                onPressed: () => onStep(1),
+              )
+            : null,
+      ),
+      onChanged: onChanged,
     );
   }
 }

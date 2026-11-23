@@ -52,6 +52,7 @@ import '../../features/support/screens/contact_support_form_screen.dart';
 import '../../features/support/screens/ticket_detail_screen.dart';
 import '../../features/support/screens/ticket_list_screen.dart';
 import '../../features/trading/models/instrument_model.dart';
+import '../../features/trading/screens/market/futures_contracts_screen.dart';
 import '../../features/trading/screens/market/instrument_chart_screen.dart';
 import '../../features/trading/screens/market/instrument_detail_screen.dart';
 import '../../features/legal/legal_content.dart';
@@ -255,6 +256,23 @@ final List<RouteBase> _routes = <RouteBase>[
         );
       }
       return InstrumentChartScreen(args: args);
+    },
+  ),
+  // Futures: one underlying's expiries and contracts (PHASE_3 §6.1).
+  GoRoute(
+    path: '/market/futures/:id',
+    parentNavigatorKey: _rootNavigatorKey,
+    builder: (BuildContext context, GoRouterState state) {
+      final id = int.tryParse(state.pathParameters['id'] ?? '');
+      if (id == null) {
+        return const Scaffold(
+          body: Center(child: Text('Futures not found')),
+        );
+      }
+      return FuturesContractsScreen(
+        underlyingId: id,
+        initialExpiry: state.uri.queryParameters['expiry'],
+      );
     },
   ),
   GoRoute(

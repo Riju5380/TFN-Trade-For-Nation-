@@ -88,9 +88,18 @@ class OrderRejection {
       case 'exceeds_freeze_quantity':
       case 'exceeds_max_order_size':
         final max = extras['max_quantity'];
-        return max == null
-            ? 'That quantity is above the largest order allowed.'
-            : 'The largest order allowed is $max.';
+        if (max == null) {
+          return 'That quantity is above the largest order allowed.';
+        }
+        // A future is ordered in lots: say the limit in lots too
+        // (max_quantity is in contracts, PHASE_3 §3).
+        final lot = int.tryParse('${extras['instrument_lot_size'] ?? ''}');
+        final contracts = int.tryParse('$max');
+        if (lot != null && lot > 1 && contracts != null) {
+          return 'The largest order allowed is ${contracts ~/ lot} lots '
+              '($contracts contracts).';
+        }
+        return 'The largest order allowed is $max.';
       case 'invalid_price':
         final lowest = money('lowest');
         final highest = money('highest');
@@ -120,7 +129,8 @@ class OrderRejection {
       case 'contract_expired':
         return 'This contract has expired.';
       case 'expiry_cutoff_passed':
-        return 'This contract is too close to expiry to trade.';
+        return 'This contract expires today, so new positions can no longer '
+            'be opened. You can still close an existing one.';
       case 'spec_unverified':
         return 'This contract is not open for trading yet.';
       default:

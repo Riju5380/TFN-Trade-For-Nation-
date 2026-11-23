@@ -7,6 +7,7 @@ import '../providers/positions_provider.dart';
 import '../providers/segments_provider.dart';
 import '../utils/money_format.dart';
 import '../utils/trade_format.dart';
+import '../providers/chart_provider.dart';
 import 'position_tile.dart';
 
 /// The Positions tab of the Portfolio (docs/paper-trading/PHASE_2 §6.6):
@@ -42,12 +43,15 @@ class _PositionsTabState extends ConsumerState<PositionsTab> {
   Future<void> _exit(PaperPosition position) async {
     final confirmed = await _confirm(
       title: 'Exit ${position.symbol}?',
-      message: position.quantity == 1
-          ? 'This closes your 1 ${position.isShort ? 'shorted ' : ''}share at '
-              'the market price.'
-          : 'This closes all ${position.quantity} '
-              '${position.isShort ? 'shorted ' : ''}shares at the market '
-              'price.',
+      message: position.segment == 'futures'
+          ? 'This closes your whole ${position.symbol} position at the market '
+              'price. The margin held for it is released.'
+          : position.quantity == 1
+              ? 'This closes your 1 ${position.isShort ? 'shorted ' : ''}share at '
+                  'the market price.'
+              : 'This closes all ${position.quantity} '
+                  '${position.isShort ? 'shorted ' : ''}shares at the market '
+                  'price.',
       action: 'Exit position',
     );
     if (!confirmed || !mounted) return;
@@ -210,7 +214,7 @@ class _PositionsTabState extends ConsumerState<PositionsTab> {
             )
           else
             for (final position in shown)
-              PositionTile(position: position, onExit: () => _exit(position)),
+              _PositionRow(position: position, onExit: () => _exit(position)),
         ],
       ),
     );
@@ -287,6 +291,30 @@ class _TotalsCard extends StatelessWidget {
           figure('Margin blocked', totals.marginBlocked),
         ],
       ),
+    );
+  }
+}
+
+/// One position row. For a futures row it first learns the contract's lot size
+/// (a position carries contracts only), so the quantity can read "2 lots
+/// (150)"; until that is known, or if it fails, the plain contract count shows.
+class _PositionRow extends ConsumerWidget {
+  final PaperPosition position;
+  final VoidCallback onExit;
+
+  const _PositionRow({required this.position, required this.onExit});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lotSize = position.segment == 'futures'
+        ? ref
+            .watch(instrumentLotSizeProvider(position.instrumentId))
+            .valueOrNull
+        : null;
+    return PositionTile(
+      position: position,
+      onExit: onExit,
+      lotSize: lotSize ?? 1,
     );
   }
 }

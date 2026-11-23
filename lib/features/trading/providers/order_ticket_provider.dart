@@ -190,6 +190,17 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
     super.dispose();
   }
 
+  /// True for a futures contract: its order size is counted in LOTS (one lot =
+  /// `lotSize` units), so the quantity box means lots and the request sends
+  /// `lots`. Equity stays in shares.
+  bool get inLots => _instrument.segment == MarketSegment.futures;
+
+  /// Moves the quantity by [delta] (the lots stepper). Never goes below 1.
+  void stepQuantity(int delta) {
+    final next = (state.quantity ?? 0) + delta;
+    setQuantity('${next < 1 ? 1 : next}');
+  }
+
   /// Switches between buy and sell.
   void setSide(OrderSide side) => _changeInput(state.copyWith(side: side));
 
@@ -263,6 +274,7 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
                 quantity: quantity,
                 orderType: state.orderType,
                 limitPrice: state.limitPrice,
+                inLots: inLots,
               );
       if (!mounted || sequence != _previewSequence) return;
       state = state.copyWith(preview: preview, isPreviewLoading: false);
@@ -297,6 +309,7 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
             orderType: state.orderType,
             limitPrice: state.limitPrice,
             clientOrderId: state.clientOrderId,
+            inLots: inLots,
           );
       if (!mounted) return;
       // The header shows the new spendable money straight away.
@@ -424,7 +437,12 @@ class OrderTicketNotifier extends StateNotifier<OrderTicketState> {
                 rejection.reason,
                 // A plain invalid_price has no details; fall back to the
                 // share's own tick size so the message is still useful.
-                {'tick_size': _instrument.tickSize, ...rejection.extras},
+                {
+                  'tick_size': _instrument.tickSize,
+                  // Lets "largest order" be shown in lots for a future.
+                  if (inLots) 'instrument_lot_size': _instrument.lotSize,
+                  ...rejection.extras,
+                },
                 rejection.serverMessage,
               ));
     state = forPreview
